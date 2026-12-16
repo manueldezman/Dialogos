@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 
 import {
   deleteDocumentFiles,
@@ -380,7 +380,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     try {
       const pickerResult = await DocumentPicker.getDocumentAsync({
         type: "application/pdf",
-        copyToCacheDirectory: true,
+        // On Android, Expo Go scopes file access to the app sandbox. A picker
+        // cache copy sits outside that scope, so copy from the content URI.
+        copyToCacheDirectory: Platform.OS !== "android",
         multiple: false,
       });
 

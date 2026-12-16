@@ -70,11 +70,13 @@ export async function copyPdfToDocument(
   const destination = sourcePdfFile(documentId);
   const pickedFile = new File(pickedUri);
 
-  if (!pickedFile.exists) {
-    throw new Error("Dialogos cannot open the selected file.");
+  try {
+    await pickedFile.copy(destination, { overwrite: true });
+  } catch {
+    throw new Error(
+      "Dialogos cannot read the selected file. Select the PDF again.",
+    );
   }
-
-  await pickedFile.copy(destination, { overwrite: true });
 
   if (!destination.exists || destination.size <= 0) {
     throw new Error("Dialogos cannot read the selected PDF.");
