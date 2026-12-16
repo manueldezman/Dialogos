@@ -261,6 +261,7 @@ export const ExtractionWebView = forwardRef<ExtractionWebViewHandle>(
         pointerEvents="none"
         setSupportMultipleWindows={false}
         source={{ html: EXTRACTION_HTML, baseUrl: EXTRACTION_BASE_URL }}
+        containerStyle={styles.container}
         style={styles.webView}
       />
     );
@@ -268,13 +269,24 @@ export const ExtractionWebView = forwardRef<ExtractionWebViewHandle>(
 );
 
 const styles = StyleSheet.create({
-  webView: {
+  // react-native-webview wraps its native view in a container with flex: 1.
+  // The wrapper must not take space beside the app root, or the app and the
+  // hidden WebView split the screen in half.
+  container: {
     position: "absolute",
     top: 0,
     left: 0,
     width: 1,
     height: 1,
+    flex: 0,
     opacity: 0,
+    overflow: "hidden",
     zIndex: -1,
+  },
+  webView: {
+    width: 1,
+    height: 1,
+    flex: 0,
+    backgroundColor: "transparent",
   },
 });
