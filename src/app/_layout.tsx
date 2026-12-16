@@ -39,53 +39,55 @@ export default function RootLayout() {
         <DocumentsProvider>
           <StatusBar style="dark" />
           <View style={styles.root}>
-            <Tabs
-              screenOptions={{
-                headerShown: false,
-                sceneStyle: {
-                  backgroundColor: colors.background,
-                },
-                tabBarActiveTintColor: colors.accent,
-                tabBarInactiveTintColor: colors.muted,
-                tabBarStyle: {
-                  backgroundColor: colors.surface,
-                  borderTopColor: colors.border,
-                },
-                tabBarLabelStyle: {
-                  fontSize: 12,
-                  fontWeight: "600",
-                },
-              }}
-            >
-              <Tabs.Screen
-                name="index"
-                options={{
-                  title: "Library",
-                  tabBarIcon: tabIcon("library-outline", "library"),
+            <View style={styles.navigation}>
+              <Tabs
+                screenOptions={{
+                  headerShown: false,
+                  sceneStyle: {
+                    backgroundColor: colors.background,
+                  },
+                  tabBarActiveTintColor: colors.accent,
+                  tabBarInactiveTintColor: colors.muted,
+                  tabBarStyle: {
+                    backgroundColor: colors.surface,
+                    borderTopColor: colors.border,
+                  },
+                  tabBarLabelStyle: {
+                    fontSize: 12,
+                    fontWeight: "600",
+                  },
                 }}
-              />
-              <Tabs.Screen
-                name="reader"
-                options={{
-                  title: "Reader",
-                  tabBarIcon: tabIcon("book-outline", "book"),
-                }}
-              />
-              <Tabs.Screen
-                name="preparation"
-                options={{
-                  title: "Preparation",
-                  tabBarIcon: tabIcon("headset-outline", "headset"),
-                }}
-              />
-              <Tabs.Screen
-                name="settings"
-                options={{
-                  title: "Settings",
-                  tabBarIcon: tabIcon("settings-outline", "settings"),
-                }}
-              />
-            </Tabs>
+              >
+                <Tabs.Screen
+                  name="index"
+                  options={{
+                    title: "Library",
+                    tabBarIcon: tabIcon("library-outline", "library"),
+                  }}
+                />
+                <Tabs.Screen
+                  name="reader"
+                  options={{
+                    title: "Reader",
+                    tabBarIcon: tabIcon("book-outline", "book"),
+                  }}
+                />
+                <Tabs.Screen
+                  name="preparation"
+                  options={{
+                    title: "Preparation",
+                    tabBarIcon: tabIcon("headset-outline", "headset"),
+                  }}
+                />
+                <Tabs.Screen
+                  name="settings"
+                  options={{
+                    title: "Settings",
+                    tabBarIcon: tabIcon("settings-outline", "settings"),
+                  }}
+                />
+              </Tabs>
+            </View>
           </View>
         </DocumentsProvider>
       </PreferencesProvider>
@@ -95,6 +97,10 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  navigation: {
     flex: 1,
     backgroundColor: colors.background,
   },
