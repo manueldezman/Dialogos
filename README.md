@@ -42,6 +42,10 @@ The extraction tools load from public CDNs in a hidden WebView. The PDF file sta
 
 After extraction, Dialogos converts headings, paragraphs, and lists into Markdown. Dialogos saves the Markdown, confirms the file can be read back, updates the document status, and then deletes the source PDF from app storage. If extraction or Markdown saving fails, Dialogos keeps the source PDF so you can retry.
 
+## Android keyboard behavior
+
+Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes and asks Android to measure the window again when it detects a window that is shorter than the screen.
+
 ## Local storage
 
 Document metadata stays in AsyncStorage under `@dialogos/documents`. Document files stay in the private app storage under `dialogos/documents/<document id>/`.

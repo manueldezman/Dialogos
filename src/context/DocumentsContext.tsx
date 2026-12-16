@@ -9,7 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import {
   deleteDocumentFiles,
@@ -76,6 +82,17 @@ function createDocumentId() {
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+async function closeKeyboardBeforeNativePicker() {
+  if (Platform.OS !== "android" || !Keyboard.isVisible()) {
+    return;
+  }
+
+  Keyboard.dismiss();
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 350);
+  });
 }
 
 export function DocumentsProvider({ children }: { children: ReactNode }) {
@@ -378,6 +395,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     let createdDocumentId: string | null = null;
 
     try {
+      await closeKeyboardBeforeNativePicker();
+
       const pickerResult = await DocumentPicker.getDocumentAsync({
         type: "application/pdf",
         // On Android, Expo Go scopes file access to the app sandbox. A picker
