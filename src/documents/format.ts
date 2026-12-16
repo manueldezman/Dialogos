@@ -26,7 +26,7 @@ export function documentStatusLabel(status: DocumentStatus) {
   }
 
   if (status === "markdown_ready") {
-    return "Markdown ready";
+    return "Ready";
   }
 
   return "Extraction failed";

@@ -1,12 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
@@ -17,15 +11,12 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import {
-  formatBytes,
-  formatDocumentCount,
-} from "@/documents/format";
+import { formatBytes, formatDocumentCount } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
 import { colors, radii, spacing } from "@/theme";
 
 const introPoints = [
-  "Import a PDF. Dialogos turns it into clean Markdown.",
+  "Import a PDF. Dialogos keeps it on this phone for reading.",
   "Listen to a cloned voice narrate the document with word highlighting.",
   "Ask questions about any part of the document, then return to the exact word.",
 ];
@@ -250,8 +241,8 @@ export default function LibraryScreen() {
         <Card>
           <Text style={styles.cardTitle}>No documents yet</Text>
           <Text style={styles.cardText}>
-            Import a PDF to turn it into Markdown. Dialogos supports text PDFs
-            and scanned PDFs.
+            Import a PDF to read it here. Dialogos supports text PDFs and
+            scanned PDFs.
           </Text>
         </Card>
       ) : null}
@@ -322,8 +313,8 @@ export default function LibraryScreen() {
 
       {documents.length > 0 ? (
         <Text style={styles.note}>
-          Dialogos keeps Markdown on this phone after extraction. It removes
-          the source PDF after Markdown is saved.
+          Dialogos keeps the PDF and its extracted text on this phone. Nothing
+          is uploaded to a server.
         </Text>
       ) : null}
     </Screen>

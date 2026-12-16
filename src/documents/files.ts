@@ -164,14 +164,6 @@ export async function readMarkdown(documentId: string) {
   return file.text();
 }
 
-export function deleteSourcePdf(documentId: string) {
-  const file = new File(documentsDirectory(), documentId, SOURCE_PDF_NAME);
-
-  if (file.exists) {
-    file.delete();
-  }
-}
-
 export function deleteMarkdown(documentId: string) {
   const file = new File(documentsDirectory(), documentId, MARKDOWN_NAME);
 

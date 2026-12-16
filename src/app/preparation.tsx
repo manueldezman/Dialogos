@@ -13,7 +13,7 @@ import type { StoredDocument } from "@/documents/types";
 import { colors, spacing } from "@/theme";
 
 const waitingStages = [
-  "Document processing and Markdown",
+  "Document processing and text",
   "Paragraph audio generation",
   "Word timestamp processing",
 ];
@@ -44,13 +44,8 @@ function readyMeta(document: StoredDocument) {
 
 export default function PreparationScreen() {
   const router = useRouter();
-  const {
-    documents,
-    activeJob,
-    isImporting,
-    retryDocument,
-    openDocument,
-  } = useDocuments();
+  const { documents, activeJob, isImporting, retryDocument, openDocument } =
+    useDocuments();
   const [error, setError] = useState<string | null>(null);
 
   const failedDocuments = documents.filter(
@@ -114,12 +109,8 @@ export default function PreparationScreen() {
           <View style={styles.stageList}>
             <View style={styles.stageRow}>
               <View style={[styles.dot, styles.dotActive]} />
-              <Text style={styles.stageText}>
-                Document processing and Markdown
-              </Text>
-              <Text style={styles.stageStatusActive}>
-                {activeJob.percent}%
-              </Text>
+              <Text style={styles.stageText}>Document processing and text</Text>
+              <Text style={styles.stageStatusActive}>{activeJob.percent}%</Text>
             </View>
             <View style={styles.stageRow}>
               <View style={styles.dot} />
@@ -143,7 +134,7 @@ export default function PreparationScreen() {
         <Card>
           <Text style={styles.cardTitle}>Nothing in preparation</Text>
           <Text style={styles.cardText}>
-            Import a PDF from the Library to start Markdown extraction. Audio
+            Import a PDF from the Library to start text extraction. Audio
             generation and word timestamps arrive in later batches.
           </Text>
           <View style={styles.stageList}>
@@ -163,11 +154,13 @@ export default function PreparationScreen() {
           <Text style={styles.cardTitle}>No extraction in progress</Text>
           <Text style={styles.cardText}>
             {readyDocuments.length === 1
-              ? "1 document has Markdown ready."
-              : `${readyDocuments.length} documents have Markdown ready.`}
+              ? "1 document is ready to read."
+              : `${readyDocuments.length} documents are ready to read.`}
             {failedDocuments.length > 0
               ? ` ${failedDocuments.length} ${
-                  failedDocuments.length === 1 ? "document needs" : "documents need"
+                  failedDocuments.length === 1
+                    ? "document needs"
+                    : "documents need"
                 } retry.`
               : ""}
           </Text>
@@ -206,16 +199,14 @@ export default function PreparationScreen() {
 
       {readyDocuments.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Markdown ready</Text>
+          <Text style={styles.sectionTitle}>Ready to read</Text>
           {readyDocuments.map((document) => (
             <Card key={document.id} style={styles.documentCard}>
               <View style={styles.documentHeader}>
                 <Text style={styles.documentTitle}>{document.title}</Text>
                 <DocumentStatusBadge status={document.status} />
               </View>
-              <Text style={styles.documentMeta}>
-                {readyMeta(document)}
-              </Text>
+              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
               <Text style={styles.documentNote}>
                 Audio generation and word timestamps are not prepared yet.
               </Text>

@@ -20,7 +20,6 @@ import {
 import {
   deleteDocumentFiles,
   deleteMarkdown,
-  deleteSourcePdf,
   getDocumentStorageBytes,
   hasSourcePdf,
   copyPdfToDocument,
@@ -162,12 +161,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           };
         }
 
-        if (document.status === "markdown_ready" && hasSourcePdf(document.id)) {
-          try {
-            deleteSourcePdf(document.id);
-          } catch {
-            // A leftover PDF only adds to the storage display.
-          }
+        if (document.status === "markdown_ready" && !hasSourcePdf(document.id)) {
+          changed = true;
+          return {
+            ...document,
+            status: "extraction_failed" as const,
+            errorMessage:
+              "The source PDF is missing. Delete this document and import it again.",
+            updatedAt: Date.now(),
+          };
         }
 
         return document;
@@ -373,12 +375,6 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         // The Markdown is saved. The in-memory library still marks it ready.
-      }
-
-      try {
-        deleteSourcePdf(document.id);
-      } catch {
-        // A leftover PDF only adds to the storage display.
       }
 
       clearActiveJob();
