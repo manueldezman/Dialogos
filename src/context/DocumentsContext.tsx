@@ -102,6 +102,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   const [isImporting, setIsImporting] = useState(false);
   const [storageSizes, setStorageSizes] = useState<Record<string, number>>({});
   const [totalStorageBytes, setTotalStorageBytes] = useState(0);
+  const [extractionMounted, setExtractionMounted] = useState(false);
 
   const documentsRef = useRef<StoredDocument[]>([]);
   const activeJobRef = useRef<ActiveExtraction | null>(null);
@@ -233,6 +234,22 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     setActiveJob(null);
   }, []);
 
+  const waitForExtractionWebView = useCallback(async () => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (extractionRef.current) {
+        return extractionRef.current;
+      }
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    }
+
+    throw new Error(
+      "The extraction tool is not ready. Close and reopen the app, then try again.",
+    );
+  }, []);
+
   const markExtractionFailed = useCallback(
     async (documentId: string, message: string) => {
       try {
@@ -282,6 +299,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       activeJobRef.current = job;
       setActiveJob(job);
+      setExtractionMounted(true);
 
       let result: ExtractionResult;
       let markdown: string;
@@ -291,13 +309,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       try {
         const base64 = await readSourcePdfBase64(document.id);
 
-        if (!extractionRef.current) {
-          throw new Error(
-            "The extraction tool is not ready. Close and reopen the app, then try again.",
-          );
-        }
-
-        result = await extractionRef.current.extract(
+        const extraction = await waitForExtractionWebView();
+        result = await extraction.extract(
           {
             requestId: document.id,
             base64,
@@ -329,6 +342,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
         await markExtractionFailed(document.id, message);
         clearActiveJob();
+        setExtractionMounted(false);
         refreshStorage(documentsRef.current);
         return;
       }
@@ -368,6 +382,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       }
 
       clearActiveJob();
+      setExtractionMounted(false);
       refreshStorage(documentsRef.current);
     },
     [
@@ -376,6 +391,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       markExtractionFailed,
       refreshStorage,
       updateJobProgress,
+      waitForExtractionWebView,
     ],
   );
 
@@ -646,7 +662,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   return (
     <DocumentsContext.Provider value={contextValue}>
       {children}
-      <ExtractionWebView ref={extractionRef} />
+      {extractionMounted ? <ExtractionWebView ref={extractionRef} /> : null}
     </DocumentsContext.Provider>
   );
 }
