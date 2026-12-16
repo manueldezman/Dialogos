@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { DocumentsProvider } from "@/context/DocumentsContext";
@@ -37,52 +38,64 @@ export default function RootLayout() {
       <PreferencesProvider>
         <DocumentsProvider>
           <StatusBar style="dark" />
-          <Tabs
-            screenOptions={{
-              headerShown: false,
-              tabBarActiveTintColor: colors.accent,
-              tabBarInactiveTintColor: colors.muted,
-              tabBarStyle: {
-                backgroundColor: colors.surface,
-                borderTopColor: colors.border,
-              },
-              tabBarLabelStyle: {
-                fontSize: 12,
-                fontWeight: "600",
-              },
-            }}
-          >
-            <Tabs.Screen
-              name="index"
-              options={{
-                title: "Library",
-                tabBarIcon: tabIcon("library-outline", "library"),
+          <View style={styles.root}>
+            <Tabs
+              screenOptions={{
+                headerShown: false,
+                sceneStyle: {
+                  backgroundColor: colors.background,
+                },
+                tabBarActiveTintColor: colors.accent,
+                tabBarInactiveTintColor: colors.muted,
+                tabBarStyle: {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.border,
+                },
+                tabBarLabelStyle: {
+                  fontSize: 12,
+                  fontWeight: "600",
+                },
               }}
-            />
-            <Tabs.Screen
-              name="reader"
-              options={{
-                title: "Reader",
-                tabBarIcon: tabIcon("book-outline", "book"),
-              }}
-            />
-            <Tabs.Screen
-              name="preparation"
-              options={{
-                title: "Preparation",
-                tabBarIcon: tabIcon("headset-outline", "headset"),
-              }}
-            />
-            <Tabs.Screen
-              name="settings"
-              options={{
-                title: "Settings",
-                tabBarIcon: tabIcon("settings-outline", "settings"),
-              }}
-            />
-          </Tabs>
+            >
+              <Tabs.Screen
+                name="index"
+                options={{
+                  title: "Library",
+                  tabBarIcon: tabIcon("library-outline", "library"),
+                }}
+              />
+              <Tabs.Screen
+                name="reader"
+                options={{
+                  title: "Reader",
+                  tabBarIcon: tabIcon("book-outline", "book"),
+                }}
+              />
+              <Tabs.Screen
+                name="preparation"
+                options={{
+                  title: "Preparation",
+                  tabBarIcon: tabIcon("headset-outline", "headset"),
+                }}
+              />
+              <Tabs.Screen
+                name="settings"
+                options={{
+                  title: "Settings",
+                  tabBarIcon: tabIcon("settings-outline", "settings"),
+                }}
+              />
+            </Tabs>
+          </View>
         </DocumentsProvider>
       </PreferencesProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+});

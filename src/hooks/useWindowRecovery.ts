@@ -8,7 +8,9 @@ import {
 } from "react-native";
 
 const RECOVERY_DELAY_MS = 450;
+const RETRY_DELAY_MS = 1200;
 const STATUS_BAR_FLASH_MS = 120;
+const MAX_RECOVERY_ATTEMPTS = 4;
 const MIN_HEALTHY_HEIGHT_RATIO = 0.8;
 
 function isWindowHeightHealthy() {
@@ -27,7 +29,7 @@ function isWindowHeightHealthy() {
 export function useWindowRecovery() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const healthyAtLaunchRef = useRef(isWindowHeightHealthy());
+  const attemptsRef = useRef(0);
   const recoveringRef = useRef(false);
 
   useEffect(() => {
@@ -42,43 +44,60 @@ export function useWindowRecovery() {
       }
     };
 
+    const scheduleRecovery = (delay: number) => {
+      clearTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        recoverWindow();
+      }, delay);
+    };
+
     const recoverWindow = () => {
-      if (recoveringRef.current || !healthyAtLaunchRef.current) {
+      if (recoveringRef.current) {
         return;
       }
 
       if (isWindowHeightHealthy()) {
+        attemptsRef.current = 0;
         return;
       }
 
+      if (attemptsRef.current >= MAX_RECOVERY_ATTEMPTS) {
+        return;
+      }
+
+      attemptsRef.current += 1;
       recoveringRef.current = true;
       Keyboard.dismiss();
 
       // A status bar visibility change asks Android to send fresh window
-      // insets. Some devices keep the old keyboard-sized window until then.
+      // insets. Some devices keep an old keyboard-sized window until then.
+      // This also runs at launch because the window can start at half height.
       StatusBar.setHidden(true, "fade");
       flashTimerRef.current = setTimeout(() => {
         StatusBar.setHidden(false, "fade");
         flashTimerRef.current = null;
         recoveringRef.current = false;
+
+        if (isWindowHeightHealthy()) {
+          attemptsRef.current = 0;
+          return;
+        }
+
+        scheduleRecovery(RETRY_DELAY_MS);
       }, STATUS_BAR_FLASH_MS);
     };
 
-    const scheduleRecovery = () => {
-      clearTimer();
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        recoverWindow();
-      }, RECOVERY_DELAY_MS);
-    };
+    // Run at launch as well as after native UI changes.
+    scheduleRecovery(RECOVERY_DELAY_MS);
 
-    const keyboardSubscription = Keyboard.addListener(
-      "keyboardDidHide",
-      scheduleRecovery,
-    );
+    const keyboardSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      scheduleRecovery(RECOVERY_DELAY_MS);
+    });
     const appStateSubscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        scheduleRecovery();
+        attemptsRef.current = 0;
+        scheduleRecovery(RECOVERY_DELAY_MS);
       }
     });
 
@@ -88,6 +107,7 @@ export function useWindowRecovery() {
       if (flashTimerRef.current) {
         clearTimeout(flashTimerRef.current);
         flashTimerRef.current = null;
+        StatusBar.setHidden(false, "fade");
       }
 
       keyboardSubscription.remove();

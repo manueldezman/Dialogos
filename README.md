@@ -44,7 +44,7 @@ After extraction, Dialogos converts headings, paragraphs, and lists into Markdow
 
 ## Android keyboard behavior
 
-Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes and asks Android to measure the window again when it detects a window that is shorter than the screen.
+Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes. Dialogos also checks the window height at launch, on resume, and after the keyboard closes. If the window is shorter than the screen, Dialogos asks Android to measure the window again.
 
 ## Local storage
 
