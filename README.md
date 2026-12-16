@@ -8,10 +8,14 @@ Batches 1, 2, and 3 of the MVP are complete. The app has its main screens, local
 
 The app has these screens:
 
+The bottom tabs hold the main destinations:
+
 - Library: Home screen for document import, search, status, storage use, and deletion.
 - Reader: PDF view of an imported document, rendered on the phone.
-- Preparation: Progress view for text extraction and audio generation, retry and resume for failed work, and placeholders for later preparation stages.
+- Player: Audiobook player. Playback controls arrive in batch 5.
 - Settings: Local preferences for narration speed, narration voice, conversation voice, and the laptop TTS server address.
+
+Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction and audio generation progress, with retry and resume for failed work.
 
 ## Requirements
 

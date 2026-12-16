@@ -71,6 +71,15 @@ export default function PreparationScreen() {
   );
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
 
+  function goBack() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace("/");
+  }
+
   async function handleRetry(documentId: string) {
     setError(null);
 
@@ -105,7 +114,7 @@ export default function PreparationScreen() {
     }
 
     void openDocument(document.id);
-    router.push({
+    router.dismissTo({
       pathname: "/reader",
       params: { documentId: document.id },
     });
@@ -115,6 +124,7 @@ export default function PreparationScreen() {
     <Screen
       title="Preparation"
       subtitle="Dialogos prepares the full document before narration starts."
+      onBack={goBack}
     >
       {error ? (
         <ErrorBanner message={error} onDismiss={() => setError(null)} />

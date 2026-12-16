@@ -1,6 +1,14 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, type ReactNode } from "react";
-import { Keyboard, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
@@ -9,10 +17,11 @@ import { colors, spacing } from "@/theme";
 type ScreenProps = {
   title: string;
   subtitle?: string;
+  onBack?: () => void;
   children: ReactNode;
 };
 
-export function Screen({ title, subtitle, children }: ScreenProps) {
+export function Screen({ title, subtitle, onBack, children }: ScreenProps) {
   const keyboardPadding = useKeyboardPadding();
 
   useFocusEffect(
@@ -35,6 +44,21 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
+          {onBack ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={onBack}
+              style={styles.backButton}
+            >
+              <Ionicons
+                color={colors.accent}
+                name="chevron-back"
+                size={18}
+              />
+              <Text style={styles.backText}>Back to Library</Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.brand}>DIALOGOS</Text>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -59,6 +83,18 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 680,
     alignSelf: "center",
+  },
+  backButton: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+  },
+  backText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.accent,
   },
   brand: {
     marginTop: spacing.md,
