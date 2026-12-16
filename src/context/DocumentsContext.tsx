@@ -28,11 +28,7 @@ import {
   readSourcePdfBase64,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
-import {
-  loadDocuments,
-  saveDocuments,
-  sortDocuments,
-} from "@/documents/store";
+import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { ExtractionWebView } from "@/extraction/ExtractionWebView";
@@ -42,13 +38,18 @@ import {
   convertExtractionToMarkdown,
   countMarkdownWords,
 } from "@/extraction/markdown";
-import type {
-  ExtractionProgress,
-  ExtractionResult,
-} from "@/extraction/types";
-import { countSavedParagraphs, paragraphAudioFile, saveParagraphAudio } from "@/preparation/audioFiles";
+import type { ExtractionProgress, ExtractionResult } from "@/extraction/types";
+import {
+  countSavedParagraphs,
+  paragraphAudioFile,
+  saveParagraphAudio,
+} from "@/preparation/audioFiles";
 import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
-import { normalizeTtsServerUrl, synthesizeParagraph } from "@/preparation/ttsClient";
+import {
+  normalizeTtsServerUrl,
+  synthesizeParagraph,
+} from "@/preparation/ttsClient";
+import type { ActiveAudioPreparation } from "@/preparation/types";
 import { usePreferences } from "@/context/PreferencesContext";
 import { colors } from "@/theme";
 
@@ -59,16 +60,6 @@ export type ActiveExtraction = {
   message: string;
   page: number;
   totalPages: number;
-  percent: number;
-  startedAt: number;
-};
-
-export type ActiveAudioPreparation = {
-  documentId: string;
-  title: string;
-  message: string;
-  paragraph: number;
-  totalParagraphs: number;
   percent: number;
   startedAt: number;
 };
@@ -199,7 +190,10 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           };
         }
 
-        if (document.status === "markdown_ready" && !hasSourcePdf(document.id)) {
+        if (
+          document.status === "markdown_ready" &&
+          !hasSourcePdf(document.id)
+        ) {
           changed = true;
           return {
             ...document,
@@ -487,9 +481,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       await copyPdfToDocument(documentId, asset.uri);
 
       if (!isReadablePdf(documentId)) {
-        throw new Error(
-          "Dialogos cannot read this file. Select a valid PDF.",
-        );
+        throw new Error("Dialogos cannot read this file. Select a valid PDF.");
       }
 
       const now = Date.now();
@@ -679,6 +671,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             : "Connecting to the TTS server",
         paragraph: ready,
         totalParagraphs: total,
+        generated: 0,
         percent: Math.round((ready / total) * 100),
         startedAt: Date.now(),
       };
@@ -758,6 +751,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           updateJob({
             message: `Saved audio for paragraph ${ready} of ${total}`,
             paragraph: ready,
+            generated: (audioJobRef.current?.generated ?? 0) + 1,
             percent: Math.round((ready / total) * 100),
           });
         } catch (error) {
@@ -796,7 +790,10 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             document.id === documentId
               ? {
                   ...document,
-                  status: failureMessage || stopped ? ("audio_failed" as const) : ("audio_ready" as const),
+                  status:
+                    failureMessage || stopped
+                      ? ("audio_failed" as const)
+                      : ("audio_ready" as const),
                   audioParagraphCount: total,
                   audioParagraphsReady: ready,
                   errorMessage: finalMessage,
@@ -833,7 +830,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         );
       }
 
-      if (!documentsRef.current.some((document) => document.id === documentId)) {
+      if (
+        !documentsRef.current.some((document) => document.id === documentId)
+      ) {
         return;
       }
 

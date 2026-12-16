@@ -9,8 +9,11 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
 import { useDocuments } from "@/context/DocumentsContext";
+import { formatDuration } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
+import { useNow } from "@/hooks/useNow";
+import { audioTimeEstimate } from "@/preparation/types";
 import { colors, spacing } from "@/theme";
 
 const waitingStages = [
@@ -56,6 +59,7 @@ export default function PreparationScreen() {
     openDocument,
   } = useDocuments();
   const [error, setError] = useState<string | null>(null);
+  const now = useNow(Boolean(activeAudioJob));
 
   const failedDocuments = documents.filter(
     (document) => document.status === "extraction_failed",
@@ -70,6 +74,9 @@ export default function PreparationScreen() {
     (document) => document.status === "audio_failed",
   );
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
+  const audioEstimate = activeAudioJob
+    ? audioTimeEstimate(activeAudioJob, now)
+    : null;
 
   function goBack() {
     if (router.canGoBack()) {
@@ -184,6 +191,14 @@ export default function PreparationScreen() {
               {activeAudioJob.percent}%
             </Text>
           </View>
+          {audioEstimate ? (
+            <Text style={styles.progressDetail}>
+              Elapsed {formatDuration(audioEstimate.elapsedMs)}
+              {audioEstimate.remainingMs !== null
+                ? `, about ${formatDuration(audioEstimate.remainingMs)} left`
+                : ", estimating time left"}
+            </Text>
+          ) : null}
 
           <View style={styles.stageList}>
             <View style={styles.stageRow}>

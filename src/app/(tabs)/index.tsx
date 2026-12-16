@@ -11,9 +11,15 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import { formatBytes, formatDocumentCount } from "@/documents/format";
+import {
+  formatBytes,
+  formatDocumentCount,
+  formatDuration,
+} from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
+import { useNow } from "@/hooks/useNow";
+import { audioTimeEstimate } from "@/preparation/types";
 import { colors, radii, spacing } from "@/theme";
 
 const introPoints = [
@@ -79,6 +85,7 @@ export default function LibraryScreen() {
   } = useDocuments();
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const now = useNow(Boolean(activeAudioJob));
 
   if (!preferences.hasSeenIntro) {
     return (
@@ -112,6 +119,9 @@ export default function LibraryScreen() {
       )
     : documents;
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
+  const audioEstimate = activeAudioJob
+    ? audioTimeEstimate(activeAudioJob, now)
+    : null;
 
   async function handleImport() {
     setError(null);
@@ -253,6 +263,14 @@ export default function LibraryScreen() {
               {activeAudioJob.percent}%
             </Text>
           </View>
+          {audioEstimate ? (
+            <Text style={styles.progressDetail}>
+              Elapsed {formatDuration(audioEstimate.elapsedMs)}
+              {audioEstimate.remainingMs !== null
+                ? `, about ${formatDuration(audioEstimate.remainingMs)} left`
+                : ", estimating time left"}
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             <ActionButton
               label="Open Preparation"
