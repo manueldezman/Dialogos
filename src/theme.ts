@@ -8,6 +8,7 @@ export const colors = {
   accent: "#1F5C52",
   accentSoft: "#DCEAE5",
   danger: "#A33B2B",
+  dangerSoft: "#F7E1DC",
 } as const;
 
 export const spacing = {

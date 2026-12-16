@@ -1,0 +1,106 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import type {
+  DocumentStatus,
+  StoredDocument,
+} from "@/documents/types";
+
+const STORAGE_KEY = "@dialogos/documents";
+const DOCUMENT_STATUSES: DocumentStatus[] = [
+  "extracting",
+  "markdown_ready",
+  "extraction_failed",
+];
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function optionalNumber(value: unknown) {
+  return isFiniteNumber(value) && value >= 0 ? value : null;
+}
+
+function normalizeDocument(raw: unknown): StoredDocument | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+
+  const value = raw as Record<string, unknown>;
+
+  if (typeof value.id !== "string" || !value.id.trim()) {
+    return null;
+  }
+
+  const fileName =
+    typeof value.fileName === "string" && value.fileName.trim()
+      ? value.fileName.trim()
+      : "Document.pdf";
+  const title =
+    typeof value.title === "string" && value.title.trim()
+      ? value.title.trim()
+      : fileName.replace(/\.[^.]+$/, "");
+  const status = DOCUMENT_STATUSES.includes(value.status as DocumentStatus)
+    ? (value.status as DocumentStatus)
+    : "extraction_failed";
+  const createdAt = isFiniteNumber(value.createdAt)
+    ? value.createdAt
+    : Date.now();
+  const updatedAt = isFiniteNumber(value.updatedAt)
+    ? value.updatedAt
+    : createdAt;
+  const markdownBytes = optionalNumber(value.markdownBytes) ?? 0;
+
+  return {
+    id: value.id,
+    title,
+    fileName,
+    status,
+    createdAt,
+    updatedAt,
+    lastOpenedAt: optionalNumber(value.lastOpenedAt),
+    pageCount: optionalNumber(value.pageCount),
+    wordCount: optionalNumber(value.wordCount),
+    ocrPageCount: optionalNumber(value.ocrPageCount),
+    markdownBytes,
+    errorMessage:
+      typeof value.errorMessage === "string" && value.errorMessage.trim()
+        ? value.errorMessage
+        : null,
+  };
+}
+
+export function sortDocuments(documents: StoredDocument[]) {
+  return [...documents].sort(
+    (left, right) =>
+      (right.lastOpenedAt ?? right.createdAt) -
+      (left.lastOpenedAt ?? left.createdAt),
+  );
+}
+
+export async function loadDocuments() {
+  try {
+    const storedValue = await AsyncStorage.getItem(STORAGE_KEY);
+
+    if (!storedValue) {
+      return [];
+    }
+
+    const parsed: unknown = JSON.parse(storedValue);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return sortDocuments(
+      parsed
+        .map(normalizeDocument)
+        .filter((document): document is StoredDocument => document !== null),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function saveDocuments(documents: StoredDocument[]) {
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+}
