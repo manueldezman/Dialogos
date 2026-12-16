@@ -1,7 +1,10 @@
 export type DocumentStatus =
   | "extracting"
   | "markdown_ready"
-  | "extraction_failed";
+  | "extraction_failed"
+  | "preparing_audio"
+  | "audio_ready"
+  | "audio_failed";
 
 export type StoredDocument = {
   id: string;
@@ -15,5 +18,11 @@ export type StoredDocument = {
   wordCount: number | null;
   ocrPageCount: number | null;
   markdownBytes: number;
+  audioParagraphCount: number | null;
+  audioParagraphsReady: number | null;
   errorMessage: string | null;
 };
+
+export function isDocumentReadable(status: DocumentStatus) {
+  return status !== "extracting";
+}

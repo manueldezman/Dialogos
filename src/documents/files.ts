@@ -180,6 +180,24 @@ export function deleteDocumentFiles(documentId: string) {
   }
 }
 
+function directoryBytes(directory: Directory): number {
+  let total = 0;
+
+  try {
+    for (const entry of directory.list()) {
+      if (entry instanceof File) {
+        total += entry.exists ? entry.size : 0;
+      } else if (entry instanceof Directory && entry.exists) {
+        total += directoryBytes(entry);
+      }
+    }
+  } catch {
+    return total;
+  }
+
+  return total;
+}
+
 export function getDocumentStorageBytes(documentId: string) {
   const directory = new Directory(documentsDirectory(), documentId);
 
@@ -187,21 +205,5 @@ export function getDocumentStorageBytes(documentId: string) {
     return 0;
   }
 
-  let total = 0;
-
-  try {
-    const entries = directory.list();
-
-    for (const entry of entries) {
-      if (entry instanceof File) {
-        total += entry.exists ? entry.size : 0;
-      } else if (entry instanceof Directory && entry.exists) {
-        total += entry.size ?? 0;
-      }
-    }
-  } catch {
-    return 0;
-  }
-
-  return total;
+  return directoryBytes(directory);
 }

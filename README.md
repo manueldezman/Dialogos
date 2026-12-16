@@ -2,7 +2,7 @@
 
 Dialogos is an Android app that reads PDF documents and narrates them in a cloned voice. The Reader shows the original PDF, so the page layout, numbers, and symbols stay exactly as the document looks. Dialogos also extracts the text into Markdown for narration, search, and word synchronization. It uses a cloned voice from a laptop-hosted Pocket TTS server during document preparation. After preparation, narration plays from files stored on the phone.
 
-Batches 1 and 2 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, and an on-device PDF reader. Audio preparation, word highlighting, playback controls, and Deepgram conversations arrive in later batches.
+Batches 1, 2, and 3 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, and paragraph audio preparation with Pocket TTS. Word highlighting, playback controls, and Deepgram conversations arrive in later batches.
 
 ## Current screens
 
@@ -10,7 +10,7 @@ The app has these screens:
 
 - Library: Home screen for document import, search, status, storage use, and deletion.
 - Reader: PDF view of an imported document, rendered on the phone.
-- Preparation: Progress view for Markdown extraction, retry for failed extraction, and placeholders for later preparation stages.
+- Preparation: Progress view for text extraction and audio generation, retry and resume for failed work, and placeholders for later preparation stages.
 - Settings: Local preferences for narration speed, narration voice, conversation voice, and the laptop TTS server address.
 
 ## Requirements
@@ -20,6 +20,7 @@ The app has these screens:
 - Expo Go on an Android phone
 - The phone and the development computer on the same network
 - An internet connection during PDF extraction
+- A Pocket TTS server on your laptop for audio preparation
 
 ## Setup
 
@@ -44,6 +45,17 @@ After extraction, Dialogos converts headings, paragraphs, and lists into Markdow
 
 The Reader renders the PDF with PDF.js inside a WebView. PDF.js is bundled with the app as a local asset, so reading a PDF does not need an internet connection. The extraction step still loads PDF.js and Tesseract.js from public CDNs.
 
+## Audio preparation
+
+Dialogos prepares audio after text extraction. It splits the Markdown into paragraphs and sends each paragraph to the Pocket TTS server at the address in Settings, using `POST /tts` with the `text` form field.
+
+- Each paragraph becomes one WAV file.
+- A saved paragraph is never generated again. If preparation stops, Resume continues from the first missing paragraph.
+- If the server is unreachable, preparation stops with an error and the saved audio stays on the phone.
+- Use default in Settings to speak with the voice that the server loads, for example with `--default-voice`.
+
+The server must listen on the local network for the phone to reach it, for example with `pocket-tts serve --host 0.0.0.0 --default-voice my-voice.safetensors`. If a newer `tokenizers` release breaks the server, pin it with `uvx --with "tokenizers<1" pocket-tts serve ...`.
+
 ## Android keyboard behavior
 
 Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes. Dialogos also checks the window height at launch, on resume, and after the keyboard closes. If the window is shorter than the screen, Dialogos asks Android to measure the window again.
@@ -54,6 +66,8 @@ Document metadata stays in AsyncStorage under `@dialogos/documents`. Document fi
 
 - `source.pdf` stores the original PDF for the Reader.
 - `document.md` stores the extracted Markdown used for narration, search, and synchronization.
+- `audio/paragraph-0001.wav` stores the generated audio for each paragraph.
+- `audio/paragraph-0001.json` stores the paragraph text and audio size.
 
 The Library shows the storage used by each document and the total storage used by the app. Deleting a document removes its folder and its metadata.
 
@@ -61,7 +75,7 @@ The Library shows the storage used by each document and the total storage used b
 
 1. Foundation: Repository, Expo app shell, four screens, local preferences, and first-launch introduction. Complete.
 2. PDF to Markdown and Library: PDF import, text and OCR extraction, Markdown storage, document search, storage use, deletion, and PDF reading. Complete.
-3. Audio preparation with Pocket TTS: Server connection, paragraph audio generation, local WAV storage, and resume recovery.
+3. Audio preparation with Pocket TTS: Server connection, paragraph audio generation, local WAV storage, and resume recovery. Complete.
 4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, highlighting, speed control, and automatic scrolling.
 5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls.
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation.
@@ -69,7 +83,7 @@ The Library shows the storage used by each document and the total storage used b
 
 ## Privacy
 
-Dialogos does not require an account or a sign-in. Preferences and document metadata stay in local AsyncStorage on the phone. PDF content and Markdown stay in the private storage of the app. Later batches send paragraph text to the laptop TTS server for audio generation, audio to Deepgram for word-level timestamps, and relevant document passages to Deepgram during voice conversations.
+Dialogos does not require an account or a sign-in. Preferences and document metadata stay in local AsyncStorage on the phone. PDF content and Markdown stay in the private storage of the app. Audio preparation sends paragraph text to the laptop TTS server. Later batches send audio to Deepgram for word-level timestamps and relevant document passages to Deepgram during voice conversations.
 
 ## MVP boundary
 

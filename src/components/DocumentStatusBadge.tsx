@@ -9,14 +9,17 @@ type DocumentStatusBadgeProps = {
 };
 
 export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
-  const isReady = status === "markdown_ready";
-  const isFailed = status === "extraction_failed";
+  const isReady = status === "markdown_ready" || status === "audio_ready";
+  const isWorking = status === "extracting" || status === "preparing_audio";
+  const isFailed =
+    status === "extraction_failed" || status === "audio_failed";
 
   return (
     <View
       style={[
         styles.badge,
         isReady ? styles.readyBadge : null,
+        isWorking ? styles.workingBadge : null,
         isFailed ? styles.failedBadge : null,
       ]}
     >
@@ -24,6 +27,7 @@ export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
         style={[
           styles.label,
           isReady ? styles.readyLabel : null,
+          isWorking ? styles.workingLabel : null,
           isFailed ? styles.failedLabel : null,
         ]}
       >
@@ -44,6 +48,9 @@ const styles = StyleSheet.create({
   readyBadge: {
     backgroundColor: colors.accentSoft,
   },
+  workingBadge: {
+    backgroundColor: colors.accentSoft,
+  },
   failedBadge: {
     backgroundColor: colors.dangerSoft,
   },
@@ -53,6 +60,9 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   readyLabel: {
+    color: colors.accent,
+  },
+  workingLabel: {
     color: colors.accent,
   },
   failedLabel: {

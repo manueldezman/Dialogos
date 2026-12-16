@@ -53,12 +53,15 @@ export default function SettingsScreen() {
       <Card>
         <Text style={styles.label}>Narration voice</Text>
         <Text style={styles.helper}>
-          Enter the name of the saved Pocket TTS voice profile on your laptop.
+          Use default to speak with the voice that the laptop server loads. You
+          can also enter a built-in Pocket TTS voice name or a voice URL.
         </Text>
         <TextInput
           autoCapitalize="none"
           autoCorrect={false}
-          onChangeText={(value) => updatePreferences({ narrationVoiceId: value })}
+          onChangeText={(value) =>
+            updatePreferences({ narrationVoiceId: value })
+          }
           placeholder="default"
           placeholderTextColor={colors.muted}
           selectionColor={colors.accent}

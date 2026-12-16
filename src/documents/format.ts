@@ -26,7 +26,19 @@ export function documentStatusLabel(status: DocumentStatus) {
   }
 
   if (status === "markdown_ready") {
-    return "Ready";
+    return "Text ready";
+  }
+
+  if (status === "preparing_audio") {
+    return "Preparing audio";
+  }
+
+  if (status === "audio_ready") {
+    return "Audio ready";
+  }
+
+  if (status === "audio_failed") {
+    return "Audio needs resume";
   }
 
   return "Extraction failed";

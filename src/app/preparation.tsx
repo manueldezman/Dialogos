@@ -10,6 +10,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
 import { useDocuments } from "@/context/DocumentsContext";
 import type { StoredDocument } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { colors, spacing } from "@/theme";
 
 const waitingStages = [
@@ -44,17 +45,31 @@ function readyMeta(document: StoredDocument) {
 
 export default function PreparationScreen() {
   const router = useRouter();
-  const { documents, activeJob, isImporting, retryDocument, openDocument } =
-    useDocuments();
+  const {
+    documents,
+    activeJob,
+    activeAudioJob,
+    isImporting,
+    retryDocument,
+    prepareDocumentAudio,
+    stopAudioPreparation,
+    openDocument,
+  } = useDocuments();
   const [error, setError] = useState<string | null>(null);
 
   const failedDocuments = documents.filter(
     (document) => document.status === "extraction_failed",
   );
-  const readyDocuments = documents.filter(
+  const textReadyDocuments = documents.filter(
     (document) => document.status === "markdown_ready",
   );
-  const busy = Boolean(activeJob) || isImporting;
+  const audioReadyDocuments = documents.filter(
+    (document) => document.status === "audio_ready",
+  );
+  const audioFailedDocuments = documents.filter(
+    (document) => document.status === "audio_failed",
+  );
+  const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
 
   async function handleRetry(documentId: string) {
     setError(null);
@@ -70,8 +85,22 @@ export default function PreparationScreen() {
     }
   }
 
+  async function handlePrepareAudio(documentId: string) {
+    setError(null);
+
+    try {
+      await prepareDocumentAudio(documentId);
+    } catch (prepareError) {
+      setError(
+        prepareError instanceof Error
+          ? prepareError.message
+          : "Dialogos could not prepare audio. Try again.",
+      );
+    }
+  }
+
   function handleOpen(document: StoredDocument) {
-    if (document.status !== "markdown_ready") {
+    if (!isDocumentReadable(document.status)) {
       return;
     }
 
@@ -130,7 +159,53 @@ export default function PreparationScreen() {
         </Card>
       ) : null}
 
-      {!activeJob && documents.length === 0 ? (
+      {activeAudioJob ? (
+        <Card style={styles.activeCard}>
+          <Text style={styles.cardEyebrow}>AUDIO PREPARATION IN PROGRESS</Text>
+          <Text style={styles.activeTitle}>{activeAudioJob.title}</Text>
+          <Text style={styles.progressMessage}>{activeAudioJob.message}</Text>
+          <ProgressBar percent={activeAudioJob.percent} />
+          <View style={styles.progressFooter}>
+            <Text style={styles.progressDetail}>
+              Paragraph {activeAudioJob.paragraph} of{" "}
+              {activeAudioJob.totalParagraphs}
+            </Text>
+            <Text style={styles.progressPercent}>
+              {activeAudioJob.percent}%
+            </Text>
+          </View>
+
+          <View style={styles.stageList}>
+            <View style={styles.stageRow}>
+              <View style={[styles.dot, styles.dotActive]} />
+              <Text style={styles.stageText}>Document processing and text</Text>
+              <Text style={styles.stageStatusActive}>Complete</Text>
+            </View>
+            <View style={styles.stageRow}>
+              <View style={[styles.dot, styles.dotActive]} />
+              <Text style={styles.stageText}>Paragraph audio generation</Text>
+              <Text style={styles.stageStatusActive}>
+                {activeAudioJob.percent}%
+              </Text>
+            </View>
+            <View style={styles.stageRow}>
+              <View style={styles.dot} />
+              <Text style={styles.stageText}>Word timestamp processing</Text>
+              <Text style={styles.stageStatus}>Not started</Text>
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            <ActionButton
+              label="Stop preparation"
+              variant="danger"
+              onPress={stopAudioPreparation}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {!activeJob && !activeAudioJob && documents.length === 0 ? (
         <Card>
           <Text style={styles.cardTitle}>Nothing in preparation</Text>
           <Text style={styles.cardText}>
@@ -149,13 +224,20 @@ export default function PreparationScreen() {
         </Card>
       ) : null}
 
-      {!activeJob && documents.length > 0 ? (
+      {!activeJob && !activeAudioJob && documents.length > 0 ? (
         <Card style={styles.summaryCard}>
           <Text style={styles.cardTitle}>No extraction in progress</Text>
           <Text style={styles.cardText}>
-            {readyDocuments.length === 1
-              ? "1 document is ready to read."
-              : `${readyDocuments.length} documents are ready to read.`}
+            {textReadyDocuments.length === 1
+              ? "1 document is ready for audio preparation."
+              : `${textReadyDocuments.length} documents are ready for audio preparation.`}
+            {audioReadyDocuments.length > 0
+              ? ` ${audioReadyDocuments.length} ${
+                  audioReadyDocuments.length === 1
+                    ? "document has audio"
+                    : "documents have audio"
+                }.`
+              : ""}
             {failedDocuments.length > 0
               ? ` ${failedDocuments.length} ${
                   failedDocuments.length === 1
@@ -197,10 +279,65 @@ export default function PreparationScreen() {
         </View>
       ) : null}
 
-      {readyDocuments.length > 0 ? (
+      {audioFailedDocuments.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ready to read</Text>
-          {readyDocuments.map((document) => (
+          <Text style={styles.sectionTitle}>Audio needs resume</Text>
+          {audioFailedDocuments.map((document) => (
+            <Card key={document.id} style={styles.documentCard}>
+              <View style={styles.documentHeader}>
+                <Text style={styles.documentTitle}>{document.title}</Text>
+                <DocumentStatusBadge status={document.status} />
+              </View>
+              <Text style={styles.documentError}>
+                {document.errorMessage ??
+                  "Audio preparation stopped. Saved paragraphs are kept."}
+              </Text>
+              <View style={styles.actions}>
+                <ActionButton
+                  label="Resume audio"
+                  variant="primary"
+                  disabled={busy}
+                  onPress={() => void handlePrepareAudio(document.id)}
+                />
+                <ActionButton
+                  label="Read"
+                  onPress={() => handleOpen(document)}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {audioReadyDocuments.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Audio ready</Text>
+          {audioReadyDocuments.map((document) => (
+            <Card key={document.id} style={styles.documentCard}>
+              <View style={styles.documentHeader}>
+                <Text style={styles.documentTitle}>{document.title}</Text>
+                <DocumentStatusBadge status={document.status} />
+              </View>
+              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
+              <Text style={styles.documentNote}>
+                Word timestamps are not prepared yet.
+              </Text>
+              <View style={styles.actions}>
+                <ActionButton
+                  label="Read"
+                  variant="primary"
+                  onPress={() => handleOpen(document)}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {textReadyDocuments.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Text ready</Text>
+          {textReadyDocuments.map((document) => (
             <Card key={document.id} style={styles.documentCard}>
               <View style={styles.documentHeader}>
                 <Text style={styles.documentTitle}>{document.title}</Text>
@@ -212,8 +349,13 @@ export default function PreparationScreen() {
               </Text>
               <View style={styles.actions}>
                 <ActionButton
-                  label="Read"
+                  label="Prepare audio"
                   variant="primary"
+                  disabled={busy}
+                  onPress={() => void handlePrepareAudio(document.id)}
+                />
+                <ActionButton
+                  label="Read"
                   onPress={() => handleOpen(document)}
                 />
               </View>

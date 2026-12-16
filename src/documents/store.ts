@@ -10,6 +10,9 @@ const DOCUMENT_STATUSES: DocumentStatus[] = [
   "extracting",
   "markdown_ready",
   "extraction_failed",
+  "preparing_audio",
+  "audio_ready",
+  "audio_failed",
 ];
 
 function isFiniteNumber(value: unknown): value is number {
@@ -49,6 +52,8 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     ? value.updatedAt
     : createdAt;
   const markdownBytes = optionalNumber(value.markdownBytes) ?? 0;
+  const audioParagraphCount = optionalNumber(value.audioParagraphCount);
+  const audioParagraphsReady = optionalNumber(value.audioParagraphsReady);
 
   return {
     id: value.id,
@@ -62,6 +67,8 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     wordCount: optionalNumber(value.wordCount),
     ocrPageCount: optionalNumber(value.ocrPageCount),
     markdownBytes,
+    audioParagraphCount,
+    audioParagraphsReady,
     errorMessage:
       typeof value.errorMessage === "string" && value.errorMessage.trim()
         ? value.errorMessage

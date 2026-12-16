@@ -24,6 +24,7 @@ import {
   hasSourcePdf,
   copyPdfToDocument,
   isReadablePdf,
+  readMarkdown,
   readSourcePdfBase64,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
@@ -33,6 +34,7 @@ import {
   sortDocuments,
 } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { ExtractionWebView } from "@/extraction/ExtractionWebView";
 import type { ExtractionWebViewHandle } from "@/extraction/ExtractionWebView";
 import {
@@ -44,6 +46,10 @@ import type {
   ExtractionProgress,
   ExtractionResult,
 } from "@/extraction/types";
+import { countSavedParagraphs, paragraphAudioFile, saveParagraphAudio } from "@/preparation/audioFiles";
+import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
+import { normalizeTtsServerUrl, synthesizeParagraph } from "@/preparation/ttsClient";
+import { usePreferences } from "@/context/PreferencesContext";
 import { colors } from "@/theme";
 
 export type ActiveExtraction = {
@@ -57,16 +63,31 @@ export type ActiveExtraction = {
   startedAt: number;
 };
 
+export type ActiveAudioPreparation = {
+  documentId: string;
+  title: string;
+  message: string;
+  paragraph: number;
+  totalParagraphs: number;
+  percent: number;
+  startedAt: number;
+};
+
 export type ImportResult = "started" | "cancelled";
+
+const TTS_REQUEST_TIMEOUT_MS = 180000;
 
 type DocumentsContextValue = {
   documents: StoredDocument[];
   activeJob: ActiveExtraction | null;
+  activeAudioJob: ActiveAudioPreparation | null;
   isImporting: boolean;
   storageSizes: Record<string, number>;
   totalStorageBytes: number;
   importPdf: () => Promise<ImportResult>;
   retryDocument: (documentId: string) => Promise<void>;
+  prepareDocumentAudio: (documentId: string) => Promise<void>;
+  stopAudioPreparation: () => void;
   deleteDocument: (documentId: string) => Promise<void>;
   openDocument: (documentId: string) => Promise<void>;
 };
@@ -95,9 +116,12 @@ async function closeKeyboardBeforeNativePicker() {
 }
 
 export function DocumentsProvider({ children }: { children: ReactNode }) {
+  const { preferences } = usePreferences();
   const [documents, setDocuments] = useState<StoredDocument[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [activeJob, setActiveJob] = useState<ActiveExtraction | null>(null);
+  const [activeAudioJob, setActiveAudioJob] =
+    useState<ActiveAudioPreparation | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [storageSizes, setStorageSizes] = useState<Record<string, number>>({});
   const [totalStorageBytes, setTotalStorageBytes] = useState(0);
@@ -105,6 +129,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
   const documentsRef = useRef<StoredDocument[]>([]);
   const activeJobRef = useRef<ActiveExtraction | null>(null);
+  const audioJobRef = useRef<ActiveAudioPreparation | null>(null);
+  const audioAbortRef = useRef<AbortController | null>(null);
+  const audioStopRef = useRef(false);
   const importingRef = useRef(false);
   const extractionRef = useRef<ExtractionWebViewHandle>(null);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -157,6 +184,17 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             status: "extraction_failed",
             errorMessage:
               "Extraction stopped before it finished. The saved PDF is on this phone. Retry to finish.",
+            updatedAt: Date.now(),
+          };
+        }
+
+        if (document.status === "preparing_audio") {
+          changed = true;
+          return {
+            ...document,
+            status: "audio_failed" as const,
+            errorMessage:
+              "Audio preparation stopped before it finished. Saved paragraphs are kept. Resume to continue.",
             updatedAt: Date.now(),
           };
         }
@@ -467,6 +505,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         wordCount: null,
         ocrPageCount: null,
         markdownBytes: 0,
+        audioParagraphCount: null,
+        audioParagraphsReady: null,
         errorMessage: null,
       };
 
@@ -568,11 +608,228 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     [commitDocuments, startExtraction],
   );
 
+  const stopAudioPreparation = useCallback(() => {
+    audioStopRef.current = true;
+    audioAbortRef.current?.abort();
+  }, []);
+
+  const prepareDocumentAudio = useCallback(
+    async (documentId: string) => {
+      if (activeJobRef.current) {
+        throw new Error(
+          "Wait for text extraction to finish before you prepare audio.",
+        );
+      }
+
+      if (audioJobRef.current) {
+        throw new Error("Audio preparation is already running.");
+      }
+
+      const target = documentsRef.current.find(
+        (document) => document.id === documentId,
+      );
+
+      if (!target) {
+        throw new Error("This document is no longer in the library.");
+      }
+
+      if (target.status === "audio_ready") {
+        return;
+      }
+
+      if (target.status === "extraction_failed") {
+        throw new Error(
+          "Finish text extraction for this document before you prepare audio.",
+        );
+      }
+
+      const serverUrl = normalizeTtsServerUrl(preferences.ttsServerUrl);
+
+      if (!serverUrl) {
+        throw new Error(
+          "Set the laptop TTS server address in Settings before you prepare audio.",
+        );
+      }
+
+      let markdown: string;
+
+      try {
+        markdown = await readMarkdown(documentId);
+      } catch {
+        throw new Error("The extracted text is missing. Import the PDF again.");
+      }
+
+      const paragraphs = splitMarkdownIntoParagraphs(markdown);
+
+      if (paragraphs.length === 0) {
+        throw new Error(
+          "Dialogos found no paragraphs to narrate in this document.",
+        );
+      }
+
+      const total = paragraphs.length;
+      let ready = countSavedParagraphs(documentId, total);
+
+      const job: ActiveAudioPreparation = {
+        documentId,
+        title: target.title,
+        message:
+          ready > 0
+            ? `Resuming after ${ready} saved paragraphs`
+            : "Connecting to the TTS server",
+        paragraph: ready,
+        totalParagraphs: total,
+        percent: Math.round((ready / total) * 100),
+        startedAt: Date.now(),
+      };
+
+      audioJobRef.current = job;
+      setActiveAudioJob(job);
+      audioStopRef.current = false;
+
+      const updateJob = (patch: Partial<ActiveAudioPreparation>) => {
+        const current = audioJobRef.current;
+
+        if (!current || current.documentId !== documentId) {
+          return;
+        }
+
+        const updated = { ...current, ...patch };
+        audioJobRef.current = updated;
+        setActiveAudioJob(updated);
+      };
+
+      try {
+        await commitDocuments(
+          documentsRef.current.map((document) =>
+            document.id === documentId
+              ? {
+                  ...document,
+                  status: "preparing_audio" as const,
+                  audioParagraphCount: total,
+                  audioParagraphsReady: ready,
+                  errorMessage: null,
+                  updatedAt: Date.now(),
+                }
+              : document,
+          ),
+        );
+      } catch {
+        // The in-memory state still shows the preparation.
+      }
+
+      let failureMessage: string | null = null;
+      let stopped = false;
+
+      for (const paragraph of paragraphs) {
+        if (audioStopRef.current) {
+          stopped = true;
+          break;
+        }
+
+        const savedFile = paragraphAudioFile(documentId, paragraph.index);
+
+        if (savedFile.exists && savedFile.size > 0) {
+          continue;
+        }
+
+        const controller = new AbortController();
+        audioAbortRef.current = controller;
+        const timeout = setTimeout(
+          () => controller.abort(),
+          TTS_REQUEST_TIMEOUT_MS,
+        );
+
+        updateJob({
+          message: `Generating audio for paragraph ${paragraph.index} of ${total}`,
+          paragraph: ready,
+          percent: Math.round((ready / total) * 100),
+        });
+
+        try {
+          const bytes = await synthesizeParagraph({
+            serverUrl,
+            text: paragraph.text,
+            voiceId: preferences.narrationVoiceId,
+            signal: controller.signal,
+          });
+          await saveParagraphAudio(documentId, paragraph, bytes);
+          ready += 1;
+          updateJob({
+            message: `Saved audio for paragraph ${ready} of ${total}`,
+            paragraph: ready,
+            percent: Math.round((ready / total) * 100),
+          });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            if (audioStopRef.current) {
+              stopped = true;
+            } else {
+              failureMessage =
+                "The TTS server did not answer in time. Check the server and resume.";
+            }
+          } else if (
+            error instanceof TypeError ||
+            /network request failed/i.test(errorMessage(error, ""))
+          ) {
+            failureMessage = `Dialogos cannot reach the TTS server at ${serverUrl}. Start the server on the laptop and check the address in Settings.`;
+          } else {
+            failureMessage = errorMessage(
+              error,
+              "Audio preparation failed. Saved paragraphs are kept.",
+            );
+          }
+          break;
+        } finally {
+          clearTimeout(timeout);
+          audioAbortRef.current = null;
+        }
+      }
+
+      const finalMessage = stopped
+        ? "Audio preparation stopped. Saved paragraphs are kept. Resume to continue."
+        : failureMessage;
+
+      try {
+        await commitDocuments(
+          documentsRef.current.map((document) =>
+            document.id === documentId
+              ? {
+                  ...document,
+                  status: failureMessage || stopped ? ("audio_failed" as const) : ("audio_ready" as const),
+                  audioParagraphCount: total,
+                  audioParagraphsReady: ready,
+                  errorMessage: finalMessage,
+                  updatedAt: Date.now(),
+                }
+              : document,
+          ),
+        );
+      } catch {
+        // The completed audio is still on the phone.
+      }
+
+      audioJobRef.current = null;
+      setActiveAudioJob(null);
+      audioStopRef.current = false;
+      refreshStorage(documentsRef.current);
+    },
+    [
+      commitDocuments,
+      preferences.narrationVoiceId,
+      preferences.ttsServerUrl,
+      refreshStorage,
+    ],
+  );
+
   const deleteDocument = useCallback(
     async (documentId: string) => {
-      if (activeJobRef.current?.documentId === documentId) {
+      if (
+        activeJobRef.current?.documentId === documentId ||
+        audioJobRef.current?.documentId === documentId
+      ) {
         throw new Error(
-          "Wait for extraction to finish before deleting this document.",
+          "Wait for preparation to finish before deleting this document.",
         );
       }
 
@@ -603,7 +860,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         (document) => document.id === documentId,
       );
 
-      if (!target || target.status !== "markdown_ready") {
+      if (!target || !isDocumentReadable(target.status)) {
         return;
       }
 
@@ -626,22 +883,28 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     () => ({
       documents,
       activeJob,
+      activeAudioJob,
       isImporting,
       storageSizes,
       totalStorageBytes,
       importPdf,
       retryDocument,
+      prepareDocumentAudio,
+      stopAudioPreparation,
       deleteDocument,
       openDocument,
     }),
     [
+      activeAudioJob,
       activeJob,
       deleteDocument,
       documents,
       importPdf,
       isImporting,
       openDocument,
+      prepareDocumentAudio,
       retryDocument,
+      stopAudioPreparation,
       storageSizes,
       totalStorageBytes,
     ],

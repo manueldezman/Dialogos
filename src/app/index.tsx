@@ -13,6 +13,7 @@ import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes, formatDocumentCount } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { colors, radii, spacing } from "@/theme";
 
 const introPoints = [
@@ -42,6 +43,16 @@ function documentMeta(document: StoredDocument) {
     );
   }
 
+  if (
+    document.audioParagraphCount !== null &&
+    document.audioParagraphsReady !== null &&
+    document.audioParagraphCount > 0
+  ) {
+    parts.push(
+      `Audio ${document.audioParagraphsReady} of ${document.audioParagraphCount}`,
+    );
+  }
+
   if (parts.length === 0) {
     return document.fileName;
   }
@@ -55,11 +66,14 @@ export default function LibraryScreen() {
   const {
     documents,
     activeJob,
+    activeAudioJob,
     isImporting,
     storageSizes,
     totalStorageBytes,
     importPdf,
     retryDocument,
+    prepareDocumentAudio,
+    stopAudioPreparation,
     deleteDocument,
     openDocument,
   } = useDocuments();
@@ -97,7 +111,7 @@ export default function LibraryScreen() {
         document.title.toLowerCase().includes(normalizedQuery),
       )
     : documents;
-  const busy = Boolean(activeJob) || isImporting;
+  const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
 
   async function handleImport() {
     setError(null);
@@ -114,7 +128,7 @@ export default function LibraryScreen() {
   }
 
   function handleOpen(document: StoredDocument) {
-    if (document.status !== "markdown_ready") {
+    if (!isDocumentReadable(document.status)) {
       return;
     }
 
@@ -135,6 +149,20 @@ export default function LibraryScreen() {
         retryError instanceof Error
           ? retryError.message
           : "Dialogos could not retry extraction. Try again.",
+      );
+    }
+  }
+
+  async function handlePrepareAudio(documentId: string) {
+    setError(null);
+
+    try {
+      await prepareDocumentAudio(documentId);
+    } catch (prepareError) {
+      setError(
+        prepareError instanceof Error
+          ? prepareError.message
+          : "Dialogos could not prepare audio. Try again.",
       );
     }
   }
@@ -175,7 +203,9 @@ export default function LibraryScreen() {
             ? "Choosing PDF..."
             : activeJob
               ? "Extraction in progress"
-              : "Import PDF"
+              : activeAudioJob
+                ? "Audio preparation running"
+                : "Import PDF"
         }
         disabled={busy}
         onPress={() => void handleImport()}
@@ -203,6 +233,35 @@ export default function LibraryScreen() {
             <ActionButton
               label="Open Preparation"
               onPress={() => router.push("/preparation")}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {activeAudioJob ? (
+        <Card style={styles.activeCard}>
+          <Text style={styles.cardEyebrow}>PREPARING AUDIO</Text>
+          <Text style={styles.activeTitle}>{activeAudioJob.title}</Text>
+          <Text style={styles.progressMessage}>{activeAudioJob.message}</Text>
+          <ProgressBar percent={activeAudioJob.percent} />
+          <View style={styles.progressFooter}>
+            <Text style={styles.progressDetail}>
+              Paragraph {activeAudioJob.paragraph} of{" "}
+              {activeAudioJob.totalParagraphs}
+            </Text>
+            <Text style={styles.progressPercent}>
+              {activeAudioJob.percent}%
+            </Text>
+          </View>
+          <View style={styles.actions}>
+            <ActionButton
+              label="Open Preparation"
+              onPress={() => router.push("/preparation")}
+            />
+            <ActionButton
+              label="Stop"
+              variant="danger"
+              onPress={stopAudioPreparation}
             />
           </View>
         </Card>
@@ -257,9 +316,12 @@ export default function LibraryScreen() {
       ) : null}
 
       {visibleDocuments.map((document) => {
-        const ready = document.status === "markdown_ready";
+        const readable = isDocumentReadable(document.status);
+        const readyToPrepare = document.status === "markdown_ready";
+        const needsResume = document.status === "audio_failed";
         const failed = document.status === "extraction_failed";
         const extracting = document.status === "extracting";
+        const preparing = document.status === "preparing_audio";
 
         return (
           <Card key={document.id} style={styles.documentCard}>
@@ -272,7 +334,7 @@ export default function LibraryScreen() {
               Storage {formatBytes(storageSizes[document.id] ?? 0)}
             </Text>
 
-            {failed && document.errorMessage ? (
+            {(failed || needsResume) && document.errorMessage ? (
               <Text style={styles.documentError}>{document.errorMessage}</Text>
             ) : null}
 
@@ -283,13 +345,34 @@ export default function LibraryScreen() {
               </Text>
             ) : null}
 
+            {preparing ? (
+              <Text style={styles.documentNote}>
+                Audio preparation is in progress. Open Preparation to see the
+                progress.
+              </Text>
+            ) : null}
+
             {!extracting ? (
               <View style={styles.actions}>
-                {ready ? (
+                {readable ? (
                   <ActionButton
                     label="Open"
                     variant="primary"
                     onPress={() => handleOpen(document)}
+                  />
+                ) : null}
+                {readyToPrepare ? (
+                  <ActionButton
+                    label="Prepare audio"
+                    disabled={busy}
+                    onPress={() => void handlePrepareAudio(document.id)}
+                  />
+                ) : null}
+                {needsResume ? (
+                  <ActionButton
+                    label="Resume audio"
+                    disabled={busy}
+                    onPress={() => void handlePrepareAudio(document.id)}
                   />
                 ) : null}
                 {failed ? (
@@ -300,11 +383,13 @@ export default function LibraryScreen() {
                     onPress={() => void handleRetry(document.id)}
                   />
                 ) : null}
-                <ActionButton
-                  label="Delete"
-                  variant="danger"
-                  onPress={() => confirmDelete(document)}
-                />
+                {activeAudioJob?.documentId === document.id ? null : (
+                  <ActionButton
+                    label="Delete"
+                    variant="danger"
+                    onPress={() => confirmDelete(document)}
+                  />
+                )}
               </View>
             ) : null}
           </Card>
@@ -313,8 +398,8 @@ export default function LibraryScreen() {
 
       {documents.length > 0 ? (
         <Text style={styles.note}>
-          Dialogos keeps the PDF and its extracted text on this phone. Nothing
-          is uploaded to a server.
+          Dialogos keeps the PDF and its extracted text on this phone. Audio
+          preparation sends paragraph text to your laptop TTS server.
         </Text>
       ) : null}
     </Screen>
