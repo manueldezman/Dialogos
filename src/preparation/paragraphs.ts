@@ -37,7 +37,9 @@ function pushParagraph(paragraphs: string[], text: string) {
   paragraphs.push(cleaned);
 }
 
-export function splitMarkdownIntoParagraphs(markdown: string): NarrationParagraph[] {
+export function splitMarkdownIntoParagraphs(
+  markdown: string,
+): NarrationParagraph[] {
   const normalized = markdown.replace(/\r\n?/g, "\n");
   const blocks = normalized.split(/\n\s*\n/);
   const paragraphs: string[] = [];

@@ -2,8 +2,24 @@ import { Directory, EncodingType, File } from "expo-file-system";
 
 import { ensureDocumentDirectory } from "@/documents/files";
 import type { NarrationParagraph } from "./paragraphs";
+import type { TimedWord } from "./types";
 
 const AUDIO_DIRECTORY = "audio";
+
+export type ParagraphMeta = {
+  index: number;
+  text: string;
+  bytes: number;
+  createdAt: number;
+  words?: TimedWord[];
+  transcript?: string;
+  timestampsAt?: number;
+};
+
+export type ParagraphTimestamps = {
+  words: TimedWord[];
+  transcript: string;
+};
 
 function existingAudioDirectory(documentId: string) {
   return new Directory(ensureDocumentDirectory(documentId), AUDIO_DIRECTORY);
@@ -51,6 +67,43 @@ export function countSavedParagraphs(documentId: string, total: number) {
   return saved;
 }
 
+export async function readParagraphMeta(
+  documentId: string,
+  index: number,
+): Promise<ParagraphMeta | null> {
+  const file = paragraphMetaFile(documentId, index);
+
+  if (!file.exists) {
+    return null;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(await file.text());
+
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+
+    return parsed as ParagraphMeta;
+  } catch {
+    return null;
+  }
+}
+
+export async function countSavedTimestamps(documentId: string, total: number) {
+  let saved = 0;
+
+  for (let index = 1; index <= total; index += 1) {
+    const meta = await readParagraphMeta(documentId, index);
+
+    if (meta?.words && meta.words.length > 0) {
+      saved += 1;
+    }
+  }
+
+  return saved;
+}
+
 export async function saveParagraphAudio(
   documentId: string,
   paragraph: NarrationParagraph,
@@ -77,4 +130,26 @@ export async function saveParagraphAudio(
   );
 
   return audioFile.size;
+}
+
+export async function saveParagraphTimestamps(
+  documentId: string,
+  index: number,
+  timestamps: ParagraphTimestamps,
+) {
+  const metaFile = paragraphMetaFile(documentId, index);
+  const existing = await readParagraphMeta(documentId, index);
+
+  await metaFile.write(
+    JSON.stringify({
+      index,
+      text: existing?.text ?? "",
+      bytes: existing?.bytes ?? 0,
+      createdAt: existing?.createdAt ?? Date.now(),
+      words: timestamps.words,
+      transcript: timestamps.transcript,
+      timestampsAt: Date.now(),
+    }),
+    { encoding: EncodingType.UTF8 },
+  );
 }

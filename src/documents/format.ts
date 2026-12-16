@@ -61,6 +61,18 @@ export function documentStatusLabel(status: DocumentStatus) {
     return "Audio needs resume";
   }
 
+  if (status === "preparing_timestamps") {
+    return "Matching words";
+  }
+
+  if (status === "timestamps_failed") {
+    return "Timestamps need resume";
+  }
+
+  if (status === "narration_ready") {
+    return "Narration ready";
+  }
+
   return "Extraction failed";
 }
 

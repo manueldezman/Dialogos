@@ -13,6 +13,9 @@ const DOCUMENT_STATUSES: DocumentStatus[] = [
   "preparing_audio",
   "audio_ready",
   "audio_failed",
+  "preparing_timestamps",
+  "timestamps_failed",
+  "narration_ready",
 ];
 
 function isFiniteNumber(value: unknown): value is number {

@@ -73,6 +73,12 @@ export default function PreparationScreen() {
   const audioFailedDocuments = documents.filter(
     (document) => document.status === "audio_failed",
   );
+  const timestampFailedDocuments = documents.filter(
+    (document) => document.status === "timestamps_failed",
+  );
+  const narrationReadyDocuments = documents.filter(
+    (document) => document.status === "narration_ready",
+  );
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
   const audioEstimate = activeAudioJob
     ? audioTimeEstimate(activeAudioJob, now)
@@ -184,8 +190,9 @@ export default function PreparationScreen() {
           <ProgressBar percent={activeAudioJob.percent} />
           <View style={styles.progressFooter}>
             <Text style={styles.progressDetail}>
-              Paragraph {activeAudioJob.paragraph} of{" "}
-              {activeAudioJob.totalParagraphs}
+              {activeAudioJob.stage === "audio"
+                ? `Audio ${activeAudioJob.audioReady} of ${activeAudioJob.totalParagraphs}`
+                : `Timestamps ${activeAudioJob.timestampsReady} of ${activeAudioJob.totalParagraphs}`}
             </Text>
             <Text style={styles.progressPercent}>
               {activeAudioJob.percent}%
@@ -207,16 +214,45 @@ export default function PreparationScreen() {
               <Text style={styles.stageStatusActive}>Complete</Text>
             </View>
             <View style={styles.stageRow}>
-              <View style={[styles.dot, styles.dotActive]} />
+              <View
+                style={[
+                  styles.dot,
+                  activeAudioJob.audioReady >= activeAudioJob.totalParagraphs
+                    ? styles.dotActive
+                    : null,
+                ]}
+              />
               <Text style={styles.stageText}>Paragraph audio generation</Text>
-              <Text style={styles.stageStatusActive}>
-                {activeAudioJob.percent}%
+              <Text
+                style={
+                  activeAudioJob.audioReady >= activeAudioJob.totalParagraphs
+                    ? styles.stageStatusActive
+                    : styles.stageStatus
+                }
+              >
+                {activeAudioJob.audioReady} of {activeAudioJob.totalParagraphs}
               </Text>
             </View>
             <View style={styles.stageRow}>
-              <View style={styles.dot} />
+              <View
+                style={[
+                  styles.dot,
+                  activeAudioJob.stage === "timestamps"
+                    ? styles.dotActive
+                    : null,
+                ]}
+              />
               <Text style={styles.stageText}>Word timestamp processing</Text>
-              <Text style={styles.stageStatus}>Not started</Text>
+              <Text
+                style={
+                  activeAudioJob.stage === "timestamps"
+                    ? styles.stageStatusActive
+                    : styles.stageStatus
+                }
+              >
+                {activeAudioJob.timestampsReady} of{" "}
+                {activeAudioJob.totalParagraphs}
+              </Text>
             </View>
           </View>
 
@@ -261,6 +297,13 @@ export default function PreparationScreen() {
                   audioReadyDocuments.length === 1
                     ? "document has audio"
                     : "documents have audio"
+                }.`
+              : ""}
+            {narrationReadyDocuments.length > 0
+              ? ` ${narrationReadyDocuments.length} ${
+                  narrationReadyDocuments.length === 1
+                    ? "document is ready to listen"
+                    : "documents are ready to listen"
                 }.`
               : ""}
             {failedDocuments.length > 0
@@ -345,7 +388,67 @@ export default function PreparationScreen() {
               </View>
               <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
               <Text style={styles.documentNote}>
-                Word timestamps are not prepared yet.
+                Audio is ready. Match words with Deepgram to finish narration.
+              </Text>
+              <View style={styles.actions}>
+                <ActionButton
+                  label="Match words"
+                  variant="primary"
+                  disabled={busy}
+                  onPress={() => void handlePrepareAudio(document.id)}
+                />
+                <ActionButton
+                  label="Read"
+                  onPress={() => handleOpen(document)}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {timestampFailedDocuments.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Timestamps need resume</Text>
+          {timestampFailedDocuments.map((document) => (
+            <Card key={document.id} style={styles.documentCard}>
+              <View style={styles.documentHeader}>
+                <Text style={styles.documentTitle}>{document.title}</Text>
+                <DocumentStatusBadge status={document.status} />
+              </View>
+              <Text style={styles.documentError}>
+                {document.errorMessage ??
+                  "Word matching stopped. Saved timestamps are kept."}
+              </Text>
+              <View style={styles.actions}>
+                <ActionButton
+                  label="Resume matching"
+                  variant="primary"
+                  disabled={busy}
+                  onPress={() => void handlePrepareAudio(document.id)}
+                />
+                <ActionButton
+                  label="Read"
+                  onPress={() => handleOpen(document)}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {narrationReadyDocuments.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Narration ready</Text>
+          {narrationReadyDocuments.map((document) => (
+            <Card key={document.id} style={styles.documentCard}>
+              <View style={styles.documentHeader}>
+                <Text style={styles.documentTitle}>{document.title}</Text>
+                <DocumentStatusBadge status={document.status} />
+              </View>
+              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
+              <Text style={styles.documentNote}>
+                Open the Player tab to listen with word highlighting.
               </Text>
               <View style={styles.actions}>
                 <ActionButton

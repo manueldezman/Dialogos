@@ -41,15 +41,23 @@ import {
 import type { ExtractionProgress, ExtractionResult } from "@/extraction/types";
 import {
   countSavedParagraphs,
+  countSavedTimestamps,
   paragraphAudioFile,
+  readParagraphMeta,
   saveParagraphAudio,
+  saveParagraphTimestamps,
 } from "@/preparation/audioFiles";
+import {
+  deepgramTranscript,
+  transcribeParagraph,
+} from "@/preparation/deepgramClient";
 import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
 import {
   normalizeTtsServerUrl,
   synthesizeParagraph,
 } from "@/preparation/ttsClient";
 import type { ActiveAudioPreparation } from "@/preparation/types";
+import { matchWordsToTimestamps } from "@/preparation/wordMatching";
 import { usePreferences } from "@/context/PreferencesContext";
 import { colors } from "@/theme";
 
@@ -67,6 +75,7 @@ export type ActiveExtraction = {
 export type ImportResult = "started" | "cancelled";
 
 const TTS_REQUEST_TIMEOUT_MS = 180000;
+const DEEPGRAM_REQUEST_TIMEOUT_MS = 120000;
 
 type DocumentsContextValue = {
   documents: StoredDocument[];
@@ -186,6 +195,17 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             status: "audio_failed" as const,
             errorMessage:
               "Audio preparation stopped before it finished. Saved paragraphs are kept. Resume to continue.",
+            updatedAt: Date.now(),
+          };
+        }
+
+        if (document.status === "preparing_timestamps") {
+          changed = true;
+          return {
+            ...document,
+            status: "timestamps_failed" as const,
+            errorMessage:
+              "Word matching stopped before it finished. Saved timestamps are kept. Resume to continue.",
             updatedAt: Date.now(),
           };
         }
@@ -609,12 +629,12 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     async (documentId: string) => {
       if (activeJobRef.current) {
         throw new Error(
-          "Wait for text extraction to finish before you prepare audio.",
+          "Wait for text extraction to finish before you prepare narration.",
         );
       }
 
       if (audioJobRef.current) {
-        throw new Error("Audio preparation is already running.");
+        throw new Error("Preparation is already running.");
       }
 
       const target = documentsRef.current.find(
@@ -625,23 +645,17 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         throw new Error("This document is no longer in the library.");
       }
 
-      if (target.status === "audio_ready") {
+      if (target.status === "narration_ready") {
         return;
       }
 
       if (target.status === "extraction_failed") {
         throw new Error(
-          "Finish text extraction for this document before you prepare audio.",
+          "Finish text extraction for this document before you prepare narration.",
         );
       }
 
       const serverUrl = normalizeTtsServerUrl(preferences.ttsServerUrl);
-
-      if (!serverUrl) {
-        throw new Error(
-          "Set the laptop TTS server address in Settings before you prepare audio.",
-        );
-      }
 
       let markdown: string;
 
@@ -660,19 +674,36 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       }
 
       const total = paragraphs.length;
-      let ready = countSavedParagraphs(documentId, total);
+      let audioReady = countSavedParagraphs(documentId, total);
+      let timestampsReady = await countSavedTimestamps(documentId, total);
+
+      if (audioReady < total) {
+        if (!serverUrl) {
+          throw new Error(
+            "Set the laptop TTS server address in Settings before you prepare audio.",
+          );
+        }
+      } else if (!preferences.deepgramApiKey.trim()) {
+        throw new Error(
+          "Add your Deepgram API key in Settings to match words.",
+        );
+      }
 
       const job: ActiveAudioPreparation = {
         documentId,
         title: target.title,
         message:
-          ready > 0
-            ? `Resuming after ${ready} saved paragraphs`
-            : "Connecting to the TTS server",
-        paragraph: ready,
+          audioReady < total
+            ? "Checking saved audio"
+            : "Checking saved word timestamps",
+        stage: audioReady < total ? "audio" : "timestamps",
+        audioReady,
+        timestampsReady,
         totalParagraphs: total,
         generated: 0,
-        percent: Math.round((ready / total) * 100),
+        percent: Math.round(
+          ((audioReady + timestampsReady) / (2 * total)) * 100,
+        ),
         startedAt: Date.now(),
       };
 
@@ -688,28 +719,47 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         }
 
         const updated = { ...current, ...patch };
+        updated.percent = Math.round(
+          ((updated.audioReady + updated.timestampsReady) /
+            (2 * updated.totalParagraphs)) *
+            100,
+        );
         audioJobRef.current = updated;
         setActiveAudioJob(updated);
       };
 
-      try {
-        await commitDocuments(
-          documentsRef.current.map((document) =>
-            document.id === documentId
-              ? {
-                  ...document,
-                  status: "preparing_audio" as const,
-                  audioParagraphCount: total,
-                  audioParagraphsReady: ready,
-                  errorMessage: null,
-                  updatedAt: Date.now(),
-                }
-              : document,
-          ),
-        );
-      } catch {
-        // The in-memory state still shows the preparation.
-      }
+      const setStatus = async (
+        status: StoredDocument["status"],
+        message: string | null,
+      ) => {
+        try {
+          await commitDocuments(
+            documentsRef.current.map((document) =>
+              document.id === documentId
+                ? {
+                    ...document,
+                    status,
+                    audioParagraphCount: total,
+                    audioParagraphsReady: audioReady,
+                    errorMessage: message,
+                    updatedAt: Date.now(),
+                  }
+                : document,
+            ),
+          );
+        } catch {
+          // The in-memory state still shows the latest preparation state.
+        }
+      };
+
+      const finishJob = () => {
+        audioJobRef.current = null;
+        setActiveAudioJob(null);
+        audioStopRef.current = false;
+        refreshStorage(documentsRef.current);
+      };
+
+      await setStatus("preparing_audio", null);
 
       let failureMessage: string | null = null;
       let stopped = false;
@@ -734,9 +784,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         );
 
         updateJob({
+          stage: "audio",
           message: `Generating audio for paragraph ${paragraph.index} of ${total}`,
-          paragraph: ready,
-          percent: Math.round((ready / total) * 100),
         });
 
         try {
@@ -747,12 +796,11 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             signal: controller.signal,
           });
           await saveParagraphAudio(documentId, paragraph, bytes);
-          ready += 1;
+          audioReady += 1;
           updateJob({
-            message: `Saved audio for paragraph ${ready} of ${total}`,
-            paragraph: ready,
+            audioReady,
             generated: (audioJobRef.current?.generated ?? 0) + 1,
-            percent: Math.round((ready / total) * 100),
+            message: `Saved audio for paragraph ${audioReady} of ${total}`,
           });
         } catch (error) {
           if (controller.signal.aborted) {
@@ -780,39 +828,118 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const finalMessage = stopped
-        ? "Audio preparation stopped. Saved paragraphs are kept. Resume to continue."
-        : failureMessage;
-
-      try {
-        await commitDocuments(
-          documentsRef.current.map((document) =>
-            document.id === documentId
-              ? {
-                  ...document,
-                  status:
-                    failureMessage || stopped
-                      ? ("audio_failed" as const)
-                      : ("audio_ready" as const),
-                  audioParagraphCount: total,
-                  audioParagraphsReady: ready,
-                  errorMessage: finalMessage,
-                  updatedAt: Date.now(),
-                }
-              : document,
-          ),
-        );
-      } catch {
-        // The completed audio is still on the phone.
+      if (!stopped && !failureMessage && audioReady < total) {
+        failureMessage =
+          "Audio preparation stopped before every paragraph was saved.";
       }
 
-      audioJobRef.current = null;
-      setActiveAudioJob(null);
-      audioStopRef.current = false;
-      refreshStorage(documentsRef.current);
+      if (stopped || failureMessage) {
+        await setStatus(
+          "audio_failed",
+          stopped
+            ? "Preparation stopped. Saved audio is kept. Resume to continue."
+            : failureMessage,
+        );
+        finishJob();
+        return;
+      }
+
+      if (!preferences.deepgramApiKey.trim()) {
+        await setStatus("audio_ready", null);
+        finishJob();
+        return;
+      }
+
+      await setStatus("preparing_timestamps", null);
+
+      for (const paragraph of paragraphs) {
+        if (audioStopRef.current) {
+          stopped = true;
+          break;
+        }
+
+        const meta = await readParagraphMeta(documentId, paragraph.index);
+
+        if (meta?.words && meta.words.length > 0) {
+          continue;
+        }
+
+        const controller = new AbortController();
+        audioAbortRef.current = controller;
+        const timeout = setTimeout(
+          () => controller.abort(),
+          DEEPGRAM_REQUEST_TIMEOUT_MS,
+        );
+
+        updateJob({
+          stage: "timestamps",
+          message: `Matching words for paragraph ${paragraph.index} of ${total}`,
+        });
+
+        try {
+          const bytes = await paragraphAudioFile(
+            documentId,
+            paragraph.index,
+          ).bytes();
+          const recognized = await transcribeParagraph({
+            apiKey: preferences.deepgramApiKey,
+            bytes,
+            signal: controller.signal,
+          });
+          const words = matchWordsToTimestamps(paragraph.text, recognized);
+          await saveParagraphTimestamps(documentId, paragraph.index, {
+            words,
+            transcript: deepgramTranscript(recognized),
+          });
+          timestampsReady += 1;
+          updateJob({
+            timestampsReady,
+            generated: (audioJobRef.current?.generated ?? 0) + 1,
+            message: `Matched words for paragraph ${timestampsReady} of ${total}`,
+          });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            if (audioStopRef.current) {
+              stopped = true;
+            } else {
+              failureMessage =
+                "Deepgram did not answer in time. Check the internet connection and resume.";
+            }
+          } else if (
+            error instanceof TypeError ||
+            /network request failed/i.test(errorMessage(error, ""))
+          ) {
+            failureMessage =
+              "Dialogos cannot reach Deepgram. Check the internet connection and resume.";
+          } else {
+            failureMessage = errorMessage(
+              error,
+              "Word matching failed. Saved timestamps are kept.",
+            );
+          }
+          break;
+        } finally {
+          clearTimeout(timeout);
+          audioAbortRef.current = null;
+        }
+      }
+
+      if (stopped) {
+        await setStatus(
+          "timestamps_failed",
+          "Preparation stopped. Saved timestamps are kept. Resume to continue.",
+        );
+      } else if (failureMessage) {
+        await setStatus("timestamps_failed", failureMessage);
+      } else {
+        await setStatus("narration_ready", null);
+      }
+
+      finishJob();
     },
     [
       commitDocuments,
+      preferences.deepgramApiKey,
       preferences.narrationVoiceId,
       preferences.ttsServerUrl,
       refreshStorage,

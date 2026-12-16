@@ -9,10 +9,18 @@ type DocumentStatusBadgeProps = {
 };
 
 export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
-  const isReady = status === "markdown_ready" || status === "audio_ready";
-  const isWorking = status === "extracting" || status === "preparing_audio";
+  const isReady =
+    status === "markdown_ready" ||
+    status === "audio_ready" ||
+    status === "narration_ready";
+  const isWorking =
+    status === "extracting" ||
+    status === "preparing_audio" ||
+    status === "preparing_timestamps";
   const isFailed =
-    status === "extraction_failed" || status === "audio_failed";
+    status === "extraction_failed" ||
+    status === "audio_failed" ||
+    status === "timestamps_failed";
 
   return (
     <View

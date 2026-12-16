@@ -4,7 +4,10 @@ export type DocumentStatus =
   | "extraction_failed"
   | "preparing_audio"
   | "audio_ready"
-  | "audio_failed";
+  | "audio_failed"
+  | "preparing_timestamps"
+  | "timestamps_failed"
+  | "narration_ready";
 
 export type StoredDocument = {
   id: string;

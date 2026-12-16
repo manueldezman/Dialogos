@@ -91,6 +91,25 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
+        <Text style={styles.label}>Deepgram API key</Text>
+        <Text style={styles.helper}>
+          Deepgram uses this key for word timestamps and voice conversations.
+          The key stays on this phone.
+        </Text>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          onChangeText={(value) => updatePreferences({ deepgramApiKey: value })}
+          placeholder="Paste your Deepgram API key"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          selectionColor={colors.accent}
+          style={styles.input}
+          value={preferences.deepgramApiKey}
+        />
+      </Card>
+
+      <Card>
         <Text style={styles.label}>Laptop TTS server</Text>
         <Text style={styles.helper}>
           Dialogos needs this address only while it prepares a document. It is

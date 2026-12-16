@@ -2,7 +2,7 @@
 
 Dialogos is an Android app that reads PDF documents and narrates them in a cloned voice. The Reader shows the original PDF, so the page layout, numbers, and symbols stay exactly as the document looks. Dialogos also extracts the text into Markdown for narration, search, and word synchronization. It uses a cloned voice from a laptop-hosted Pocket TTS server during document preparation. After preparation, narration plays from files stored on the phone.
 
-Batches 1, 2, and 3 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, and paragraph audio preparation with Pocket TTS. Word highlighting, playback controls, and Deepgram conversations arrive in later batches.
+Batches 1 to 4 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, and word timestamps with highlighting in the Player. Full playback controls and Deepgram conversations arrive in later batches.
 
 ## Current screens
 
@@ -12,10 +12,10 @@ The bottom tabs hold the main destinations:
 
 - Library: Home screen for document import, search, status, storage use, and deletion.
 - Reader: PDF view of an imported document, rendered on the phone.
-- Player: Audiobook player. Playback controls arrive in batch 5.
-- Settings: Local preferences for narration speed, narration voice, conversation voice, and the laptop TTS server address.
+- Player: Audiobook player with paragraph playback and word highlighting.
+- Settings: Local preferences for narration speed, narration voice, conversation voice, the laptop TTS server address, and the Deepgram API key.
 
-Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction and audio generation progress, with retry and resume for failed work.
+Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work.
 
 ## Requirements
 
@@ -25,6 +25,7 @@ Preparation is not a tab. Open it from the Library as a second screen. It shows 
 - The phone and the development computer on the same network
 - An internet connection during PDF extraction
 - A Pocket TTS server on your laptop for audio preparation
+- A Deepgram API key for word timestamps
 
 ## Setup
 
@@ -60,6 +61,12 @@ Dialogos prepares audio after text extraction. It splits the Markdown into parag
 
 The server must listen on the local network for the phone to reach it, for example with `pocket-tts serve --host 0.0.0.0 --default-voice my-voice.safetensors`. If a newer `tokenizers` release breaks the server, pin it with `uvx --with "tokenizers<1" pocket-tts serve ...`.
 
+## Word timestamps
+
+After audio preparation, Dialogos sends each paragraph WAV to Deepgram's pre-recorded Speech-to-Text API. It matches the recognized words to the words of the original paragraph with a sequence alignment, keeps the original text, and saves the start and end time of each word in the paragraph JSON file.
+
+The Player tab lists documents with complete narration. Select one to play a paragraph and see the current word highlighted. Enter your Deepgram API key in Settings. The key stays on the phone.
+
 ## Android keyboard behavior
 
 Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes. Dialogos also checks the window height at launch, on resume, and after the keyboard closes. If the window is shorter than the screen, Dialogos asks Android to measure the window again.
@@ -71,7 +78,7 @@ Document metadata stays in AsyncStorage under `@dialogos/documents`. Document fi
 - `source.pdf` stores the original PDF for the Reader.
 - `document.md` stores the extracted Markdown used for narration, search, and synchronization.
 - `audio/paragraph-0001.wav` stores the generated audio for each paragraph.
-- `audio/paragraph-0001.json` stores the paragraph text and audio size.
+- `audio/paragraph-0001.json` stores the paragraph text, audio size, matched word timestamps, and the Deepgram transcript.
 
 The Library shows the storage used by each document and the total storage used by the app. Deleting a document removes its folder and its metadata.
 
@@ -80,14 +87,14 @@ The Library shows the storage used by each document and the total storage used b
 1. Foundation: Repository, Expo app shell, four screens, local preferences, and first-launch introduction. Complete.
 2. PDF to Markdown and Library: PDF import, text and OCR extraction, Markdown storage, document search, storage use, deletion, and PDF reading. Complete.
 3. Audio preparation with Pocket TTS: Server connection, paragraph audio generation, local WAV storage, and resume recovery. Complete.
-4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, highlighting, speed control, and automatic scrolling.
+4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, and highlighting in the Player. Complete.
 5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls.
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation.
 7. Hardening: Error states, storage checks, privacy notices, and a full regression pass.
 
 ## Privacy
 
-Dialogos does not require an account or a sign-in. Preferences and document metadata stay in local AsyncStorage on the phone. PDF content and Markdown stay in the private storage of the app. Audio preparation sends paragraph text to the laptop TTS server. Later batches send audio to Deepgram for word-level timestamps and relevant document passages to Deepgram during voice conversations.
+Dialogos does not require an account or a sign-in. Preferences and document metadata stay in local AsyncStorage on the phone. PDF content and Markdown stay in the private storage of the app. Audio preparation sends paragraph text to the laptop TTS server. Word matching sends paragraph audio to Deepgram. Later batches send relevant document passages to Deepgram during voice conversations.
 
 ## MVP boundary
 

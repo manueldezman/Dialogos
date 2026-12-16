@@ -17,6 +17,7 @@ export type Preferences = {
   narrationVoiceId: string;
   conversationVoiceId: string;
   ttsServerUrl: string;
+  deepgramApiKey: string;
   hasSeenIntro: boolean;
 };
 
@@ -25,6 +26,7 @@ export const defaultPreferences: Preferences = {
   narrationVoiceId: "default",
   conversationVoiceId: "",
   ttsServerUrl: "",
+  deepgramApiKey: "",
   hasSeenIntro: false,
 };
 
@@ -69,6 +71,10 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.ttsServerUrl === "string"
         ? value.ttsServerUrl
         : defaultPreferences.ttsServerUrl,
+    deepgramApiKey:
+      typeof value.deepgramApiKey === "string"
+        ? value.deepgramApiKey
+        : defaultPreferences.deepgramApiKey,
     hasSeenIntro:
       typeof value.hasSeenIntro === "boolean"
         ? value.hasSeenIntro

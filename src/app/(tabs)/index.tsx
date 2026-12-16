@@ -256,8 +256,9 @@ export default function LibraryScreen() {
           <ProgressBar percent={activeAudioJob.percent} />
           <View style={styles.progressFooter}>
             <Text style={styles.progressDetail}>
-              Paragraph {activeAudioJob.paragraph} of{" "}
-              {activeAudioJob.totalParagraphs}
+              {activeAudioJob.stage === "audio"
+                ? `Audio ${activeAudioJob.audioReady} of ${activeAudioJob.totalParagraphs}`
+                : `Timestamps ${activeAudioJob.timestampsReady} of ${activeAudioJob.totalParagraphs}`}
             </Text>
             <Text style={styles.progressPercent}>
               {activeAudioJob.percent}%
@@ -337,9 +338,13 @@ export default function LibraryScreen() {
         const readable = isDocumentReadable(document.status);
         const readyToPrepare = document.status === "markdown_ready";
         const needsResume = document.status === "audio_failed";
+        const canMatchWords = document.status === "audio_ready";
+        const matchingFailed = document.status === "timestamps_failed";
         const failed = document.status === "extraction_failed";
         const extracting = document.status === "extracting";
-        const preparing = document.status === "preparing_audio";
+        const preparing =
+          document.status === "preparing_audio" ||
+          document.status === "preparing_timestamps";
 
         return (
           <Card key={document.id} style={styles.documentCard}>
@@ -352,7 +357,8 @@ export default function LibraryScreen() {
               Storage {formatBytes(storageSizes[document.id] ?? 0)}
             </Text>
 
-            {(failed || needsResume) && document.errorMessage ? (
+            {(failed || needsResume || matchingFailed) &&
+            document.errorMessage ? (
               <Text style={styles.documentError}>{document.errorMessage}</Text>
             ) : null}
 
@@ -365,7 +371,7 @@ export default function LibraryScreen() {
 
             {preparing ? (
               <Text style={styles.documentNote}>
-                Audio preparation is in progress. Open Preparation to see the
+                Preparation is in progress. Open Preparation to see the
                 progress.
               </Text>
             ) : null}
@@ -389,6 +395,20 @@ export default function LibraryScreen() {
                 {needsResume ? (
                   <ActionButton
                     label="Resume audio"
+                    disabled={busy}
+                    onPress={() => void handlePrepareAudio(document.id)}
+                  />
+                ) : null}
+                {canMatchWords ? (
+                  <ActionButton
+                    label="Match words"
+                    disabled={busy}
+                    onPress={() => void handlePrepareAudio(document.id)}
+                  />
+                ) : null}
+                {matchingFailed ? (
+                  <ActionButton
+                    label="Resume matching"
                     disabled={busy}
                     onPress={() => void handlePrepareAudio(document.id)}
                   />
