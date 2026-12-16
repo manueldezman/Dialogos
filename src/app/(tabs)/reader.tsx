@@ -13,6 +13,7 @@ import { Card } from "@/components/Card";
 import { useDocuments } from "@/context/DocumentsContext";
 import { readSourcePdfBase64 } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { PdfViewer } from "@/pdf/PdfViewer";
 import { colors, spacing } from "@/theme";
 
@@ -39,9 +40,7 @@ function readerSubtitle(document: StoredDocument) {
     );
   }
 
-  return parts.length > 0
-    ? parts.join(", ")
-    : "Original PDF from this phone.";
+  return parts.length > 0 ? parts.join(", ") : "Original PDF from this phone.";
 }
 
 export default function ReaderScreen() {
@@ -56,7 +55,7 @@ export default function ReaderScreen() {
   const document = documentId
     ? documents.find((item) => item.id === documentId)
     : undefined;
-  const readyToRead = document?.status === "markdown_ready";
+  const readyToRead = document ? isDocumentReadable(document.status) : false;
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
 
   useEffect(() => {
@@ -147,8 +146,8 @@ export default function ReaderScreen() {
             <Card>
               <Text style={styles.cardTitle}>Extraction in progress</Text>
               <Text style={styles.cardText}>
-                This document is still being processed. Open Preparation to
-                see the current stage.
+                This document is still being processed. Open Preparation to see
+                the current stage.
               </Text>
               <Link href="/preparation" style={styles.link}>
                 Go to Preparation
