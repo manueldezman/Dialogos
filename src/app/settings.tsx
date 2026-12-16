@@ -1,0 +1,171 @@
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { Card } from "@/components/Card";
+import { Screen } from "@/components/Screen";
+import { usePreferences } from "@/context/PreferencesContext";
+import { colors, radii, spacing } from "@/theme";
+
+const speedOptions = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
+function formatSpeed(speed: number) {
+  return `${speed}×`;
+}
+
+export default function SettingsScreen() {
+  const { preferences, updatePreferences } = usePreferences();
+
+  return (
+    <Screen
+      title="Settings"
+      subtitle="These preferences apply to every document and stay on this phone."
+    >
+      <Card>
+        <Text style={styles.label}>Narration speed</Text>
+        <Text style={styles.helper}>
+          The default is 1×. You can choose a speed from 0.75× to 2×.
+        </Text>
+        <View style={styles.speedRow}>
+          {speedOptions.map((speed) => {
+            const selected = preferences.narrationSpeed === speed;
+
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                key={speed}
+                onPress={() => updatePreferences({ narrationSpeed: speed })}
+                style={[styles.speedChip, selected && styles.speedChipSelected]}
+              >
+                <Text
+                  style={[
+                    styles.speedChipText,
+                    selected && styles.speedChipTextSelected,
+                  ]}
+                >
+                  {formatSpeed(speed)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={styles.label}>Narration voice</Text>
+        <Text style={styles.helper}>
+          Enter the name of the saved Pocket TTS voice profile on your laptop.
+        </Text>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          onChangeText={(value) => updatePreferences({ narrationVoiceId: value })}
+          placeholder="default"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.accent}
+          style={styles.input}
+          value={preferences.narrationVoiceId}
+        />
+      </Card>
+
+      <Card>
+        <Text style={styles.label}>Conversation voice</Text>
+        <Text style={styles.helper}>
+          Deepgram voice selection arrives with the conversation batch. The
+          value stays empty until then.
+        </Text>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          onChangeText={(value) =>
+            updatePreferences({ conversationVoiceId: value })
+          }
+          placeholder="Default Deepgram voice"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.accent}
+          style={styles.input}
+          value={preferences.conversationVoiceId}
+        />
+      </Card>
+
+      <Card>
+        <Text style={styles.label}>Laptop TTS server</Text>
+        <Text style={styles.helper}>
+          Dialogos needs this address only while it prepares a document. It is
+          not needed for narration after preparation.
+        </Text>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          onChangeText={(value) => updatePreferences({ ttsServerUrl: value })}
+          placeholder="http://192.168.1.10:8000"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.accent}
+          style={styles.input}
+          value={preferences.ttsServerUrl}
+        />
+      </Card>
+
+      <Text style={styles.savedNote}>
+        Changes save automatically on this phone.
+      </Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  helper: {
+    marginTop: spacing.xs,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.muted,
+  },
+  input: {
+    marginTop: spacing.md,
+    borderRadius: radii.sm,
+    borderColor: colors.border,
+    borderWidth: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: colors.text,
+  },
+  speedRow: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  speedChip: {
+    borderRadius: radii.pill,
+    borderColor: colors.border,
+    borderWidth: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  speedChipSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  speedChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.muted,
+  },
+  speedChipTextSelected: {
+    color: colors.accent,
+  },
+  savedNote: {
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.muted,
+  },
+});
