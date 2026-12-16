@@ -7,7 +7,7 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
 <html>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dialogos PDF viewer</title>
     <style>
       html, body {

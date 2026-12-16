@@ -129,6 +129,9 @@ export function PdfViewer({ base64 }: PdfViewerProps) {
         }}
         onMessage={handleMessage}
         originWhitelist={["*"]}
+        scalesPageToFit
+        setBuiltInZoomControls
+        setDisplayZoomControls={false}
         setSupportMultipleWindows={false}
         source={source}
         style={styles.webView}
