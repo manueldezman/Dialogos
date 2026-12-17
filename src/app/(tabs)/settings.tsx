@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
 import { Screen } from "@/components/Screen";
 import { usePreferences } from "@/context/PreferencesContext";
+import { normalizeTtsServerUrl } from "@/preparation/ttsClient";
 import { colors, radii, spacing } from "@/theme";
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -13,6 +16,40 @@ function formatSpeed(speed: number) {
 
 export default function SettingsScreen() {
   const { preferences, updatePreferences } = usePreferences();
+  const [testingServer, setTestingServer] = useState(false);
+  const [serverResult, setServerResult] = useState<string | null>(null);
+
+  async function testServerConnection() {
+    const baseUrl = normalizeTtsServerUrl(preferences.ttsServerUrl);
+
+    if (!baseUrl) {
+      setServerResult("Enter the server address first.");
+      return;
+    }
+
+    setTestingServer(true);
+    setServerResult(null);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const response = await fetch(`${baseUrl}/health`, {
+        signal: controller.signal,
+      });
+      setServerResult(
+        response.ok
+          ? "Server reachable."
+          : `Server answered with status ${response.status}.`,
+      );
+    } catch {
+      setServerResult(
+        "Cannot reach the server. Check the address and that the server is running.",
+      );
+    } finally {
+      clearTimeout(timeout);
+      setTestingServer(false);
+    }
+  }
 
   return (
     <Screen
@@ -126,6 +163,27 @@ export default function SettingsScreen() {
           style={styles.input}
           value={preferences.ttsServerUrl}
         />
+        <View style={styles.testRow}>
+          <ActionButton
+            label={testingServer ? "Checking..." : "Test connection"}
+            disabled={testingServer}
+            onPress={() => void testServerConnection()}
+          />
+        </View>
+        {serverResult ? (
+          <Text style={styles.testResult}>{serverResult}</Text>
+        ) : null}
+      </Card>
+
+      <Card>
+        <Text style={styles.label}>Privacy</Text>
+        <Text style={styles.helper}>
+          Dialogos keeps documents on this phone and has no account or cloud
+          document storage. Paragraph text goes to your laptop TTS server for
+          audio. Paragraph audio goes to Deepgram for word timestamps. Voice
+          conversations send your speech and relevant document passages to
+          Deepgram. Delete a document to remove all of its local data.
+        </Text>
       </Card>
 
       <Text style={styles.savedNote}>
@@ -183,6 +241,16 @@ const styles = StyleSheet.create({
   },
   speedChipTextSelected: {
     color: colors.accent,
+  },
+  testRow: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+  },
+  testResult: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.muted,
   },
   savedNote: {
     textAlign: "center",

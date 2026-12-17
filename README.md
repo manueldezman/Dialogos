@@ -2,7 +2,7 @@
 
 Dialogos is an Android app that reads PDF documents and narrates them in a cloned voice. The Reader shows the original PDF, so the page layout, numbers, and symbols stay exactly as the document looks. Dialogos also extracts the text into Markdown for narration, search, and word synchronization. It uses a cloned voice from a laptop-hosted Pocket TTS server during document preparation. After preparation, narration plays from files stored on the phone.
 
-Batches 1 to 6 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, word timestamps, a Player with continuous playback, sections, progress restore, and lock-screen controls, and voice conversations with document retrieval. The hardening batch remains.
+All 7 batches of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, word timestamps, a Player with continuous playback, sections, progress restore, and lock-screen controls, voice conversations with document retrieval, storage checks, a TTS connection test, and privacy notices.
 
 ## Current screens
 
@@ -113,7 +113,7 @@ The Library shows the storage used by each document and the total storage used b
 4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, and highlighting in the Player. Complete.
 5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls. Complete.
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation. Complete.
-7. Hardening: Error states, storage checks, privacy notices, and a full regression pass.
+7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
 
 ## Privacy
 

@@ -532,6 +532,11 @@ function NarrationPlayer({
         <Text style={styles.errorText}>{conversation.error}</Text>
       ) : null}
 
+      <Text style={styles.privacyNote}>
+        Voice conversations send your speech and relevant document passages to
+        Deepgram.
+      </Text>
+
       {conversation.active ? (
         <AgentAudioWebView
           ref={audioEngineRef}
@@ -711,6 +716,11 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 14,
+    color: colors.muted,
+  },
+  privacyNote: {
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.muted,
   },
   errorText: {

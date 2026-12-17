@@ -16,6 +16,7 @@ import {
   formatDocumentCount,
   formatDuration,
 } from "@/documents/format";
+import { availableStorageBytes } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
@@ -119,6 +120,7 @@ export default function LibraryScreen() {
       )
     : documents;
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
+  const freeBytes = availableStorageBytes();
   const audioEstimate = activeAudioJob
     ? audioTimeEstimate(activeAudioJob, now)
     : null;
@@ -300,6 +302,11 @@ export default function LibraryScreen() {
         <Text style={styles.storageNote}>
           {formatDocumentCount(documents.length)} in the library
         </Text>
+        {freeBytes > 0 ? (
+          <Text style={styles.storageNote}>
+            {formatBytes(freeBytes)} free on this phone
+          </Text>
+        ) : null}
       </Card>
 
       {documents.length > 0 ? (

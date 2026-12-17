@@ -18,6 +18,7 @@ import {
 } from "react-native";
 
 import {
+  assertEnoughStorage,
   deleteDocumentFiles,
   deleteMarkdown,
   getDocumentStorageBytes,
@@ -486,6 +487,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         throw new Error("No PDF was selected.");
       }
 
+      assertEnoughStorage((asset.size ?? 0) + 50 * 1024 * 1024);
       const fileName = asset.name?.trim() || "Document.pdf";
       const looksLikePdf =
         fileName.toLowerCase().endsWith(".pdf") ||
@@ -678,6 +680,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       let audioReady = countSavedParagraphs(documentId, total);
       let timestampsReady = await countSavedTimestamps(documentId, total);
 
+      assertEnoughStorage(100 * 1024 * 1024);
+
       if (audioReady < total) {
         if (!serverUrl) {
           throw new Error(
@@ -790,6 +794,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         });
 
         try {
+          assertEnoughStorage(10 * 1024 * 1024);
           const bytes = await synthesizeParagraph({
             serverUrl,
             text: paragraph.text,

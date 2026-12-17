@@ -6,6 +6,8 @@ import {
   Paths,
 } from "expo-file-system";
 
+import { formatBytes } from "./format";
+
 const DIALOGOS_DIRECTORY = "dialogos";
 const DOCUMENTS_DIRECTORY = "documents";
 const SOURCE_PDF_NAME = "source.pdf";
@@ -17,6 +19,24 @@ function documentsDirectory() {
     DIALOGOS_DIRECTORY,
     DOCUMENTS_DIRECTORY,
   );
+}
+
+export function availableStorageBytes() {
+  try {
+    return Paths.availableDiskSpace;
+  } catch {
+    return 0;
+  }
+}
+
+export function assertEnoughStorage(requiredBytes: number) {
+  const available = availableStorageBytes();
+
+  if (available > 0 && available < requiredBytes) {
+    throw new Error(
+      `The phone needs more free storage. ${formatBytes(available)} is available and ${formatBytes(requiredBytes)} is needed. Delete documents or other files and try again.`,
+    );
+  }
 }
 
 export function ensureDocumentsDirectory() {
@@ -57,10 +77,6 @@ export function hasSourcePdf(documentId: string) {
     documentId,
     SOURCE_PDF_NAME,
   ).exists;
-}
-
-export function hasMarkdownFile(documentId: string) {
-  return new File(documentsDirectory(), documentId, MARKDOWN_NAME).exists;
 }
 
 export async function copyPdfToDocument(
