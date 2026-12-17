@@ -127,6 +127,7 @@ export default function ReaderScreen() {
     : undefined;
   const readyToRead = Boolean(document) && document?.status !== "extracting";
   const isEpub = document?.kind === "epub";
+  const isAudiobook = document?.kind === "audiobook";
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
   const [outline, setOutline] = useState<PdfOutlineItem[]>([]);
@@ -142,7 +143,7 @@ export default function ReaderScreen() {
   useEffect(() => {
     let active = true;
 
-    if (!documentId || !readyToRead || isEpub) {
+    if (!documentId || !readyToRead || isEpub || isAudiobook) {
       return () => {
         active = false;
       };
@@ -170,7 +171,7 @@ export default function ReaderScreen() {
     return () => {
       active = false;
     };
-  }, [documentId, isEpub, readyToRead]);
+  }, [documentId, isAudiobook, isEpub, readyToRead]);
 
   useEffect(() => {
     let active = true;
@@ -352,6 +353,19 @@ export default function ReaderScreen() {
 
       {isEpub && documentId ? (
         <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
+      ) : isAudiobook ? (
+        <View style={styles.messageContent}>
+          <Card>
+            <Text style={styles.cardTitle}>Audiobook</Text>
+            <Text style={styles.cardText}>
+              This document is an audiobook. Open the Player tab to listen with
+              its chapter markers.
+            </Text>
+            <Link href="/player" style={styles.link}>
+              Go to Player
+            </Link>
+          </Card>
+        </View>
       ) : readyToRead && !loading && !loadError && base64 ? (
         <PdfViewer
           ref={pdfRef}

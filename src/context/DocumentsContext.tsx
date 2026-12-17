@@ -28,10 +28,12 @@ import {
   isReadablePdf,
   readMarkdown,
   readSourcePdfBase64,
+  SOURCE_AUDIOBOOK_NAME,
   SOURCE_EPUB_NAME,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
 import { detectDocumentKind } from "@/documents/kinds";
+import { readAudiobookChapters } from "@/audiobook/mp4Chapters";
 import { importEpub } from "@/ebook/epub";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
@@ -468,7 +470,14 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       await closeKeyboardBeforeNativePicker();
 
       const pickerResult = await DocumentPicker.getDocumentAsync({
-        type: ["application/pdf", "application/epub+zip"],
+        type: [
+          "application/pdf",
+          "application/epub+zip",
+          "audio/mp4",
+          "audio/m4a",
+          "audio/x-m4a",
+          "audio/m4b",
+        ],
         // On Android, Expo Go scopes file access to the app sandbox. A picker
         // cache copy sits outside that scope, so copy from the content URI.
         copyToCacheDirectory: Platform.OS !== "android",
@@ -528,6 +537,46 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             title,
             start: 0,
           })),
+          errorMessage: null,
+        };
+
+        await commitDocuments([document, ...documentsRef.current]);
+        refreshStorage(documentsRef.current);
+        createdDocumentId = null;
+        return "started";
+      }
+
+      if (kind === "audiobook") {
+        const source = await copyFileToDocument(
+          documentId,
+          asset.uri,
+          SOURCE_AUDIOBOOK_NAME,
+        );
+        let chapters: StoredDocument["chapters"] = null;
+
+        try {
+          const parsed = await readAudiobookChapters(source);
+          chapters = parsed.length > 0 ? parsed : null;
+        } catch {
+          // The audiobook still plays without chapter markers.
+        }
+
+        const document: StoredDocument = {
+          id: documentId,
+          kind,
+          title: chooseDocumentTitle(null, fileName),
+          fileName,
+          status: "narration_ready",
+          createdAt: now,
+          updatedAt: now,
+          lastOpenedAt: null,
+          pageCount: null,
+          wordCount: null,
+          ocrPageCount: null,
+          markdownBytes: 0,
+          audioParagraphCount: null,
+          audioParagraphsReady: null,
+          chapters,
           errorMessage: null,
         };
 

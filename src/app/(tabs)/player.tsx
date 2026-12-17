@@ -26,7 +26,11 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
-import { readMarkdown } from "@/documents/files";
+import {
+  readMarkdown,
+  SOURCE_AUDIOBOOK_NAME,
+  sourceFile,
+} from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
 import {
   paragraphAudioFile,
@@ -50,6 +54,19 @@ type LoadedParagraph = {
   error: string | null;
 };
 
+function formatTimestamp(seconds: number) {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+  }
+
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
 function LoadingText() {
   return <Text style={styles.loadingText}>Loading paragraph</Text>;
 }
@@ -62,8 +79,13 @@ function NarrationPlayer({
   onClose: () => void;
 }) {
   const { preferences } = usePreferences();
-  const total = document.audioParagraphCount ?? 0;
+  const isAudiobook = document.kind === "audiobook";
+  const total = isAudiobook ? 1 : (document.audioParagraphCount ?? 0);
   const sources = useMemo(() => {
+    if (isAudiobook) {
+      return [{ uri: sourceFile(document.id, SOURCE_AUDIOBOOK_NAME).uri }];
+    }
+
     const list: { uri: string }[] = [];
 
     for (let position = 1; position <= total; position += 1) {
@@ -71,7 +93,7 @@ function NarrationPlayer({
     }
 
     return list;
-  }, [document.id, total]);
+  }, [document.id, isAudiobook, total]);
   const playlist = useAudioPlaylist({ sources, updateInterval: 100 });
   const status = useAudioPlaylistStatus(playlist);
   const index = Math.min(
@@ -92,6 +114,12 @@ function NarrationPlayer({
 
   useEffect(() => {
     let active = true;
+
+    if (isAudiobook) {
+      return () => {
+        active = false;
+      };
+    }
 
     readParagraphMeta(document.id, index)
       .then((meta) => {
@@ -127,10 +155,16 @@ function NarrationPlayer({
     return () => {
       active = false;
     };
-  }, [document.id, index]);
+  }, [document.id, index, isAudiobook]);
 
   useEffect(() => {
     let active = true;
+
+    if (isAudiobook) {
+      return () => {
+        active = false;
+      };
+    }
 
     readMarkdown(document.id)
       .then((markdown) => {
@@ -143,7 +177,7 @@ function NarrationPlayer({
     return () => {
       active = false;
     };
-  }, [document.id]);
+  }, [document.id, isAudiobook]);
 
   useEffect(() => {
     let active = true;
@@ -275,7 +309,19 @@ function NarrationPlayer({
     };
   }, [document.title, playlist]);
 
-  const sections = useMemo(() => documentSections(paragraphs), [paragraphs]);
+  const sections = useMemo(
+    () => (isAudiobook ? [] : documentSections(paragraphs)),
+    [isAudiobook, paragraphs],
+  );
+  const chapterEntries = document.chapters ?? [];
+  const currentChapterIndex =
+    isAudiobook && chapterEntries.length > 0
+      ? chapterEntries.reduce(
+          (active, chapter, position) =>
+            chapter.start <= status.currentTime + 0.25 ? position : active,
+          0,
+        )
+      : -1;
   const current = loaded?.index === index ? loaded : null;
   const words = current?.meta?.words ?? [];
   const activeWordIndex = (() => {
@@ -321,17 +367,19 @@ function NarrationPlayer({
     });
   }, [activeWordIndex, characterOffset, totalCharacters]);
 
-  const sectionPosition = (() => {
-    let position = -1;
+  const sectionPosition = isAudiobook
+    ? currentChapterIndex
+    : (() => {
+        let position = -1;
 
-    sections.forEach((section, sectionIndex) => {
-      if (section.paragraphIndex <= index) {
-        position = sectionIndex;
-      }
-    });
+        sections.forEach((section, sectionIndex) => {
+          if (section.paragraphIndex <= index) {
+            position = sectionIndex;
+          }
+        });
 
-    return position;
-  })();
+        return position;
+      })();
 
   const statusRef = useRef(status);
 
@@ -401,7 +449,31 @@ function NarrationPlayer({
     void playlist.seekTo(0);
   }
 
+  function seekToChapter(position: number) {
+    const chapter = chapterEntries[position];
+
+    if (chapter) {
+      void playlist.seekTo(chapter.start);
+    }
+  }
+
   function goToPreviousSection() {
+    if (isAudiobook) {
+      if (currentChapterIndex < 0) {
+        return;
+      }
+
+      const chapter = chapterEntries[currentChapterIndex];
+
+      if (chapter && status.currentTime - chapter.start > 3) {
+        seekToChapter(currentChapterIndex);
+        return;
+      }
+
+      seekToChapter(Math.max(0, currentChapterIndex - 1));
+      return;
+    }
+
     if (sectionPosition >= 0) {
       const sectionStart = sections[sectionPosition].paragraphIndex;
 
@@ -420,6 +492,13 @@ function NarrationPlayer({
   }
 
   function goToNextSection() {
+    if (isAudiobook) {
+      seekToChapter(
+        Math.min(chapterEntries.length - 1, currentChapterIndex + 1),
+      );
+      return;
+    }
+
     const next = sections[sectionPosition + 1];
 
     if (next) {
@@ -432,7 +511,11 @@ function NarrationPlayer({
       <View style={styles.playerHeader}>
         <Text style={styles.playerTitle}>{document.title}</Text>
         <Text style={styles.playerMeta}>
-          Paragraph {index} of {total}
+          {isAudiobook
+            ? chapterEntries.length > 0
+              ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
+              : "Original narration"
+            : `Paragraph ${index} of ${total}`}
           {status.playing ? " · Playing" : ""}
         </Text>
       </View>
@@ -451,7 +534,17 @@ function NarrationPlayer({
         style={styles.paragraphScroll}
       >
         <View style={styles.paragraphBox}>
-          {current?.error ? (
+          {isAudiobook ? (
+            <>
+              <Text style={styles.paragraph}>
+                {chapterEntries[currentChapterIndex]?.title ?? document.title}
+              </Text>
+              <Text style={styles.loadingText}>
+                Original narration. Text and word highlighting need a
+                transcript.
+              </Text>
+            </>
+          ) : current?.error ? (
             <Text style={styles.errorText}>{current.error}</Text>
           ) : !current ? (
             <LoadingText />
@@ -482,9 +575,15 @@ function NarrationPlayer({
 
       <View style={styles.controls}>
         <ActionButton
-          label="Previous"
-          disabled={index <= 1}
-          onPress={() => jumpToParagraph(index - 1)}
+          label={isAudiobook ? "Previous chapter" : "Previous"}
+          disabled={isAudiobook ? currentChapterIndex <= 0 : index <= 1}
+          onPress={() => {
+            if (isAudiobook) {
+              seekToChapter(Math.max(0, currentChapterIndex - 1));
+            } else {
+              jumpToParagraph(index - 1);
+            }
+          }}
         />
         <ActionButton
           label={status.playing ? "Pause" : "Play"}
@@ -492,9 +591,21 @@ function NarrationPlayer({
           onPress={togglePlayback}
         />
         <ActionButton
-          label="Next"
-          disabled={index >= total}
-          onPress={() => jumpToParagraph(index + 1)}
+          label={isAudiobook ? "Next chapter" : "Next"}
+          disabled={
+            isAudiobook
+              ? currentChapterIndex >= chapterEntries.length - 1
+              : index >= total
+          }
+          onPress={() => {
+            if (isAudiobook) {
+              seekToChapter(
+                Math.min(chapterEntries.length - 1, currentChapterIndex + 1),
+              );
+            } else {
+              jumpToParagraph(index + 1);
+            }
+          }}
         />
         <ActionButton label="Stop" variant="danger" onPress={stopPlayback} />
       </View>
@@ -504,17 +615,19 @@ function NarrationPlayer({
           label={showSections ? "Hide contents" : "Table of contents"}
           onPress={() => setShowSections((visible) => !visible)}
         />
-        <ActionButton
-          label={conversation.active ? "End conversation" : "Ask by voice"}
-          variant={conversation.active ? "danger" : "primary"}
-          onPress={() => {
-            if (conversation.active) {
-              conversation.stop();
-            } else {
-              void conversation.start();
-            }
-          }}
-        />
+        {isAudiobook ? null : (
+          <ActionButton
+            label={conversation.active ? "End conversation" : "Ask by voice"}
+            variant={conversation.active ? "danger" : "primary"}
+            onPress={() => {
+              if (conversation.active) {
+                conversation.stop();
+              } else {
+                void conversation.start();
+              }
+            }}
+          />
+        )}
         <ActionButton label="Back to list" onPress={onClose} />
       </View>
 
@@ -547,7 +660,36 @@ function NarrationPlayer({
 
       {showSections ? (
         <View style={styles.sectionList}>
-          {sections.length === 0 ? (
+          {isAudiobook ? (
+            chapterEntries.length === 0 ? (
+              <Text style={styles.loadingText}>
+                This audiobook has no chapter markers.
+              </Text>
+            ) : (
+              chapterEntries.map((chapter, position) => (
+                <Pressable
+                  key={`${chapter.start}-${chapter.title}`}
+                  onPress={() => {
+                    void playlist.seekTo(chapter.start);
+                    setShowSections(false);
+                  }}
+                  style={[
+                    styles.sectionRow,
+                    position === currentChapterIndex
+                      ? styles.sectionRowActive
+                      : null,
+                  ]}
+                >
+                  <Text numberOfLines={2} style={styles.sectionTitle}>
+                    {chapter.title}
+                  </Text>
+                  <Text style={styles.sectionPage}>
+                    {formatTimestamp(chapter.start)}
+                  </Text>
+                </Pressable>
+              ))
+            )
+          ) : sections.length === 0 ? (
             <Text style={styles.loadingText}>
               This document has no headings.
             </Text>
