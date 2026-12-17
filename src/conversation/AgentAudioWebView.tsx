@@ -13,11 +13,18 @@ import {
   type WebViewProps,
 } from "react-native-webview";
 
-import { bytesToBase64 } from "./base64";
+import { base64ToBytes, bytesToBase64 } from "./base64";
 
 export type AgentAudioEngineHandle = {
   pushPcm: (bytes: Uint8Array) => void;
   stop: () => void;
+  startMic: () => void;
+  stopMic: () => void;
+};
+
+type AgentAudioWebViewProps = {
+  onPcm?: (bytes: Uint8Array) => void;
+  onMicError?: (message: string) => void;
 };
 
 type WebViewInstance = {
@@ -31,6 +38,7 @@ type TypedWebViewProps = WebViewProps & {
 const WebView = RawWebView as unknown as ComponentType<TypedWebViewProps>;
 
 const AGENT_AUDIO_SAMPLE_RATE = 24000;
+const MIC_SAMPLE_RATE = 16000;
 
 const AGENT_AUDIO_HTML = `<!DOCTYPE html>
 <html>
@@ -44,6 +52,10 @@ const AGENT_AUDIO_HTML = `<!DOCTYPE html>
         var context = null;
         var nextTime = 0;
         var sources = [];
+        var micStream = null;
+        var micSource = null;
+        var micProcessor = null;
+        var micGain = null;
 
         function ensureContext() {
           if (!context) {
@@ -67,6 +79,26 @@ const AGENT_AUDIO_HTML = `<!DOCTYPE html>
           }
 
           return bytes;
+        }
+
+        function bytesToBase64(bytes) {
+          var binary = "";
+          var chunk = 0x8000;
+
+          for (var index = 0; index < bytes.length; index += chunk) {
+            binary += String.fromCharCode.apply(
+              null,
+              bytes.subarray(index, index + chunk)
+            );
+          }
+
+          return btoa(binary);
+        }
+
+        function post(message) {
+          if (window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify(message));
+          }
         }
 
         function playPcm(base64, sampleRate) {
@@ -118,6 +150,109 @@ const AGENT_AUDIO_HTML = `<!DOCTYPE html>
           }
         }
 
+        function startMic() {
+          if (micStream) {
+            return;
+          }
+
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            post({
+              type: "mic-error",
+              message: "This WebView does not support microphone access.",
+            });
+            return;
+          }
+
+          navigator.mediaDevices
+            .getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+                channelCount: 1,
+              },
+            })
+            .then(function (stream) {
+              micStream = stream;
+              var ctx = ensureContext();
+              micSource = ctx.createMediaStreamSource(stream);
+              micProcessor = ctx.createScriptProcessor(2048, 1, 1);
+              micGain = ctx.createGain();
+              micGain.gain.value = 0;
+              var ratio = ctx.sampleRate / ${MIC_SAMPLE_RATE};
+
+              micProcessor.onaudioprocess = function (event) {
+                if (!micStream) {
+                  return;
+                }
+
+                var input = event.inputBuffer.getChannelData(0);
+                var outputLength = Math.floor(input.length / ratio);
+                var pcm = new Int16Array(outputLength);
+
+                for (var index = 0; index < outputLength; index += 1) {
+                  var start = Math.floor(index * ratio);
+                  var end = Math.min(
+                    input.length,
+                    Math.floor((index + 1) * ratio)
+                  );
+                  var sum = 0;
+
+                  for (var sample = start; sample < end; sample += 1) {
+                    sum += input[sample];
+                  }
+
+                  var value = sum / Math.max(1, end - start);
+                  value = Math.max(-1, Math.min(1, value));
+                  pcm[index] = value < 0 ? value * 32768 : value * 32767;
+                }
+
+                post({
+                  type: "pcm",
+                  base64: bytesToBase64(new Uint8Array(pcm.buffer)),
+                });
+              };
+
+              micSource.connect(micProcessor);
+              micProcessor.connect(micGain);
+              micGain.connect(ctx.destination);
+              post({ type: "mic-started" });
+            })
+            .catch(function (error) {
+              post({
+                type: "mic-error",
+                message: String(
+                  error && error.message ? error.message : error
+                ),
+              });
+            });
+        }
+
+        function stopMic() {
+          if (micProcessor) {
+            micProcessor.onaudioprocess = null;
+            micProcessor.disconnect();
+            micProcessor = null;
+          }
+
+          if (micSource) {
+            micSource.disconnect();
+            micSource = null;
+          }
+
+          if (micGain) {
+            micGain.disconnect();
+            micGain = null;
+          }
+
+          if (micStream) {
+            micStream.getTracks().forEach(function (track) {
+              track.stop();
+            });
+            micStream = null;
+          }
+        }
+
         function handle(event) {
           try {
             var data =
@@ -129,6 +264,10 @@ const AGENT_AUDIO_HTML = `<!DOCTYPE html>
               playPcm(data.base64, data.sampleRate || 24000);
             } else if (data.type === "stop") {
               stopAll();
+            } else if (data.type === "start-mic") {
+              startMic();
+            } else if (data.type === "stop-mic") {
+              stopMic();
             }
           } catch (error) {
             // Ignore malformed messages.
@@ -148,49 +287,60 @@ const AGENT_AUDIO_HTML = `<!DOCTYPE html>
   </body>
 </html>`;
 
-export const AgentAudioWebView = forwardRef<AgentAudioEngineHandle>(
-  function AgentAudioWebView(_props, ref) {
-    const webViewRef = useRef<WebViewInstance>(null);
-    const readyRef = useRef(false);
-    const queueRef = useRef<string[]>([]);
+export const AgentAudioWebView = forwardRef<
+  AgentAudioEngineHandle,
+  AgentAudioWebViewProps
+>(function AgentAudioWebView({ onPcm, onMicError }, ref) {
+  const webViewRef = useRef<WebViewInstance>(null);
+  const readyRef = useRef(false);
+  const queueRef = useRef<string[]>([]);
 
-    const post = useCallback((message: string) => {
-      if (readyRef.current && webViewRef.current) {
-        webViewRef.current.postMessage(message);
-        return;
-      }
+  const post = useCallback((message: string) => {
+    if (readyRef.current && webViewRef.current) {
+      webViewRef.current.postMessage(message);
+      return;
+    }
 
-      queueRef.current.push(message);
-    }, []);
+    queueRef.current.push(message);
+  }, []);
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        pushPcm(bytes) {
-          post(
-            JSON.stringify({
-              type: "pcm",
-              base64: bytesToBase64(bytes),
-              sampleRate: AGENT_AUDIO_SAMPLE_RATE,
-            }),
-          );
-        },
-        stop() {
-          post(JSON.stringify({ type: "stop" }));
-        },
-      }),
-      [post],
-    );
+  useImperativeHandle(
+    ref,
+    () => ({
+      pushPcm(bytes) {
+        post(
+          JSON.stringify({
+            type: "pcm",
+            base64: bytesToBase64(bytes),
+            sampleRate: AGENT_AUDIO_SAMPLE_RATE,
+          }),
+        );
+      },
+      stop() {
+        post(JSON.stringify({ type: "stop" }));
+      },
+      startMic() {
+        post(JSON.stringify({ type: "start-mic" }));
+      },
+      stopMic() {
+        post(JSON.stringify({ type: "stop-mic" }));
+      },
+    }),
+    [post],
+  );
 
-    const handleMessage = useCallback((event: WebViewMessageEvent) => {
+  const handleMessage = useCallback(
+    (event: WebViewMessageEvent) => {
       try {
-        const message: unknown = JSON.parse(event.nativeEvent.data);
+        const parsed: unknown = JSON.parse(event.nativeEvent.data);
 
-        if (
-          message &&
-          typeof message === "object" &&
-          (message as Record<string, unknown>).type === "ready"
-        ) {
+        if (!parsed || typeof parsed !== "object") {
+          return;
+        }
+
+        const message = parsed as Record<string, unknown>;
+
+        if (message.type === "ready") {
           readyRef.current = true;
           const queued = queueRef.current;
           queueRef.current = [];
@@ -198,25 +348,40 @@ export const AgentAudioWebView = forwardRef<AgentAudioEngineHandle>(
           for (const item of queued) {
             webViewRef.current?.postMessage(item);
           }
+          return;
+        }
+
+        if (message.type === "pcm" && typeof message.base64 === "string") {
+          onPcm?.(base64ToBytes(message.base64));
+          return;
+        }
+
+        if (message.type === "mic-error") {
+          onMicError?.(
+            typeof message.message === "string" && message.message
+              ? message.message
+              : "The microphone could not start.",
+          );
         }
       } catch {
         // Ignore malformed messages.
       }
-    }, []);
+    },
+    [onMicError, onPcm],
+  );
 
-    return (
-      <WebView
-        ref={webViewRef}
-        mediaPlaybackRequiresUserAction={false}
-        onMessage={handleMessage}
-        originWhitelist={["*"]}
-        source={{ html: AGENT_AUDIO_HTML }}
-        containerStyle={styles.container}
-        style={styles.webView}
-      />
-    );
-  },
-);
+  return (
+    <WebView
+      ref={webViewRef}
+      mediaPlaybackRequiresUserAction={false}
+      onMessage={handleMessage}
+      originWhitelist={["*"]}
+      source={{ html: AGENT_AUDIO_HTML, baseUrl: "https://localhost/" }}
+      containerStyle={styles.container}
+      style={styles.webView}
+    />
+  );
+});
 
 const styles = StyleSheet.create({
   // The WebView wrapper must stay out of the layout. Its default flex: 1

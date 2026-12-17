@@ -1,8 +1,4 @@
-import {
-  requestRecordingPermissionsAsync,
-  useAudioStream,
-  type AudioStreamBuffer,
-} from "expo-audio";
+import { requestRecordingPermissionsAsync } from "expo-audio";
 import {
   useCallback,
   useEffect,
@@ -63,10 +59,14 @@ export type VoiceConversation = {
   error: string | null;
   start: () => Promise<void>;
   stop: () => void;
+  sendMicAudio: (bytes: Uint8Array) => void;
+  reportMicError: (message: string) => void;
 };
 
-// The WebView keeps playing for a moment after Deepgram sends the last chunk.
-const AGENT_TAIL_MS = 1000;
+// Set this to true to stop sending microphone audio while the agent speaks.
+// With WebView echo cancellation, barge-in can stay on.
+const MUTE_MIC_WHILE_AGENT_SPEAKS = false;
+const MIC_SAMPLE_RATE = 16000;
 
 export function useVoiceConversation(
   options: UseVoiceConversationOptions,
@@ -80,7 +80,6 @@ export function useVoiceConversation(
   const agentSpeakingRef = useRef(false);
   const chunksRef = useRef<DocumentChunk[]>([]);
   const listeningNotifiedRef = useRef(false);
-  const tailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { paragraphs } = options;
 
   useEffect(() => {
@@ -100,40 +99,29 @@ export function useVoiceConversation(
     optionsRef.current.onListeningChange(listening);
   }, []);
 
-  const handlePcm = useCallback((buffer: AudioStreamBuffer) => {
+  const sendMicAudio = useCallback((bytes: Uint8Array) => {
     const socket = socketRef.current;
 
     if (
       !socket ||
       socket.readyState !== WebSocket.OPEN ||
-      !settingsAppliedRef.current ||
-      agentSpeakingRef.current
+      !settingsAppliedRef.current
     ) {
       return;
     }
 
-    socket.send(buffer.data);
-  }, []);
-
-  const { stream } = useAudioStream({
-    sampleRate: 16000,
-    channels: 1,
-    encoding: "int16",
-    onBuffer: handlePcm,
-  });
-
-  const clearTailTimer = useCallback(() => {
-    if (tailTimerRef.current) {
-      clearTimeout(tailTimerRef.current);
-      tailTimerRef.current = null;
+    if (MUTE_MIC_WHILE_AGENT_SPEAKS && agentSpeakingRef.current) {
+      return;
     }
+
+    socket.send(bytes);
   }, []);
 
   const stop = useCallback(() => {
     settingsAppliedRef.current = false;
     agentSpeakingRef.current = false;
-    clearTailTimer();
     optionsRef.current.audioEngineRef.current?.stop();
+    optionsRef.current.audioEngineRef.current?.stopMic();
     const socket = socketRef.current;
     socketRef.current = null;
 
@@ -145,15 +133,9 @@ export function useVoiceConversation(
       }
     }
 
-    try {
-      stream.stop();
-    } catch {
-      // The stream may not be running.
-    }
-
     setStatus("idle");
     notifyListening(false);
-  }, [clearTailTimer, notifyListening, stream]);
+  }, [notifyListening]);
 
   const fail = useCallback(
     (message: string) => {
@@ -263,7 +245,6 @@ export function useVoiceConversation(
 
       if (typeof data !== "string") {
         if (data instanceof ArrayBuffer) {
-          clearTailTimer();
           agentSpeakingRef.current = true;
           optionsRef.current.audioEngineRef.current?.pushPcm(
             new Uint8Array(data),
@@ -282,26 +263,15 @@ export function useVoiceConversation(
       }
 
       if (message.type === "Welcome") {
-        void stream
-          .start()
-          .then(() => {
-            if (socketRef.current !== socket) {
-              return;
-            }
-
-            socket.send(
-              JSON.stringify(
-                buildVoiceAgentSettings({
-                  context: optionsRef.current.context,
-                  voiceId: optionsRef.current.voiceId,
-                  sampleRate: stream.sampleRate || 16000,
-                }),
-              ),
-            );
-          })
-          .catch(() => {
-            fail("The microphone could not start.");
-          });
+        socket.send(
+          JSON.stringify(
+            buildVoiceAgentSettings({
+              context: optionsRef.current.context,
+              voiceId: optionsRef.current.voiceId,
+              sampleRate: MIC_SAMPLE_RATE,
+            }),
+          ),
+        );
         return;
       }
 
@@ -309,11 +279,11 @@ export function useVoiceConversation(
         settingsAppliedRef.current = true;
         setStatus("listening");
         setPhase("listening");
+        optionsRef.current.audioEngineRef.current?.startMic();
         return;
       }
 
       if (message.type === "UserStartedSpeaking") {
-        clearTailTimer();
         agentSpeakingRef.current = false;
         optionsRef.current.audioEngineRef.current?.stop();
         setPhase("listening");
@@ -326,12 +296,8 @@ export function useVoiceConversation(
       }
 
       if (message.type === "AgentAudioDone") {
+        agentSpeakingRef.current = false;
         setPhase("listening");
-        clearTailTimer();
-        tailTimerRef.current = setTimeout(() => {
-          tailTimerRef.current = null;
-          agentSpeakingRef.current = false;
-        }, AGENT_TAIL_MS);
         return;
       }
 
@@ -356,7 +322,7 @@ export function useVoiceConversation(
         socketRef.current = null;
       }
     };
-  }, [clearTailTimer, fail, handleFunctionCalls, notifyListening, stream]);
+  }, [fail, handleFunctionCalls, notifyListening]);
 
   useEffect(() => {
     return () => {
@@ -371,13 +337,9 @@ export function useVoiceConversation(
         }
       }
 
-      try {
-        stream.stop();
-      } catch {
-        // The stream may not be running.
-      }
+      optionsRef.current.audioEngineRef.current?.stopMic();
     };
-  }, [stream]);
+  }, []);
 
   return {
     status,
@@ -386,5 +348,7 @@ export function useVoiceConversation(
     error,
     start,
     stop,
+    sendMicAudio,
+    reportMicError: fail,
   };
 }

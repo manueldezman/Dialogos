@@ -532,7 +532,13 @@ function NarrationPlayer({
         <Text style={styles.errorText}>{conversation.error}</Text>
       ) : null}
 
-      {conversation.active ? <AgentAudioWebView ref={audioEngineRef} /> : null}
+      {conversation.active ? (
+        <AgentAudioWebView
+          ref={audioEngineRef}
+          onPcm={conversation.sendMicAudio}
+          onMicError={conversation.reportMicError}
+        />
+      ) : null}
 
       {showSections ? (
         <View style={styles.sectionList}>

@@ -77,16 +77,16 @@ For background playback, Dialogos sets the audio mode to play in the background 
 
 ## Voice conversations
 
-The Player has an Ask by voice button. It pauses narration, opens a WebSocket to `wss://agent.deepgram.com/v1/agent/converse` with the Deepgram API key from Settings, sends a `Settings` message, and streams microphone audio from `expo-audio`'s `AudioStream` as 16-bit PCM. The same button ends the conversation and resumes narration from the paused paragraph.
+The Player has an Ask by voice button. It pauses narration, opens a WebSocket to `wss://agent.deepgram.com/v1/agent/converse` with the Deepgram API key from Settings, sends a `Settings` message, and streams microphone audio as 16-bit PCM. The same button ends the conversation and resumes narration from the paused paragraph.
+
+The microphone capture runs in a hidden WebView with `getUserMedia` and echo cancellation enabled, then downsamples to 16 kHz PCM. This is the only capture source in Expo Go that can apply echo cancellation, which lets the agent hear a barge-in without hearing itself through the speaker. If a device still echoes, set `MUTE_MIC_WHILE_AGENT_SPEAKS` to `true` in `src/conversation/useVoiceConversation.ts` to stop sending microphone audio while the agent speaks.
 
 The agent gets the document title, the current section, the current paragraph, and the reading position in its prompt. It has two client-side functions:
 
 - `search_document` searches the whole Markdown document on the phone and returns the best passages.
 - `continue_reading` ends the conversation and resumes narration.
 
-Agent answers arrive as PCM audio and stream to a hidden WebView that plays them with the Web Audio API. Playback starts while the answer arrives, without a WAV file round trip.
-
-While the agent speaks, Dialogos stops sending microphone audio. `expo-audio` captures from the raw microphone source without echo cancellation, so the agent would hear its own voice through the phone speaker and interrupt itself. The tradeoff is that voice barge-in needs headphones or a native echo-cancelled audio source. The on-screen button ends the conversation at any time.
+Agent answers arrive as PCM audio and stream to the same hidden WebView, which plays them with the Web Audio API. Playback starts while the answer arrives, without a WAV file round trip.
 
 The conversation voice comes from the Conversation voice setting.
 
