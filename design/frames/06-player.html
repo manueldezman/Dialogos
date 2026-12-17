@@ -79,6 +79,7 @@
   .pill svg{width:14px;height:14px}
   .pill.ask{color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 38%, var(--color-line));background:color-mix(in srgb, var(--color-accent) 8%, var(--color-surface))}
 
+  .voice-slot{position:absolute;left:12px;top:204px;z-index:5;width:64px;height:64px}
   .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
   .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
 </style>
@@ -154,6 +155,8 @@
         </button>
       </div>
     </main>
+
+    <div class="voice-slot rise d3"><doop-use component="VoiceOrb" id="tabavy" state="idle"></doop-use></div>
 
     <div class="footer">
       <doop-use component="TabBar" id="p9cath" active="player"></doop-use>

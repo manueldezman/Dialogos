@@ -168,6 +168,7 @@
   .lb-row{display:flex;justify-content:space-between;align-items:baseline;margin:7px 0 6px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-muted)}
   .lb-row .pct{color:var(--color-accent)}
 
+  .voice-slot{position:absolute;right:12px;top:520px;z-index:5;width:64px;height:64px}
   .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
   .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
 </style>
@@ -260,6 +261,8 @@
         </div>
       </aside>
     </main>
+
+    <div class="voice-slot rise d3"><doop-use component="VoiceOrb" id="plhtdv" state="idle"></doop-use></div>
 
     <div class="footer">
       <doop-use component="TabBar" id="t8v0tw" active="reader"></doop-use>

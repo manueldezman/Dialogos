@@ -300,3 +300,45 @@ Bottom navigation with Library, Reader, Player and Settings; active sets the gol
 .tabbar[data-active="player"] .tab[data-tab="player"],
 .tabbar[data-active="settings"] .tab[data-tab="settings"]{color:var(--color-accent)}
 ```
+
+## VoiceOrb
+
+Floating voice button shared by the Reader and Player. 54px apricot orb in a 64px touch target. state=idle shows a breathing waveform; state=listening shows a stop square with pulsing rings. Drag/snap positioning lives in the screen around it.
+
+| Prop | Type | Values / default |
+| --- | --- | --- |
+| `state` | enum | `idle`, `listening` (default `idle`) |
+
+```html
+<button class="vo" type="button" data-state="idle" aria-label="Start voice conversation" data-doop-part="pddk">
+  <span class="vo-halo" aria-hidden="true" data-doop-part="fahp"></span>
+  <span class="vo-ring" aria-hidden="true" data-doop-part="lwam"></span>
+  <span class="vo-ring r2" aria-hidden="true" data-doop-part="ejtl"></span>
+  <span class="vo-face" data-doop-part="vrhb">
+    <span class="vo-wave" aria-hidden="true" data-doop-part="kbue"><i data-doop-part="mkbh"></i><i data-doop-part="vvuc"></i><i data-doop-part="szko"></i><i data-doop-part="novw"></i></span>
+    <span class="vo-stop" aria-hidden="true" data-doop-part="qbie"></span>
+  </span>
+</button>
+```
+
+```css
+@keyframes voWave{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+@keyframes voBreathe{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.12);opacity:.2}}
+@keyframes voPulse{0%{transform:scale(1);opacity:.55}70%{opacity:0}100%{transform:scale(1.7);opacity:0}}
+.vo {position:relative;width:64px;height:64px;padding:0;border:0;background:transparent;cursor:pointer;display:block;font-family:var(--font-ui)}
+.vo-halo {position:absolute;left:1px;top:1px;width:62px;height:62px;border-radius:50%;border:1px solid color-mix(in srgb,var(--color-accent) 30%,transparent);z-index:1}
+.vo[data-state="idle"] .vo-halo {animation:voBreathe 4.4s ease-in-out infinite}
+.vo-ring {position:absolute;left:5px;top:5px;width:54px;height:54px;border-radius:50%;border:1px solid color-mix(in srgb,var(--color-accent) 50%,transparent);opacity:0;z-index:0}
+.vo[data-state="listening"] .vo-ring {animation:voPulse 2.1s cubic-bezier(.2,.6,.3,1) infinite}
+.vo[data-state="listening"] .vo-ring.r2 {animation-delay:1.05s}
+.vo-face {position:absolute;left:5px;top:5px;width:54px;height:54px;border-radius:50%;background:var(--color-accent);color:var(--color-accent-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 26px -10px color-mix(in srgb,var(--color-accent) 65%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--color-ink) 14%,transparent);z-index:2}
+.vo[data-state="listening"] .vo-face {box-shadow:0 0 0 7px color-mix(in srgb,var(--color-accent) 9%,transparent),0 14px 30px -8px color-mix(in srgb,var(--color-accent) 70%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--color-ink) 14%,transparent)}
+.vo-wave {display:flex;align-items:center;gap:2.5px;height:18px}
+.vo-wave i {display:block;width:2.5px;border-radius:2px;background:currentColor;height:7px;animation:voWave 1.05s ease-in-out infinite alternate}
+.vo-wave i:nth-child(2) {height:13px;animation-delay:-.3s}
+.vo-wave i:nth-child(3) {height:17px;animation-delay:-.6s}
+.vo-wave i:nth-child(4) {height:10px;animation-delay:-.15s}
+.vo-stop {display:none;width:13px;height:13px;border-radius:2.5px;background:currentColor}
+.vo[data-state="listening"] .vo-wave {display:none}
+.vo[data-state="listening"] .vo-stop {display:block}
+```

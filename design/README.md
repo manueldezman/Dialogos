@@ -13,7 +13,7 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 | `screens/NN-*.png` | 2× exports (780×1688) of every frame, in flow order | **The visual target.** Look at the PNG for the screen you are building before writing UI. |
 | `frames/NN-*.html` | The exact HTML + CSS of every frame (self-contained except Doop tokens) | **The spec for layout, spacing, type sizes, colors, copy and motion.** Read it for exact values and `@keyframes`. Port it — do not paste it (see "Doop-only bits" below). |
 | `tokens.css`, `tokens.json`, `tokens.md` | Canvas design tokens (colors, fonts, weights, type scale, radii, spacing) | **The source of truth for the theme.** Replace the current light palette in `src/theme.ts` with these. `tokens.css` is drop-in CSS variables; `tokens.json` is structured. |
-| `components.md`, `components.json` | The 12 shared mock components (StatusBar, TabBar, Button, Badge, ProgressBar, PlayButton, SectionLabel, SearchField, Toggle, Waveform, DocRow, SettingRow) | Reference for look and props when building the React Native component library. |
+| `components.md`, `components.json` | The 13 shared mock components (StatusBar, TabBar, Button, Badge, ProgressBar, PlayButton, SectionLabel, SearchField, Toggle, Waveform, DocRow, SettingRow, **VoiceOrb**) | Reference for look and props when building the React Native component library. |
 | `frames.json` | Frame ids, names, canvas URLs, status, file paths | Cross-reference between local files and the live canvas. |
 | `dialogos-screens.pdf` | All 8 frames in one PDF | Quick overview / attaching to an issue or PR. |
 
@@ -38,6 +38,19 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 - **Shape:** pills (`999px`) for chips/buttons/transport circles; cards 16–24px radius; sheets 26px top radius. Soft deep shadows, no hard drop shadows on text.
 - **Motion:** everything enters with the same easing `cubic-bezier(.32,.72,0,1)` — short rise + fade; loops are slow and calm. Only the live audio matters (waveforms, pulsing dots, breathing play ring).
 - **Content:** real books, real Marcus Aurelius passages (George Long translation), real counts. No lorem ipsum, no emoji, no gradient text. Icons are 1.7–1.9px stroke SVGs.
+
+---
+
+## Shared voice orb (Reader + Player)
+
+The same floating button component, `VoiceOrb`, sits on the **Reader** and **Player** screens. It is not a separate screen.
+
+- **Look:** 54px apricot ember orb in a 64px touch target (above the 48px minimum). Idle: four-bar waveform glyph + a slow breathing halo. Listening: stop square + two pulsing rings; the bubble above reports `● Live` + timer and the context line.
+- **Placement:** Reader — right edge, 12px inset, about 520px down (in the page's lower-right margin, clear of the listen bar). Player — left edge, 12px inset, 204px down (beside the cover, clear of transport). It is a `<doop-use component="VoiceOrb" state="idle">` instance in each frame, wrapped in `.voice-slot` (absolute positioning).
+- **Behaviour:** tap to start listening, tap again to stop. Press-and-hold drags it; on release it snaps to the nearest left/right edge at a 12px inset and the position is remembered across launches (per screen, so it never lands on that screen's controls). Vertical drag is clamped inside the safe band: below the app bar, above the TabBar and the listen bar (Reader) / transport + utility pills (Player). Never covers the TabBar, listen bar, transport controls or the selection card.
+- **Context:** Reader uses the highlighted passage when one is active (the selection card's Ask is the full-conversation path); otherwise the open page/paragraph. Player uses the current paragraph and book. The context travels with the session.
+- **Reset:** long-press the orb for **Reset position**. Resets to the default edge/height.
+- **States not drawn:** the orb's live context bubble, drag preview and reset menu are behaviour, not separate mocks; the full voice transcript is the **Reader — Ask** sheet.
 
 ---
 
@@ -106,6 +119,7 @@ Order follows the reading flow. Frame ids link to the live canvas (`https://doop
 - **App bar:** round "Aa" text-settings button; centered title "Meditations" + page line "Page 34 of 212"; right: bookmark (active, accent) and more.
 - **Paper:** 340×530 cream (`--color-ink`) page with 4px radius, deep shadow, 30/32px padding. Running head "Marcus Aurelius / Meditations", kicker "The Fourth Book", big serif "Book Four" (36px), short rule, 2 paragraphs of real Meditations text with drop cap. The spoken sentence is underlined with a 62%-accent highlight wash (`.speak`) and the live word ("places.") is bold. Page footer: "George Long, trans." and page number "34" with an accent dot.
 - **Listen bar** (350px card above the TabBar): sm PlayButton, "Listen from page 34" serif 19px, "1h 02m / 6h 42m" mono with accent "15%", ProgressBar 15%.
+- **Voice orb:** `VoiceOrb` at the lower-right edge of the page (see "Shared voice orb" above), above the listen bar and clear of the live sentence.
 - **TabBar** Reader active.
 - **Motion — 10s page-turn demo loop** (implement as a real swipe page turn, not a loop):
   - 1.3–3.0s: translucent 30px touch dot (with trail + ripple) glides from right `(282,452)` to left `(52,452)` over the lower page — the swipe gesture.
@@ -162,6 +176,7 @@ The spoken conversation. Same sheet geometry over the blurred page.
 - **Waveform:** 36 animated bars, played portion accent, rest hairline; times "10:52" (accent) / "7:50 left in chapter" / "18:42" (mono 10px).
 - **Transport:** previous-chapter round button, large PlayButton (pause state, slow breathing ring), next-chapter round button.
 - **Utility pills** (bottom, above TabBar): `1.25×`, `Sections` (list icon), and `Ask the book` (accent-outline pill with chat/waveform icon) → voice Ask with the whole book in context.
+- **Voice orb:** the same `VoiceOrb` component, snapped to the left edge beside the cover (see "Shared voice orb" above), clear of the transport controls and utility pills.
 - **TabBar** Player active.
 
 ### 07 · Preparation — `07-preparation.png` · frame `YKyYWqClZC`
@@ -215,10 +230,12 @@ Reader ──long-press text──▶ Selection (blurred page + bottom context c
   Ask       ──Type──▶ typed question in same thread (not mocked)
   Ask       ──End / Mute──▶ end / toggle mic
 Player ──"Ask the book"──▶ Ask sheet (whole-book context)
+Voice orb (Reader / Player) ──tap──▶ quick voice session; tap again ──▶ end
+Voice orb ──drag──▶ snap to nearest edge; position remembered; long-press ──▶ Reset position
 Library ──Deep Work row──▶ Preparation ──done──▶ Player / Library
 ```
 
-**Explain vs Ask** is the key product distinction: Explain is silent, on-screen, one-shot, grounded in the highlighted passage + surrounding context; Ask is a spoken back-and-forth with the same material, with transcript shown for reading. Explain's primary color is the accent fill; Ask's sheet adds the live audio layer (waveform, pulsing dot, live spoken phrase in accent) and keeps the silent typing fallback.
+**Explain vs Ask** is the key product distinction: Explain is silent, on-screen, one-shot, grounded in the highlighted passage + surrounding context; Ask is a spoken back-and-forth with the same material, with transcript shown for reading. Explain's primary color is the accent fill; Ask's sheet adds the live audio layer (waveform, pulsing dot, live spoken phrase in accent) and keeps the silent typing fallback. The floating **VoiceOrb** is the quick entry into a voice session from the Reader and Player without leaving the page.
 
 **Selection blur:** live selection uses gentle blur + dim (1.7px / 34%) so you keep a sense of where you are on the page; for share/quote cards the surroundings should be fully blurred while the quote stays sharp. A text share sends only the quote; blur applies to image/card exports.
 
@@ -262,6 +279,7 @@ Library ──Deep Work row──▶ Preparation ──done──▶ Player / Li
 
 - Explain: loading/streaming state, error/no-key state, history, saving an explanation; Share sheet / exported quote card mock; copy confirmation toast.
 - Ask: typed-question UI, minimized "session live" bar on Reader, voice picker, permission-denied state, conversation history.
+- Voice orb: live context bubble, drag preview and Reset-position menu are specified in words only, not drawn as mocks; the orb is currently placed on Reader and Player only (not Selection/sheets, where it steps aside).
 - Reader: highlights/annotations, footnote/links, table of contents/search inside the PDF, landscape/tablet, pinch-zoom.
 - Library: empty state, import flow, search results, filters, delete confirmation, rename.
 - Player: chapters/sections drawer, speed picker, chapter-end, lock-screen controls (existing behavior).
@@ -269,6 +287,7 @@ Library ──Deep Work row──▶ Preparation ──done──▶ Player / Li
 - Settings: sub-screens for speed/voice/key entry, delete-data flow.
 - Global: light theme (none planned — the design is dark-only), onboarding, tablet layouts, error/offline states across screens.
 - Canvas prototype: interactions are **not wired** on Doop; the frames are static screens with demo loops. If a clickable prototype is wanted, wire Reader Selection → Explain/Ask and Explain "Ask about this" → Ask with Doop prototype attributes.
+- Product spec addendum: the new format-detection, extracted-text reader, chapter navigation, audiobook sync, five-paragraph audio batching and Notes requirements live in `docs/document_reader_spec_addendum.md` at the repo root. They are not designed as screens yet; the current 8 frames cover PDF-only Library/Reader/Player, voice conversations and Settings.
 
 ---
 
