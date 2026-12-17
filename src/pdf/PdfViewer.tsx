@@ -50,6 +50,7 @@ type PdfViewerProps = {
   base64: string;
   onSelection?: (selection: PdfSelection) => void;
   onOutline?: (items: PdfOutlineItem[]) => void;
+  onPage?: (page: number, totalPages: number) => void;
 };
 
 type WebViewInstance = {
@@ -63,7 +64,7 @@ type TypedWebViewProps = WebViewProps & {
 const WebView = RawWebView as unknown as ComponentType<TypedWebViewProps>;
 
 export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
-  function PdfViewer({ base64, onSelection, onOutline }, ref) {
+  function PdfViewer({ base64, onSelection, onOutline, onPage }, ref) {
     const [engineHtml, setEngineHtml] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const webViewRef = useRef<WebViewInstance>(null);
@@ -155,6 +156,17 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
           return;
         }
 
+        if (message.type === "page") {
+          const page = typeof message.page === "number" ? message.page : 0;
+          const totalPages =
+            typeof message.totalPages === "number" ? message.totalPages : 0;
+
+          if (page > 0) {
+            onPage?.(page, totalPages);
+          }
+          return;
+        }
+
         if (message.type === "outline") {
           const items = Array.isArray(message.items)
             ? (message.items as PdfOutlineItem[])
@@ -171,7 +183,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
           );
         }
       },
-      [base64, onOutline, onSelection],
+      [base64, onOutline, onPage, onSelection],
     );
 
     const source = useMemo(

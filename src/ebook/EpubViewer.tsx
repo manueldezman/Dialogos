@@ -15,6 +15,7 @@ import {
 
 export type EpubViewerHandle = {
   goToChapter: (index: number) => void;
+  setFontScale: (scale: number) => void;
 };
 
 type EpubViewerProps = {
@@ -51,6 +52,9 @@ export const EpubViewer = forwardRef<EpubViewerHandle, EpubViewerProps>(
       () => ({
         goToChapter(index) {
           post(JSON.stringify({ type: "go-to-chapter", index: index + 1 }));
+        },
+        setFontScale(scale) {
+          post(JSON.stringify({ type: "set-font-scale", scale }));
         },
       }),
       [post],

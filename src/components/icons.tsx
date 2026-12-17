@@ -233,6 +233,24 @@ export function ChatIcon({ color, size = 14 }: IconProps) {
   );
 }
 
+export function BookmarkIcon({
+  color,
+  size = 16,
+  filled = false,
+}: IconProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.8-6 3.8v-16a1 1 0 0 1 1-1Z"
+        fill={filled ? color : "none"}
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function KeyIcon({ color, size = 12 }: IconProps) {
   return (
     <StrokeIcon color={color} size={size} strokeWidth={1.9}>

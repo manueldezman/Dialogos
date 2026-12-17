@@ -411,6 +411,42 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
 
         var selectionTimer = null;
         var focusHole = null;
+        var lastReportedPage = 0;
+        var pageReportFrame = null;
+
+        function reportVisiblePage() {
+          if (pageReportFrame) {
+            return;
+          }
+
+          pageReportFrame = requestAnimationFrame(function () {
+            pageReportFrame = null;
+            var pages = document.querySelectorAll(".page");
+            var bestPage = 0;
+            var bestDistance = Infinity;
+
+            for (var index = 0; index < pages.length; index += 1) {
+              var rect = pages[index].getBoundingClientRect();
+              var distance = Math.abs(rect.top - 8);
+
+              if (distance < bestDistance) {
+                bestDistance = distance;
+                bestPage = Number(pages[index].dataset.page);
+              }
+            }
+
+            if (bestPage && bestPage !== lastReportedPage) {
+              lastReportedPage = bestPage;
+              post({
+                type: "page",
+                page: bestPage,
+                totalPages: pages.length,
+              });
+            }
+          });
+        }
+
+        window.addEventListener("scroll", reportVisiblePage, { passive: true });
 
         function clearFocusHole() {
           if (focusHole && focusHole.parentNode) {
@@ -555,6 +591,7 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
 
               setupPageObserver(pdf);
               sendOutline(pdf);
+              reportVisiblePage();
             })
             .catch(function (error) {
               fail(friendlyError(error));

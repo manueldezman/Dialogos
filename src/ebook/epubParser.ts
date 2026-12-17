@@ -174,6 +174,8 @@ function buildReaderHtml({
               if (target) {
                 target.scrollIntoView({ behavior: "smooth", block: "start" });
               }
+            } else if (data.type === "set-font-scale") {
+              document.body.style.zoom = String(data.scale);
             }
           } catch (error) {
             // Ignore malformed messages.

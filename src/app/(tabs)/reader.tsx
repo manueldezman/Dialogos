@@ -1,20 +1,33 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
-import { Link, useLocalSearchParams } from "expo-router";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
   Text,
   View,
+  type AlertButton,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
+import { PlayButton } from "@/components/PlayButton";
+import { ProgressBar } from "@/components/ProgressBar";
+import {
+  BookmarkIcon,
+  CopyIcon,
+  MoreIcon,
+  ShareIcon,
+  SparkleIcon,
+  WaveformIcon,
+} from "@/components/icons";
 import {
   AgentAudioWebView,
   type AgentAudioEngineHandle,
@@ -120,6 +133,7 @@ export default function ReaderScreen() {
   const documentId = Array.isArray(rawDocumentId)
     ? rawDocumentId[0]
     : rawDocumentId;
+  const router = useRouter();
   const { documents } = useDocuments();
   const { preferences } = usePreferences();
   const document = documentId
@@ -135,6 +149,13 @@ export default function ReaderScreen() {
   const [explain, setExplain] = useState<ExplainState>(CLOSED_EXPLAIN);
   const [askOpen, setAskOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [textSheetOpen, setTextSheetOpen] = useState(false);
+  const [fontScale, setFontScale] = useState(1);
+  const [currentPage, setCurrentPage] = useState<{
+    page: number;
+    totalPages: number;
+  } | null>(null);
+  const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
   const pdfRef = useRef<PdfViewerHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
@@ -241,6 +262,69 @@ export default function ReaderScreen() {
     onListeningChange: handleListeningChange,
   });
 
+  useEffect(() => {
+    let active = true;
+
+    if (!documentId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    AsyncStorage.getItem(`@dialogos/bookmark/${documentId}`)
+      .then((value) => {
+        if (!active) {
+          return;
+        }
+
+        const parsed = value ? Number(value) : NaN;
+        setBookmarkPage(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [documentId]);
+
+  async function toggleBookmark() {
+    if (!documentId || !currentPage) {
+      return;
+    }
+
+    if (bookmarkPage === currentPage.page) {
+      setBookmarkPage(null);
+      await AsyncStorage.removeItem(`@dialogos/bookmark/${documentId}`);
+      return;
+    }
+
+    setBookmarkPage(currentPage.page);
+    await AsyncStorage.setItem(
+      `@dialogos/bookmark/${documentId}`,
+      String(currentPage.page),
+    );
+  }
+
+  function showReaderOptions() {
+    const buttons: AlertButton[] = [
+      { text: "Table of contents", onPress: () => setOutlineOpen(true) },
+    ];
+
+    if (bookmarkPage !== null && !isEpub) {
+      buttons.push({
+        text: `Go to bookmark, page ${bookmarkPage}`,
+        onPress: () => pdfRef.current?.goToPage(bookmarkPage),
+      });
+    }
+
+    buttons.push({
+      text: "Open Player",
+      onPress: () => router.push("/player"),
+    });
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(title, undefined, buttons);
+  }
+
   function handleSelection(next: PdfSelection) {
     setSelection(next);
     setExplain(CLOSED_EXPLAIN);
@@ -307,6 +391,10 @@ export default function ReaderScreen() {
   }
 
   const explainText = explain.answer ?? "";
+  const audioTotal = document?.audioParagraphCount ?? 0;
+  const audioReady = document?.audioParagraphsReady ?? 0;
+  const audioPercent =
+    audioTotal > 0 ? Math.round((audioReady / audioTotal) * 100) : 0;
   const contents = isEpub
     ? (document?.chapters ?? []).map((chapter, position) => ({
         title: chapter.title,
@@ -319,39 +407,54 @@ export default function ReaderScreen() {
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <View style={styles.appBar}>
         <Pressable
-          accessibilityLabel="Table of contents"
+          accessibilityLabel="Text settings"
           accessibilityRole="button"
-          hitSlop={10}
-          onPress={() => setOutlineOpen((open) => !open)}
-          style={styles.iconButton}
+          onPress={() => setTextSheetOpen((open) => !open)}
+          style={styles.abButton}
         >
-          <Ionicons color={colors.ink} name="list" size={19} />
+          <Text style={styles.aaText}>Aa</Text>
         </Pressable>
-        <View style={styles.appBarCenter}>
-          <Text numberOfLines={1} style={styles.appBarTitle}>
+        <View style={styles.abTitle}>
+          <Text numberOfLines={1} style={styles.abEyebrow}>
             {title}
           </Text>
-          <Text numberOfLines={1} style={styles.appBarMeta}>
-            {subtitle}
+          <Text numberOfLines={1} style={styles.abPage}>
+            {isEpub
+              ? `${document?.chapters?.length ?? 0} chapters`
+              : currentPage
+                ? `Page ${currentPage.page} of ${currentPage.totalPages}`
+                : subtitle}
           </Text>
         </View>
-        <View style={styles.appBarRight}>
-          {selection ? (
+        <View style={styles.abRight}>
+          {isEpub ? null : (
             <Pressable
-              accessibilityLabel="Clear selection"
+              accessibilityLabel={
+                bookmarkPage !== null ? "Bookmarked" : "Bookmark this page"
+              }
               accessibilityRole="button"
-              hitSlop={10}
-              onPress={closeSelection}
-              style={styles.iconButton}
+              onPress={() => void toggleBookmark()}
+              style={[
+                styles.abButton,
+                bookmarkPage !== null ? styles.abButtonSaved : null,
+              ]}
             >
-              <Ionicons color={colors.muted} name="close" size={19} />
+              <BookmarkIcon
+                color={bookmarkPage !== null ? colors.accent : colors.ink}
+                filled={bookmarkPage !== null}
+              />
             </Pressable>
-          ) : (
-            <View style={styles.iconButton} />
           )}
+          <Pressable
+            accessibilityLabel="Reader options"
+            accessibilityRole="button"
+            onPress={showReaderOptions}
+            style={styles.abButton}
+          >
+            <MoreIcon color={colors.ink} />
+          </Pressable>
         </View>
       </View>
-
       {isEpub && documentId ? (
         <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
       ) : isAudiobook ? (
@@ -372,6 +475,7 @@ export default function ReaderScreen() {
           ref={pdfRef}
           base64={base64}
           onOutline={setOutline}
+          onPage={(page, totalPages) => setCurrentPage({ page, totalPages })}
           onSelection={handleSelection}
         />
       ) : (
@@ -436,42 +540,81 @@ export default function ReaderScreen() {
         </ScrollView>
       )}
 
+      {readyToRead &&
+      document &&
+      !selection &&
+      !explain.open &&
+      !askOpen &&
+      !outlineOpen &&
+      !textSheetOpen ? (
+        <View style={styles.listenBar}>
+          <PlayButton size="sm" onPress={() => router.push("/player")} />
+          <View style={styles.listenInfo}>
+            <Text style={styles.listenTitle}>Listen to this document</Text>
+            <View style={styles.listenMetaRow}>
+              <Text style={styles.listenMeta}>
+                {audioReady} of {audioTotal} paragraphs
+              </Text>
+              <Text style={[styles.listenMeta, styles.listenPercent]}>
+                {audioPercent}%
+              </Text>
+            </View>
+            <ProgressBar percent={audioPercent} />
+          </View>
+        </View>
+      ) : null}
+
       {selection ? (
         <View style={styles.selectionCard}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetMeta}>
-              {selection.text.split(/\\s+/).length} words selected
-              {selection.page > 0 ? ` · page ${selection.page}` : ""}
-            </Text>
+          <View style={styles.selMetaRow}>
+            <View style={styles.selMetaLeft}>
+              <View style={styles.selDot} />
+              <Text style={styles.selMetaText}>
+                {selection.text.split(/\s+/).length} words selected
+              </Text>
+            </View>
             <Pressable
-              accessibilityLabel="Close selection actions"
+              accessibilityLabel="Clear selection"
               accessibilityRole="button"
               hitSlop={10}
               onPress={closeSelection}
             >
-              <Ionicons color={colors.muted} name="close-circle" size={20} />
+              <Ionicons color={colors.muted} name="close" size={18} />
             </Pressable>
           </View>
-          <Text numberOfLines={3} style={styles.selectionQuote}>
-            {selection.text}
-          </Text>
-          <View style={styles.sheetActions}>
-            <ActionButton
-              label="Explain"
-              variant="primary"
+          <View style={styles.selActions}>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => void handleExplain("normal")}
-            />
-            <ActionButton label="Ask" onPress={() => void handleAsk()} />
-            <ActionButton
-              label="Copy"
-              variant="ghost"
+              style={[styles.selAction, styles.selPrimary]}
+            >
+              <SparkleIcon color={colors.accentInk} size={15} />
+              <Text style={styles.selPrimaryText}>Explain</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void handleAsk()}
+              style={[styles.selAction, styles.selSecondary]}
+            >
+              <WaveformIcon color={colors.ink} size={15} />
+              <Text style={styles.selSecondaryText}>Ask</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Copy quote"
+              accessibilityRole="button"
               onPress={() => void Clipboard.setStringAsync(selection.text)}
-            />
-            <ActionButton
-              label="Share"
-              variant="ghost"
+              style={styles.selIcon}
+            >
+              <CopyIcon color={colors.ink} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Share quote"
+              accessibilityRole="button"
               onPress={() => void Share.share({ message: selection.text })}
-            />
+              style={styles.selIcon}
+            >
+              <ShareIcon color={colors.ink} />
+            </Pressable>
           </View>
         </View>
       ) : null}
@@ -664,6 +807,64 @@ export default function ReaderScreen() {
         </View>
       ) : null}
 
+      {textSheetOpen ? (
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <View style={styles.sheetHeading}>
+              <Text style={styles.sheetEyebrow}>Text settings</Text>
+              <Text style={styles.sheetTitle}>
+                {isEpub ? "Text size" : "Page view"}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close text settings"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => setTextSheetOpen(false)}
+            >
+              <Ionicons color={colors.muted} name="close" size={22} />
+            </Pressable>
+          </View>
+          {isEpub ? (
+            <View style={styles.sheetActions}>
+              <ActionButton
+                label="Smaller"
+                onPress={() => {
+                  const next = Math.max(
+                    0.7,
+                    Math.round((fontScale - 0.1) * 10) / 10,
+                  );
+                  setFontScale(next);
+                  epubRef.current?.setFontScale(next);
+                }}
+              />
+              <ActionButton
+                label="Reset"
+                onPress={() => {
+                  setFontScale(1);
+                  epubRef.current?.setFontScale(1);
+                }}
+              />
+              <ActionButton
+                label="Larger"
+                onPress={() => {
+                  const next = Math.min(
+                    1.6,
+                    Math.round((fontScale + 0.1) * 10) / 10,
+                  );
+                  setFontScale(next);
+                  epubRef.current?.setFontScale(next);
+                }}
+              />
+            </View>
+          ) : (
+            <Text style={styles.cardText}>
+              Use pinch to zoom on a PDF page. Text size applies to ebooks only.
+            </Text>
+          )}
+        </View>
+      ) : null}
+
       {conversation.active ? (
         <AgentAudioWebView
           ref={audioEngineRef}
@@ -683,9 +884,55 @@ const styles = StyleSheet.create({
   appBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    justifyContent: "space-between",
+    height: 56,
+    paddingHorizontal: spacing.md2,
+    backgroundColor: colors.ground,
+    zIndex: 6,
+  },
+  abButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  abButtonSaved: {
+    borderColor: "rgba(255, 154, 98, 0.35)",
+  },
+  aaText: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    letterSpacing: -0.3,
+    color: colors.ink,
+  },
+  abTitle: {
+    flex: 1,
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: spacing.sm,
+  },
+  abEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.ink,
+  },
+  abPage: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.9,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  abRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   iconButton: {
     width: 36,
@@ -751,20 +998,130 @@ const styles = StyleSheet.create({
   },
   selectionCard: {
     position: "absolute",
-    left: spacing.md,
-    right: spacing.md,
-    bottom: spacing.md,
-    gap: spacing.sm,
+    left: spacing.md2,
+    right: spacing.md2,
+    bottom: 12,
+    gap: 10,
+    borderRadius: 20,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    paddingTop: 11,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    shadowColor: "#000000",
+    shadowOpacity: 0.55,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 16,
+  },
+  listenBar: {
+    position: "absolute",
+    left: spacing.md2,
+    right: spacing.md2,
+    bottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
     borderRadius: 20,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.surface,
     padding: spacing.sm2,
     shadowColor: "#000000",
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.5,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 12 },
     elevation: 12,
+  },
+  listenInfo: {
+    flex: 1,
+    gap: 6,
+  },
+  listenTitle: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  listenMetaRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  listenMeta: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  listenPercent: {
+    color: colors.accent,
+  },
+  selMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  selMetaLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  selDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+  },
+  selMetaText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  selActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  selAction: {
+    height: 44,
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 13,
+  },
+  selPrimary: {
+    backgroundColor: colors.accent,
+  },
+  selPrimaryText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.accentInk,
+  },
+  selSecondary: {
+    backgroundColor: colors.raised,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  selSecondaryText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  selIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.raised,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   sheet: {
     position: "absolute",
