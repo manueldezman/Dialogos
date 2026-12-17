@@ -3,6 +3,7 @@ import {
   useAudioPlaylist,
   useAudioPlaylistStatus,
 } from "expo-audio";
+import Constants, { AppOwnership } from "expo-constants";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -231,6 +232,12 @@ function NarrationPlayer({
   }, [playlist, preferences.narrationSpeed]);
 
   useEffect(() => {
+    // Expo Go does not include the expo-audio playback service, so these calls
+    // fail there. They work in a development build or a standalone app.
+    if (Constants.appOwnership === AppOwnership.Expo) {
+      return;
+    }
+
     void setAudioModeAsync({
       shouldPlayInBackground: true,
       interruptionMode: "doNotMix",
