@@ -241,3 +241,30 @@ export function KeyIcon({ color, size = 12 }: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function ServerIcon({ color, size = 15 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.7}>
+      <Rect x="3.5" y="4" width="17" height="7" rx="2" />
+      <Rect x="3.5" y="13" width="17" height="7" rx="2" />
+      <Path d="M7 7.5h.01M7 16.5h.01" />
+    </StrokeIcon>
+  );
+}
+
+export function LockIcon({ color, size = 13 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.7}>
+      <Rect x="5" y="10.5" width="14" height="9.5" rx="2.2" />
+      <Path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </StrokeIcon>
+  );
+}
+
+export function CheckIcon({ color, size = 13 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={3.2}>
+      <Path d="m5.5 12.6 4.2 4.2L18.6 7.2" />
+    </StrokeIcon>
+  );
+}

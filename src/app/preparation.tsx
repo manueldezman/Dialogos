@@ -1,29 +1,57 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type AlertButton,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
-import { Card } from "@/components/Card";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
-import { Screen } from "@/components/Screen";
+import {
+  ChevronLeftIcon,
+  LockIcon,
+  MoreIcon,
+  ServerIcon,
+} from "@/components/icons";
 import { useDocuments } from "@/context/DocumentsContext";
+import { usePreferences } from "@/context/PreferencesContext";
 import { formatDuration } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { colors, fonts, spacing } from "@/theme";
+import { colors, fonts, radii, spacing } from "@/theme";
 
-const waitingStages = [
-  "Document processing and text",
-  "Paragraph audio generation",
-  "Word timestamp processing",
-];
+const STAGE_NAMES = ["Text extraction", "Audio generation", "Word timestamps"];
 
-function readyMeta(document: StoredDocument) {
-  const parts: string[] = [];
+function kindLabel(document: StoredDocument) {
+  if (document.kind === "epub") {
+    return "EPUB";
+  }
+
+  if (document.kind === "audiobook") {
+    return "M4B";
+  }
+
+  return "PDF";
+}
+
+function activeMeta(document: StoredDocument | undefined) {
+  if (!document) {
+    return "Nothing is running";
+  }
+
+  const parts = [kindLabel(document)];
 
   if (document.pageCount !== null) {
     parts.push(
@@ -31,23 +59,102 @@ function readyMeta(document: StoredDocument) {
     );
   }
 
-  if (document.wordCount !== null) {
-    parts.push(`${document.wordCount} words`);
-  }
-
-  if (document.ocrPageCount) {
+  if (document.kind === "audiobook" && document.chapters) {
     parts.push(
-      `OCR on ${document.ocrPageCount} ${
-        document.ocrPageCount === 1 ? "page" : "pages"
+      `${document.chapters.length} ${
+        document.chapters.length === 1 ? "chapter" : "chapters"
       }`,
     );
   }
 
-  return parts.join(", ");
+  return parts.join(" · ");
+}
+
+function prepareLabel(status: StoredDocument["status"]) {
+  switch (status) {
+    case "markdown_ready":
+      return "Prepare audio";
+    case "audio_ready":
+      return "Match words";
+    case "audio_failed":
+      return "Resume audio";
+    case "timestamps_failed":
+      return "Resume matching";
+    default:
+      return "Resume preparation";
+  }
+}
+
+function DocumentGroup({
+  title,
+  documents,
+  busy,
+  onPrepare,
+  onRetry,
+  onOpen,
+}: {
+  title: string;
+  documents: StoredDocument[];
+  busy: boolean;
+  onPrepare: (documentId: string) => void;
+  onRetry: (documentId: string) => void;
+  onOpen: (document: StoredDocument) => void;
+}) {
+  if (documents.length === 0) {
+    return null;
+  }
+
+  return (
+    <View style={styles.group}>
+      <Text style={styles.groupTitle}>{title}</Text>
+      {documents.map((document) => {
+        const needsRetry = document.status === "extraction_failed";
+        const needsPrepare =
+          document.status === "markdown_ready" ||
+          document.status === "audio_ready" ||
+          document.status === "audio_failed" ||
+          document.status === "timestamps_failed";
+
+        return (
+          <View key={document.id} style={styles.docCard}>
+            <View style={styles.docCardHead}>
+              <Text numberOfLines={1} style={styles.docCardTitle}>
+                {document.title}
+              </Text>
+              <DocumentStatusBadge status={document.status} />
+            </View>
+            {document.errorMessage ? (
+              <Text style={styles.docCardError}>{document.errorMessage}</Text>
+            ) : null}
+            <View style={styles.docActions}>
+              {needsRetry ? (
+                <ActionButton
+                  disabled={busy}
+                  label="Retry extraction"
+                  onPress={() => onRetry(document.id)}
+                />
+              ) : null}
+              {needsPrepare ? (
+                <ActionButton
+                  disabled={busy}
+                  label={prepareLabel(document.status)}
+                  onPress={() => onPrepare(document.id)}
+                />
+              ) : null}
+              {isDocumentReadable(document.status) ? (
+                <ActionButton label="Read" onPress={() => onOpen(document)} />
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 export default function PreparationScreen() {
   const router = useRouter();
+  const { preferences } = usePreferences();
   const {
     documents,
     activeJob,
@@ -83,6 +190,50 @@ export default function PreparationScreen() {
   const audioEstimate = activeAudioJob
     ? audioTimeEstimate(activeAudioJob, now)
     : null;
+  const hasActiveJob = Boolean(activeJob || activeAudioJob);
+  const activeDocumentId =
+    activeAudioJob?.documentId ?? activeJob?.documentId ?? null;
+  const activeDocument = activeDocumentId
+    ? documents.find((document) => document.id === activeDocumentId)
+    : undefined;
+  const stageNumber = activeAudioJob
+    ? activeAudioJob.stage === "audio"
+      ? 2
+      : 3
+    : 1;
+  const overallPercent = activeAudioJob
+    ? activeAudioJob.percent
+    : (activeJob?.percent ?? 0);
+  const audioTotal = activeAudioJob?.totalParagraphs ?? 0;
+  const stagePercent = activeAudioJob
+    ? audioTotal > 0
+      ? activeAudioJob.stage === "audio"
+        ? (activeAudioJob.audioReady / audioTotal) * 100
+        : (activeAudioJob.timestampsReady / audioTotal) * 100
+      : 0
+    : (activeJob?.percent ?? 0);
+  const hint = activeAudioJob
+    ? audioEstimate?.remainingMs !== null &&
+      audioEstimate?.remainingMs !== undefined &&
+      audioEstimate.remainingMs > 0
+      ? `About ${formatDuration(audioEstimate.remainingMs)} left`
+      : activeAudioJob.message
+    : (activeJob?.message ?? "");
+  const footLeft = activeAudioJob
+    ? activeAudioJob.stage === "audio"
+      ? `${activeAudioJob.audioReady} of ${audioTotal} paragraphs voiced`
+      : `${activeAudioJob.timestampsReady} of ${audioTotal} paragraphs timed`
+    : activeJob
+      ? activeJob.totalPages > 0
+        ? `${Math.min(activeJob.page, activeJob.totalPages)} of ${activeJob.totalPages} pages parsed into Markdown`
+        : "Parsing the PDF into Markdown"
+      : "Nothing is running";
+  const footRight =
+    stageNumber === 1
+      ? "On this phone"
+      : stageNumber === 2
+        ? "Pocket TTS"
+        : "Deepgram";
 
   function goBack() {
     if (router.canGoBack()) {
@@ -91,6 +242,22 @@ export default function PreparationScreen() {
     }
 
     router.replace("/");
+  }
+
+  function showOptions() {
+    const buttons: AlertButton[] = [
+      { text: "Back to library", onPress: goBack },
+    ];
+
+    if (activeAudioJob) {
+      buttons.push({
+        text: "Stop preparation",
+        onPress: stopAudioPreparation,
+      });
+    }
+
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert("Preparation", undefined, buttons);
   }
 
   async function handleRetry(documentId: string) {
@@ -134,514 +301,551 @@ export default function PreparationScreen() {
   }
 
   return (
-    <Screen
-      title="Preparation"
-      subtitle="Dialogos prepares the full document before narration starts."
-      onBack={goBack}
-    >
-      {error ? (
-        <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      ) : null}
-
-      {activeJob ? (
-        <Card style={styles.activeCard}>
-          <Text style={styles.cardEyebrow}>EXTRACTION IN PROGRESS</Text>
-          <Text style={styles.activeTitle}>{activeJob.title}</Text>
-          <Text style={styles.progressMessage}>{activeJob.message}</Text>
-          <ProgressBar percent={activeJob.percent} />
-          <View style={styles.progressFooter}>
-            <Text style={styles.progressDetail}>
-              {activeJob.totalPages > 0
-                ? `Page ${Math.min(activeJob.page, activeJob.totalPages)} of ${activeJob.totalPages}`
-                : activeJob.fileName}
-            </Text>
-            <Text style={styles.progressPercent}>{activeJob.percent}%</Text>
-          </View>
-
-          <View style={styles.stageList}>
-            <View style={styles.stageRow}>
-              <View style={[styles.dot, styles.dotActive]} />
-              <Text style={styles.stageText}>Document processing and text</Text>
-              <Text style={styles.stageStatusActive}>{activeJob.percent}%</Text>
-            </View>
-            <View style={styles.stageRow}>
-              <View style={styles.dot} />
-              <Text style={styles.stageText}>Paragraph audio generation</Text>
-              <Text style={styles.stageStatus}>Not started</Text>
-            </View>
-            <View style={styles.stageRow}>
-              <View style={styles.dot} />
-              <Text style={styles.stageText}>Word timestamp processing</Text>
-              <Text style={styles.stageStatus}>Not started</Text>
-            </View>
-          </View>
-
-          <Text style={styles.overallStatus}>
-            Overall status, extraction is {activeJob.percent}% complete.
+    <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <View style={styles.appBar}>
+        <Pressable
+          accessibilityLabel="Back to library"
+          accessibilityRole="button"
+          onPress={goBack}
+          style={styles.abButton}
+        >
+          <ChevronLeftIcon color={colors.ink} />
+        </Pressable>
+        <View style={styles.abTitle}>
+          <Text style={styles.abEyebrow}>Preparation</Text>
+          <Text style={styles.abPage}>
+            {hasActiveJob
+              ? `Step ${stageNumber} of 3 · ${STAGE_NAMES[stageNumber - 1]}`
+              : "No preparation running"}
           </Text>
-        </Card>
-      ) : null}
+        </View>
+        <Pressable
+          accessibilityLabel="Preparation options"
+          accessibilityRole="button"
+          onPress={showOptions}
+          style={styles.abButton}
+        >
+          <MoreIcon color={colors.ink} />
+        </Pressable>
+      </View>
 
-      {activeAudioJob ? (
-        <Card style={styles.activeCard}>
-          <Text style={styles.cardEyebrow}>AUDIO PREPARATION IN PROGRESS</Text>
-          <Text style={styles.activeTitle}>{activeAudioJob.title}</Text>
-          <Text style={styles.progressMessage}>{activeAudioJob.message}</Text>
-          <ProgressBar percent={activeAudioJob.percent} />
-          <View style={styles.progressFooter}>
-            <Text style={styles.progressDetail}>
-              {activeAudioJob.stage === "audio"
-                ? `Audio ${activeAudioJob.audioReady} of ${activeAudioJob.totalParagraphs}`
-                : `Timestamps ${activeAudioJob.timestampsReady} of ${activeAudioJob.totalParagraphs}`}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.docHead}>
+          <View style={styles.docHeadText}>
+            <Text numberOfLines={2} style={styles.docTitle}>
+              {activeDocument?.title ?? "Preparation"}
             </Text>
-            <Text style={styles.progressPercent}>
-              {activeAudioJob.percent}%
-            </Text>
+            <Text style={styles.docMeta}>{activeMeta(activeDocument)}</Text>
           </View>
-          {audioEstimate ? (
-            <Text style={styles.progressDetail}>
-              Elapsed {formatDuration(audioEstimate.elapsedMs)}
-              {audioEstimate.remainingMs !== null
-                ? `, about ${formatDuration(audioEstimate.remainingMs)} left`
-                : ", estimating time left"}
-            </Text>
+          {activeDocument && hasActiveJob ? (
+            <DocumentStatusBadge status={activeDocument.status} />
           ) : null}
+        </View>
 
-          <View style={styles.stageList}>
-            <View style={styles.stageRow}>
-              <View style={[styles.dot, styles.dotActive]} />
-              <Text style={styles.stageText}>Document processing and text</Text>
-              <Text style={styles.stageStatusActive}>Complete</Text>
+        {hasActiveJob ? (
+          <>
+            <LinearGradient
+              colors={["rgba(255, 154, 98, 0.10)", colors.surface]}
+              end={{ x: 1, y: 1 }}
+              start={{ x: 0, y: 0 }}
+              style={styles.overall}
+            >
+              <View style={styles.overallTop}>
+                <Text style={styles.eyebrow}>Overall progress</Text>
+                <Text style={styles.stageLabel}>Stage {stageNumber} of 3</Text>
+              </View>
+              <Text style={styles.big}>{Math.round(overallPercent)}%</Text>
+              <Text style={styles.hint}>{hint}</Text>
+              <ProgressBar percent={overallPercent} />
+              <View style={styles.overallFoot}>
+                <Text style={styles.footLeft}>{footLeft}</Text>
+                <Text style={styles.footRight}>{footRight}</Text>
+              </View>
+            </LinearGradient>
+
+            <View style={styles.stageLine}>
+              <View style={styles.stageRow}>
+                <Text style={styles.step}>
+                  {String(stageNumber).padStart(2, "0")}
+                </Text>
+                <Text style={styles.stageName}>
+                  {STAGE_NAMES[stageNumber - 1]}
+                </Text>
+                <View style={styles.stageBar}>
+                  <ProgressBar percent={stagePercent} />
+                </View>
+                <Text style={styles.stageValue}>
+                  {Math.round(stagePercent)}%
+                </Text>
+              </View>
             </View>
-            <View style={styles.stageRow}>
-              <View
-                style={[
-                  styles.dot,
-                  activeAudioJob.audioReady >= activeAudioJob.totalParagraphs
-                    ? styles.dotActive
-                    : null,
-                ]}
-              />
-              <Text style={styles.stageText}>Paragraph audio generation</Text>
-              <Text
-                style={
-                  activeAudioJob.audioReady >= activeAudioJob.totalParagraphs
-                    ? styles.stageStatusActive
-                    : styles.stageStatus
-                }
-              >
-                {activeAudioJob.audioReady} of {activeAudioJob.totalParagraphs}
-              </Text>
-            </View>
-            <View style={styles.stageRow}>
-              <View
-                style={[
-                  styles.dot,
-                  activeAudioJob.stage === "timestamps"
-                    ? styles.dotActive
-                    : null,
-                ]}
-              />
-              <Text style={styles.stageText}>Word timestamp processing</Text>
-              <Text
-                style={
-                  activeAudioJob.stage === "timestamps"
-                    ? styles.stageStatusActive
-                    : styles.stageStatus
-                }
-              >
-                {activeAudioJob.timestampsReady} of{" "}
-                {activeAudioJob.totalParagraphs}
-              </Text>
-            </View>
+          </>
+        ) : null}
+
+        {error ? (
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        ) : null}
+
+        <View style={styles.server}>
+          <View style={styles.serverIcon}>
+            <ServerIcon color={colors.ink} />
           </View>
+          <View style={styles.serverCopy}>
+            <Text style={styles.serverTitle}>Laptop TTS server</Text>
+            <Text numberOfLines={1} style={styles.serverAddr}>
+              {preferences.ttsServerUrl || "Not set"} ·{" "}
+              {preferences.narrationVoiceId || "default"}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.serverBadge,
+              preferences.ttsServerUrl ? styles.serverBadgeOn : null,
+            ]}
+          >
+            <View
+              style={[
+                styles.serverDot,
+                preferences.ttsServerUrl ? styles.serverDotOn : null,
+              ]}
+            />
+            <Text
+              style={[
+                styles.serverBadgeText,
+                preferences.ttsServerUrl ? styles.serverBadgeTextOn : null,
+              ]}
+            >
+              {preferences.ttsServerUrl ? "Configured" : "Not set"}
+            </Text>
+          </View>
+        </View>
 
-          <View style={styles.actions}>
-            <ActionButton
-              label="Stop preparation"
-              variant="danger"
+        <View style={styles.privacy}>
+          <LockIcon color={colors.faint} />
+          <Text style={styles.privacyText}>
+            Paragraph text goes only to your laptop server. Finished audio and
+            the document stay on this phone.
+          </Text>
+        </View>
+
+        <DocumentGroup
+          busy={busy}
+          documents={failedDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Needs retry"
+        />
+        <DocumentGroup
+          busy={busy}
+          documents={audioFailedDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Audio needs resume"
+        />
+        <DocumentGroup
+          busy={busy}
+          documents={timestampFailedDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Timestamps need resume"
+        />
+        <DocumentGroup
+          busy={busy}
+          documents={textReadyDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Text ready"
+        />
+        <DocumentGroup
+          busy={busy}
+          documents={audioReadyDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Audio ready"
+        />
+        <DocumentGroup
+          busy={busy}
+          documents={narrationReadyDocuments}
+          onOpen={handleOpen}
+          onPrepare={(documentId) => void handlePrepareAudio(documentId)}
+          onRetry={(documentId) => void handleRetry(documentId)}
+          title="Narration ready"
+        />
+
+        {documents.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Nothing in preparation</Text>
+            <Text style={styles.emptyText}>
+              Import a PDF or an EPUB from the Library to start.
+            </Text>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {hasActiveJob ? (
+        <View style={styles.footer}>
+          <Text style={styles.footerNote}>
+            Finished steps stay saved. Pause any time and resume.
+          </Text>
+          {activeAudioJob ? (
+            <PrimaryButton
+              label="Pause preparation"
               onPress={stopAudioPreparation}
             />
-          </View>
-        </Card>
-      ) : null}
-
-      {!activeJob && !activeAudioJob && documents.length === 0 ? (
-        <Card>
-          <Text style={styles.cardTitle}>Nothing in preparation</Text>
-          <Text style={styles.cardText}>
-            Import a PDF from the Library to start text extraction. Audio
-            generation and word timestamps arrive in later batches.
-          </Text>
-          <View style={styles.stageList}>
-            {waitingStages.map((stage) => (
-              <View key={stage} style={styles.stageRow}>
-                <View style={styles.dot} />
-                <Text style={styles.stageText}>{stage}</Text>
-                <Text style={styles.stageStatus}>Waiting</Text>
-              </View>
-            ))}
-          </View>
-        </Card>
-      ) : null}
-
-      {!activeJob && !activeAudioJob && documents.length > 0 ? (
-        <Card style={styles.summaryCard}>
-          <Text style={styles.cardTitle}>No extraction in progress</Text>
-          <Text style={styles.cardText}>
-            {textReadyDocuments.length === 1
-              ? "1 document is ready for audio preparation."
-              : `${textReadyDocuments.length} documents are ready for audio preparation.`}
-            {audioReadyDocuments.length > 0
-              ? ` ${audioReadyDocuments.length} ${
-                  audioReadyDocuments.length === 1
-                    ? "document has audio"
-                    : "documents have audio"
-                }.`
-              : ""}
-            {narrationReadyDocuments.length > 0
-              ? ` ${narrationReadyDocuments.length} ${
-                  narrationReadyDocuments.length === 1
-                    ? "document is ready to listen"
-                    : "documents are ready to listen"
-                }.`
-              : ""}
-            {failedDocuments.length > 0
-              ? ` ${failedDocuments.length} ${
-                  failedDocuments.length === 1
-                    ? "document needs"
-                    : "documents need"
-                } retry.`
-              : ""}
-          </Text>
-        </Card>
-      ) : null}
-
-      {failedDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Needs retry</Text>
-          {failedDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentError}>
-                {document.errorMessage ??
-                  "Extraction failed. The PDF is kept on this phone for a retry."}
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Retry extraction"
-                  variant="primary"
-                  disabled={busy}
-                  onPress={() => void handleRetry(document.id)}
-                />
-              </View>
-            </Card>
-          ))}
-          <Text style={styles.helperText}>
-            Delete a failed document from the Library if you do not want to
-            retry.
-          </Text>
+          ) : (
+            <PrimaryButton label="Back to library" onPress={goBack} />
+          )}
         </View>
       ) : null}
-
-      {audioFailedDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Audio needs resume</Text>
-          {audioFailedDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentError}>
-                {document.errorMessage ??
-                  "Audio preparation stopped. Saved paragraphs are kept."}
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Resume audio"
-                  variant="primary"
-                  disabled={busy}
-                  onPress={() => void handlePrepareAudio(document.id)}
-                />
-                <ActionButton
-                  label="Read"
-                  onPress={() => handleOpen(document)}
-                />
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
-
-      {audioReadyDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Audio ready</Text>
-          {audioReadyDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
-              <Text style={styles.documentNote}>
-                Audio is ready. Match words with Deepgram to finish narration.
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Match words"
-                  variant="primary"
-                  disabled={busy}
-                  onPress={() => void handlePrepareAudio(document.id)}
-                />
-                <ActionButton
-                  label="Read"
-                  onPress={() => handleOpen(document)}
-                />
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
-
-      {timestampFailedDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Timestamps need resume</Text>
-          {timestampFailedDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentError}>
-                {document.errorMessage ??
-                  "Word matching stopped. Saved timestamps are kept."}
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Resume matching"
-                  variant="primary"
-                  disabled={busy}
-                  onPress={() => void handlePrepareAudio(document.id)}
-                />
-                <ActionButton
-                  label="Read"
-                  onPress={() => handleOpen(document)}
-                />
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
-
-      {narrationReadyDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Narration ready</Text>
-          {narrationReadyDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
-              <Text style={styles.documentNote}>
-                Open the Player tab to listen with word highlighting.
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Read"
-                  variant="primary"
-                  onPress={() => handleOpen(document)}
-                />
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
-
-      {textReadyDocuments.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Text ready</Text>
-          {textReadyDocuments.map((document) => (
-            <Card key={document.id} style={styles.documentCard}>
-              <View style={styles.documentHeader}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-              <Text style={styles.documentMeta}>{readyMeta(document)}</Text>
-              <Text style={styles.documentNote}>
-                Audio generation and word timestamps are not prepared yet.
-              </Text>
-              <View style={styles.actions}>
-                <ActionButton
-                  label="Prepare audio"
-                  variant="primary"
-                  disabled={busy}
-                  onPress={() => void handlePrepareAudio(document.id)}
-                />
-                <ActionButton
-                  label="Read"
-                  onPress={() => handleOpen(document)}
-                />
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
-    </Screen>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.ground,
   },
-  cardText: {
-    marginTop: spacing.sm,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.muted,
-  },
-  activeCard: {
-    gap: spacing.sm,
-    borderColor: colors.accent,
-  },
-  cardEyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    color: colors.accent,
-  },
-  activeTitle: {
-    fontSize: 21,
-    lineHeight: 28,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: fonts.display,
-  },
-  progressMessage: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  progressFooter: {
+  appBar: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
+    height: 56,
+    paddingHorizontal: spacing.md2,
+  },
+  abButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
-    gap: spacing.sm,
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
   },
-  progressDetail: {
-    flex: 1,
-    fontSize: 13,
-    color: colors.muted,
-  },
-  progressPercent: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.accent,
-  },
-  stageList: {
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  stageRow: {
-    flexDirection: "row",
+  abTitle: {
     alignItems: "center",
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
+    gap: 3,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.border,
-  },
-  dotActive: {
-    backgroundColor: colors.accent,
-  },
-  stageText: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.text,
-  },
-  stageStatus: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.muted,
-  },
-  stageStatusActive: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.accent,
-  },
-  overallStatus: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  summaryCard: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  sectionTitle: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    fontWeight: "700",
+  abEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
     letterSpacing: 1.2,
     textTransform: "uppercase",
     color: colors.accent,
   },
-  documentCard: {
-    gap: spacing.sm,
+  abPage: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.9,
+    textTransform: "uppercase",
+    color: colors.faint,
   },
-  documentHeader: {
+  content: {
+    paddingHorizontal: spacing.md2,
+    paddingTop: 4,
+    paddingBottom: spacing.lg,
+  },
+  docHead: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  docHeadText: {
+    flex: 1,
+  },
+  docTitle: {
+    fontFamily: fonts.displayLight,
+    fontSize: 38,
+    lineHeight: 38,
+    letterSpacing: -1.14,
+    color: colors.ink,
+  },
+  docMeta: {
+    marginTop: 8,
+    fontFamily: fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  eyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  overall: {
+    marginTop: 16,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    overflow: "hidden",
+  },
+  overallTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  stageLabel: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9.5,
+    letterSpacing: 0.85,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  big: {
+    marginTop: 14,
+    fontFamily: fonts.displayLight,
+    fontSize: 88,
+    lineHeight: 80,
+    letterSpacing: -3.96,
+    color: colors.accent,
+  },
+  hint: {
+    marginTop: 10,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.muted,
+  },
+  overallFoot: {
+    marginTop: 13,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
     gap: spacing.sm,
   },
-  documentTitle: {
+  footLeft: {
     flex: 1,
-    fontSize: 18,
-    lineHeight: 25,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: fonts.display,
-  },
-  documentMeta: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontFamily: fonts.monoMedium,
+    fontSize: 9.5,
+    lineHeight: 13,
+    letterSpacing: 0.66,
+    textTransform: "uppercase",
     color: colors.muted,
   },
-  documentError: {
-    fontSize: 14,
-    lineHeight: 21,
+  footRight: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9.5,
+    lineHeight: 13,
+    letterSpacing: 0.66,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  stageLine: {
+    marginTop: 12,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    overflow: "hidden",
+  },
+  stageRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 36,
+  },
+  step: {
+    width: 19,
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.accent,
+  },
+  stageName: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 24,
+    letterSpacing: -0.48,
+    color: colors.ink,
+  },
+  stageBar: {
+    flex: 1,
+    minWidth: 36,
+    marginLeft: 2,
+  },
+  stageValue: {
+    width: 38,
+    textAlign: "right",
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+    letterSpacing: 0.44,
+    color: colors.accent,
+  },
+  server: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: radii.md,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: "rgba(22, 22, 19, 0.62)",
+  },
+  serverIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.raised,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  serverCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  serverTitle: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    lineHeight: 16,
+    color: colors.ink,
+  },
+  serverAddr: {
+    marginTop: 2,
+    fontFamily: fonts.mono,
+    fontSize: 9.5,
+    letterSpacing: 0.3,
+    color: colors.muted,
+  },
+  serverBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: colors.raised,
+  },
+  serverBadgeOn: {
+    backgroundColor: colors.accentSoft,
+  },
+  serverDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.muted,
+  },
+  serverDotOn: {
+    backgroundColor: colors.accent,
+  },
+  serverBadgeText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  serverBadgeTextOn: {
+    color: colors.accent,
+  },
+  privacy: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  privacyText: {
+    flex: 1,
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    lineHeight: 16.7,
+    color: colors.faint,
+  },
+  group: {
+    marginTop: spacing.lg,
+    gap: spacing.sm,
+  },
+  groupTitle: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  docCard: {
+    gap: spacing.sm,
+    borderRadius: radii.md,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.sm2,
+  },
+  docCardHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  docCardTitle: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  docCardError: {
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.danger,
   },
-  documentNote: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  actions: {
-    marginTop: spacing.xs,
+  docActions: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  helperText: {
+  emptyCard: {
+    marginTop: spacing.lg,
+    gap: spacing.xs,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.md2,
+  },
+  emptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    color: colors.ink,
+  },
+  emptyText: {
+    fontFamily: fonts.ui,
     fontSize: 13,
     lineHeight: 20,
+    color: colors.muted,
+  },
+  footer: {
+    paddingTop: 8,
+    paddingHorizontal: spacing.md2,
+    paddingBottom: 18,
+    backgroundColor: colors.ground,
+    gap: 10,
+  },
+  footerNote: {
+    textAlign: "center",
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: colors.muted,
   },
 });
