@@ -1,29 +1,13 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
+import {
+  LibraryIcon,
+  PlayerIcon,
+  ReaderIcon,
+  SettingsIcon,
+} from "@/components/icons";
 import { colors, fonts } from "@/theme";
-
-type TabIconProps = {
-  color: unknown;
-  size: number;
-  focused: boolean;
-};
-
-function tabIcon(
-  outline: keyof typeof Ionicons.glyphMap,
-  filled: keyof typeof Ionicons.glyphMap,
-) {
-  return function TabIcon({ color, size, focused }: TabIconProps) {
-    return (
-      <Ionicons
-        color={typeof color === "string" ? color : colors.muted}
-        name={focused ? filled : outline}
-        size={size}
-      />
-    );
-  };
-}
 
 export default function TabsLayout() {
   return (
@@ -35,18 +19,21 @@ export default function TabsLayout() {
             backgroundColor: colors.background,
           },
           tabBarActiveTintColor: colors.accent,
-          tabBarInactiveTintColor: colors.muted,
+          tabBarInactiveTintColor: colors.faint,
           tabBarStyle: {
-            backgroundColor: colors.surface,
+            backgroundColor: colors.ground,
             borderTopColor: colors.line,
             borderTopWidth: 1,
-            height: 64,
-            paddingTop: 6,
-            paddingBottom: 8,
+            paddingTop: 10,
+            height: 76,
           },
           tabBarLabelStyle: {
             fontFamily: fonts.uiMedium,
             fontSize: 11,
+            letterSpacing: 0.1,
+          },
+          tabBarItemStyle: {
+            paddingBottom: 12,
           },
         }}
       >
@@ -54,28 +41,44 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: "Library",
-            tabBarIcon: tabIcon("library-outline", "library"),
+            tabBarIcon: ({ color }) => (
+              <LibraryIcon
+                color={typeof color === "string" ? color : colors.faint}
+              />
+            ),
           }}
         />
         <Tabs.Screen
           name="reader"
           options={{
             title: "Reader",
-            tabBarIcon: tabIcon("book-outline", "book"),
+            tabBarIcon: ({ color }) => (
+              <ReaderIcon
+                color={typeof color === "string" ? color : colors.faint}
+              />
+            ),
           }}
         />
         <Tabs.Screen
           name="player"
           options={{
             title: "Player",
-            tabBarIcon: tabIcon("play-circle-outline", "play-circle"),
+            tabBarIcon: ({ color }) => (
+              <PlayerIcon
+                color={typeof color === "string" ? color : colors.faint}
+              />
+            ),
           }}
         />
         <Tabs.Screen
           name="settings"
           options={{
             title: "Settings",
-            tabBarIcon: tabIcon("settings-outline", "settings"),
+            tabBarIcon: ({ color }) => (
+              <SettingsIcon
+                color={typeof color === "string" ? color : colors.faint}
+              />
+            ),
           }}
         />
       </Tabs>

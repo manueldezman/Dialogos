@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { colors, fonts, radii, spacing } from "@/theme";
 
@@ -22,11 +22,23 @@ export function SearchField({
         autoCorrect={false}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={colors.muted}
         selectionColor={colors.accent}
         style={styles.input}
         value={value}
       />
+      {value ? (
+        <Pressable
+          accessibilityLabel="Clear search"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => onChangeText("")}
+        >
+          <Ionicons color={colors.faint} name="close-circle" size={16} />
+        </Pressable>
+      ) : (
+        <Ionicons color={colors.faint} name="options-outline" size={17} />
+      )}
     </View>
   );
 }
@@ -35,12 +47,12 @@ const styles = StyleSheet.create({
   field: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    height: 46,
+    gap: 10,
+    height: 50,
     borderRadius: radii.pill,
     borderColor: colors.line,
     borderWidth: 1,
-    backgroundColor: colors.raised,
+    backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
   },
   input: {

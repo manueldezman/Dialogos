@@ -1,0 +1,66 @@
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { PauseIcon, PlayIcon } from "@/components/icons";
+import { colors } from "@/theme";
+
+type PlayButtonProps = {
+  playing?: boolean;
+  size?: "sm" | "md" | "lg";
+  onPress: () => void;
+};
+
+const DIMENSIONS = {
+  sm: 40,
+  md: 54,
+  lg: 72,
+};
+
+export function PlayButton({
+  playing = false,
+  size = "md",
+  onPress,
+}: PlayButtonProps) {
+  const dimension = DIMENSIONS[size];
+
+  return (
+    <Pressable
+      accessibilityLabel={playing ? "Pause" : "Play"}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { width: dimension, height: dimension, borderRadius: dimension / 2 },
+        pressed && styles.pressed,
+      ]}
+    >
+      {size === "lg" ? <View style={styles.ring} /> : null}
+      {playing ? (
+        <PauseIcon color={colors.accentInk} size={dimension * 0.42} />
+      ) : (
+        <PlayIcon color={colors.accentInk} size={dimension * 0.42} />
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accent,
+  },
+  pressed: {
+    opacity: 0.82,
+  },
+  ring: {
+    position: "absolute",
+    top: -10,
+    left: -10,
+    right: -10,
+    bottom: -10,
+    borderRadius: 999,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    opacity: 0.35,
+  },
+});

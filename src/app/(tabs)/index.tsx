@@ -1,11 +1,21 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type AlertButton,
+} from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
+import { DocRow } from "@/components/DocRow";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { MoreIcon, PlusIcon } from "@/components/icons";
+import { PlayButton } from "@/components/PlayButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
@@ -19,11 +29,13 @@ import {
   formatDocumentCount,
   formatDuration,
 } from "@/documents/format";
-import type { StoredDocument } from "@/documents/types";
+import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
 import { colors, fonts, radii, spacing } from "@/theme";
+
+const HERO_LINES = ["read aloud.", "in your voice.", "word by word."];
 
 const introPoints = [
   "Import a PDF, an EPUB, or an audiobook. Dialogos keeps it on this phone.",
@@ -31,8 +43,20 @@ const introPoints = [
   "Ask about any part of it, by voice or in writing.",
 ];
 
+function kindLabel(kind: DocumentKind) {
+  if (kind === "epub") {
+    return "EPUB";
+  }
+
+  if (kind === "audiobook") {
+    return "M4B";
+  }
+
+  return "PDF";
+}
+
 function documentMeta(document: StoredDocument) {
-  const parts: string[] = [];
+  const parts: string[] = [kindLabel(document.kind)];
 
   if (document.pageCount !== null) {
     parts.push(
@@ -70,8 +94,8 @@ function documentMeta(document: StoredDocument) {
     );
   }
 
-  if (parts.length === 0) {
-    return document.fileName;
+  if (parts.length === 1) {
+    parts.push(document.fileName);
   }
 
   return parts.join(" · ");
@@ -111,6 +135,27 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const now = useNow(Boolean(activeAudioJob));
+  const [rotatorIndex, setRotatorIndex] = useState(0);
+  const [rotatorOpacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      Animated.timing(rotatorOpacity, {
+        toValue: 0,
+        duration: 260,
+        useNativeDriver: true,
+      }).start(() => {
+        setRotatorIndex((current) => (current + 1) % HERO_LINES.length);
+        Animated.timing(rotatorOpacity, {
+          toValue: 1,
+          duration: 320,
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 4800);
+
+    return () => clearInterval(timer);
+  }, [rotatorOpacity]);
 
   if (!preferences.hasSeenIntro) {
     return (
@@ -148,6 +193,15 @@ export default function LibraryScreen() {
   const audioEstimate = activeAudioJob
     ? audioTimeEstimate(activeAudioJob, now)
     : null;
+  const continueDocument = documents.find(
+    (document) =>
+      document.status === "narration_ready" ||
+      document.status === "audio_ready",
+  );
+  const continueTotal = continueDocument?.audioParagraphCount ?? 0;
+  const continueReady = continueDocument?.audioParagraphsReady ?? 0;
+  const continuePercent =
+    continueTotal > 0 ? Math.round((continueReady / continueTotal) * 100) : 0;
 
   async function handleImport() {
     setError(null);
@@ -228,6 +282,71 @@ export default function LibraryScreen() {
     );
   }
 
+  function showActions(document: StoredDocument) {
+    const buttons: AlertButton[] = [];
+
+    if (isDocumentReadable(document.status)) {
+      buttons.push({ text: "Open", onPress: () => handleOpen(document) });
+    }
+
+    if (document.status === "markdown_ready") {
+      buttons.push({
+        text: "Prepare audio",
+        onPress: () => void handlePrepareAudio(document.id),
+      });
+    }
+
+    if (
+      document.status === "audio_ready" ||
+      document.status === "audio_failed" ||
+      document.status === "timestamps_failed"
+    ) {
+      buttons.push({
+        text: "Resume preparation",
+        onPress: () => void handlePrepareAudio(document.id),
+      });
+    }
+
+    if (document.status === "extraction_failed") {
+      buttons.push({
+        text: "Retry extraction",
+        onPress: () => void handleRetry(document.id),
+      });
+    }
+
+    if (
+      activeAudioJob?.documentId !== document.id &&
+      document.status !== "extracting"
+    ) {
+      buttons.push({
+        text: "Delete",
+        style: "destructive",
+        onPress: () => confirmDelete(document),
+      });
+    }
+
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(document.title, undefined, buttons);
+  }
+
+  function documentTrail(document: StoredDocument) {
+    const total = document.audioParagraphCount ?? 0;
+    const ready = document.audioParagraphsReady ?? 0;
+
+    if (total > 0 && document.status !== "extracting") {
+      const percent = Math.round((ready / total) * 100);
+
+      return (
+        <View style={styles.trailProgress}>
+          <ProgressBar percent={percent} />
+          <Text style={styles.trailPercent}>{percent}%</Text>
+        </View>
+      );
+    }
+
+    return <DocumentStatusBadge status={document.status} />;
+  }
+
   return (
     <Screen title="Library" hideHeader>
       <View style={styles.topline}>
@@ -247,22 +366,20 @@ export default function LibraryScreen() {
               busy && styles.disabled,
             ]}
           >
-            <Ionicons
-              color={colors.ink}
-              name={isImporting ? "hourglass-outline" : "add"}
-              size={18}
-            />
+            <PlusIcon color={colors.ink} />
           </Pressable>
         </View>
       </View>
 
       <Text style={styles.hero}>Your library,</Text>
-      <Text style={[styles.hero, styles.heroSecond]}>
-        {documents.length > 0 ? "read aloud." : "ready to listen."}
-      </Text>
+      <Animated.Text
+        style={[styles.hero, styles.heroRotator, { opacity: rotatorOpacity }]}
+      >
+        {HERO_LINES[rotatorIndex]}
+      </Animated.Text>
       <Text style={styles.lead}>
-        Import a document, read the original, or listen in a cloned voice.
-        Everything stays on this phone.
+        Every document becomes an audiobook, narrated in a voice cloned from
+        you.
       </Text>
 
       {documents.length > 0 ? (
@@ -273,6 +390,49 @@ export default function LibraryScreen() {
             value={query}
           />
         </View>
+      ) : null}
+
+      {continueDocument ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/player")}
+          style={({ pressed }) => [styles.feature, pressed && styles.pressed]}
+        >
+          <View style={styles.featureHead}>
+            <Text style={styles.featureEyebrow}>Continue listening</Text>
+            <Text style={styles.featureRight}>
+              {Math.max(0, continueTotal - continueReady)} paragraphs left
+            </Text>
+          </View>
+          <View style={styles.featureMain}>
+            <View style={styles.featureCover}>
+              <Text style={styles.featureCoverTop}>
+                {kindLabel(continueDocument.kind)}
+              </Text>
+              <Text numberOfLines={2} style={styles.featureCoverTitle}>
+                {continueDocument.title}
+              </Text>
+            </View>
+            <View style={styles.featureInfo}>
+              <Text numberOfLines={2} style={styles.featureTitle}>
+                {continueDocument.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.featureAuthor}>
+                {continueDocument.fileName}
+              </Text>
+              <View style={styles.featureProgress}>
+                <ProgressBar percent={continuePercent} />
+                <View style={styles.featureMetaRow}>
+                  <Text style={styles.featureMeta}>
+                    {continueReady} of {continueTotal} paragraphs
+                  </Text>
+                  <Text style={styles.featureMeta}>{continuePercent}%</Text>
+                </View>
+              </View>
+            </View>
+            <PlayButton onPress={() => router.push("/player")} />
+          </View>
+        </Pressable>
       ) : null}
 
       {error ? (
@@ -367,109 +527,41 @@ export default function LibraryScreen() {
       ) : null}
 
       {visibleDocuments.map((document) => {
-        const readable = isDocumentReadable(document.status);
-        const readyToPrepare = document.status === "markdown_ready";
-        const needsResume = document.status === "audio_failed";
-        const canMatchWords = document.status === "audio_ready";
-        const matchingFailed = document.status === "timestamps_failed";
-        const failed = document.status === "extraction_failed";
         const extracting = document.status === "extracting";
-        const preparing =
-          document.status === "preparing_audio" ||
-          document.status === "preparing_timestamps";
 
         return (
-          <View key={document.id} style={styles.documentCard}>
-            <View style={styles.documentMain}>
-              <View style={styles.cover}>
-                <Text style={styles.coverType}>
-                  {document.kind === "pdf"
-                    ? "PDF"
-                    : document.kind === "epub"
-                      ? "EPUB"
-                      : "M4B"}
-                </Text>
-                <View style={styles.coverRule} />
-                <Text numberOfLines={3} style={styles.coverTitle}>
-                  {document.title}
-                </Text>
-              </View>
-              <View style={styles.documentInfo}>
-                <Text numberOfLines={2} style={styles.documentTitle}>
-                  {document.title}
-                </Text>
-                <Text style={styles.documentMeta}>
-                  {documentMeta(document)}
-                </Text>
-                <Text style={styles.documentMeta}>
-                  {formatBytes(storageSizes[document.id] ?? 0)} on this phone
-                </Text>
-                <DocumentStatusBadge status={document.status} />
-              </View>
-            </View>
-
-            {(failed || needsResume || matchingFailed) &&
-            document.errorMessage ? (
-              <Text style={styles.documentError}>{document.errorMessage}</Text>
+          <View key={document.id}>
+            <DocRow
+              meta={`${documentMeta(document)} · ${formatBytes(
+                storageSizes[document.id] ?? 0,
+              )}`}
+              onLongPress={() => showActions(document)}
+              onPress={() => handleOpen(document)}
+              title={document.title}
+              trail={
+                <>
+                  {documentTrail(document)}
+                  <Pressable
+                    accessibilityLabel={`Actions for ${document.title}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => showActions(document)}
+                  >
+                    <MoreIcon color={colors.faint} />
+                  </Pressable>
+                </>
+              }
+            />
+            {document.errorMessage &&
+            (document.status === "extraction_failed" ||
+              document.status === "audio_failed" ||
+              document.status === "timestamps_failed") ? (
+              <Text style={styles.rowError}>{document.errorMessage}</Text>
             ) : null}
-
-            {extracting || preparing ? (
-              <Text style={styles.documentNote}>
-                Preparation is in progress. Open Preparation to see the stage.
+            {extracting ? (
+              <Text style={styles.rowNote}>
+                Extraction is in progress. Open Preparation to see the stage.
               </Text>
-            ) : null}
-
-            {!extracting ? (
-              <View style={styles.actions}>
-                {readable ? (
-                  <ActionButton
-                    label="Open"
-                    onPress={() => handleOpen(document)}
-                  />
-                ) : null}
-                {readyToPrepare ? (
-                  <ActionButton
-                    label="Prepare audio"
-                    disabled={busy}
-                    onPress={() => void handlePrepareAudio(document.id)}
-                  />
-                ) : null}
-                {needsResume ? (
-                  <ActionButton
-                    label="Resume audio"
-                    disabled={busy}
-                    onPress={() => void handlePrepareAudio(document.id)}
-                  />
-                ) : null}
-                {canMatchWords ? (
-                  <ActionButton
-                    label="Match words"
-                    disabled={busy}
-                    onPress={() => void handlePrepareAudio(document.id)}
-                  />
-                ) : null}
-                {matchingFailed ? (
-                  <ActionButton
-                    label="Resume matching"
-                    disabled={busy}
-                    onPress={() => void handlePrepareAudio(document.id)}
-                  />
-                ) : null}
-                {failed ? (
-                  <ActionButton
-                    label="Retry"
-                    disabled={busy}
-                    onPress={() => void handleRetry(document.id)}
-                  />
-                ) : null}
-                {activeAudioJob?.documentId === document.id ? null : (
-                  <ActionButton
-                    label="Delete"
-                    variant="danger"
-                    onPress={() => confirmDelete(document)}
-                  />
-                )}
-              </View>
             ) : null}
           </View>
         );
@@ -504,7 +596,7 @@ const styles = StyleSheet.create({
   topright: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm2,
+    gap: 10,
   },
   docsCount: {
     fontFamily: fonts.mono,
@@ -535,12 +627,12 @@ const styles = StyleSheet.create({
     letterSpacing: -1.26,
     color: colors.ink,
   },
-  heroSecond: {
+  heroRotator: {
     color: colors.muted,
   },
   lead: {
     marginTop: spacing.sm2,
-    maxWidth: 340,
+    maxWidth: 320,
     fontFamily: fonts.ui,
     fontSize: 13.5,
     lineHeight: 20,
@@ -548,6 +640,98 @@ const styles = StyleSheet.create({
   },
   search: {
     marginTop: spacing.md,
+  },
+  feature: {
+    marginTop: 18,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+    paddingBottom: 18,
+    overflow: "hidden",
+  },
+  featureHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  featureEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  featureRight: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  featureMain: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  featureCover: {
+    width: 70,
+    height: 92,
+    borderRadius: 5,
+    justifyContent: "space-between",
+    backgroundColor: colors.accent,
+    paddingTop: 9,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+    overflow: "hidden",
+  },
+  featureCoverTop: {
+    fontFamily: fonts.mono,
+    fontSize: 6.5,
+    letterSpacing: 0.85,
+    textTransform: "uppercase",
+    color: colors.accentInk,
+    opacity: 0.72,
+  },
+  featureCoverTitle: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 10.5,
+    lineHeight: 11,
+    color: colors.accentInk,
+  },
+  featureInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  featureTitle: {
+    fontFamily: fonts.display,
+    fontSize: 26,
+    lineHeight: 27,
+    letterSpacing: -0.5,
+    color: colors.ink,
+  },
+  featureAuthor: {
+    marginTop: 6,
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  featureProgress: {
+    marginTop: 14,
+    gap: 7,
+  },
+  featureMetaRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  featureMeta: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: colors.faint,
   },
   activeCard: {
     marginTop: spacing.md,
@@ -601,10 +785,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   section: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md2,
+    marginBottom: 2,
   },
   emptyCard: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     gap: spacing.xs,
     borderRadius: radii.lg,
     borderColor: colors.line,
@@ -623,74 +808,30 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.muted,
   },
-  documentCard: {
-    marginTop: spacing.sm2,
-    gap: spacing.sm,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
+  trailProgress: {
+    width: 64,
+    gap: 4,
   },
-  documentMain: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm2,
-  },
-  cover: {
-    width: 42,
-    height: 54,
-    borderRadius: 5,
-    overflow: "hidden",
-    justifyContent: "space-between",
-    backgroundColor: colors.accent,
-    padding: 6,
-  },
-  coverType: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 6.5,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.accentInk,
-  },
-  coverRule: {
-    height: 1,
-    backgroundColor: colors.accentInk,
-    opacity: 0.35,
-  },
-  coverTitle: {
-    fontFamily: fonts.displayMedium,
-    fontSize: 7.5,
-    lineHeight: 8,
-    color: colors.accentInk,
-  },
-  documentInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  documentTitle: {
-    fontFamily: fonts.display,
-    fontSize: 18,
-    lineHeight: 22,
-    color: colors.ink,
-  },
-  documentMeta: {
+  trailPercent: {
     fontFamily: fonts.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
+    fontSize: 9,
+    textAlign: "right",
     color: colors.faint,
   },
-  documentError: {
+  rowError: {
+    marginTop: -6,
+    marginBottom: spacing.sm,
     fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.danger,
   },
-  documentNote: {
+  rowNote: {
+    marginTop: -6,
+    marginBottom: spacing.sm,
     fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.muted,
   },
   footer: {
