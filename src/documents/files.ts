@@ -11,9 +11,11 @@ import { formatBytes } from "./format";
 const DIALOGOS_DIRECTORY = "dialogos";
 const DOCUMENTS_DIRECTORY = "documents";
 const SOURCE_PDF_NAME = "source.pdf";
+export const SOURCE_EPUB_NAME = "source.epub";
+export const SOURCE_AUDIOBOOK_NAME = "source.m4b";
 const MARKDOWN_NAME = "document.md";
 
-function documentsDirectory() {
+export function documentsDirectory() {
   return new Directory(
     Paths.document,
     DIALOGOS_DIRECTORY,
@@ -99,6 +101,37 @@ export async function copyPdfToDocument(
   }
 
   return destination;
+}
+
+export function sourceFile(documentId: string, fileName: string) {
+  return new File(ensureDocumentDirectory(documentId), fileName);
+}
+
+export async function copyFileToDocument(
+  documentId: string,
+  pickedUri: string,
+  fileName: string,
+) {
+  const destination = sourceFile(documentId, fileName);
+  const pickedFile = new File(pickedUri);
+
+  try {
+    await pickedFile.copy(destination, { overwrite: true });
+  } catch {
+    throw new Error(
+      "Dialogos cannot read the selected file. Select it again.",
+    );
+  }
+
+  if (!destination.exists || destination.size <= 0) {
+    throw new Error("Dialogos cannot read the selected file.");
+  }
+
+  return destination;
+}
+
+export function hasSourceFile(documentId: string, fileName: string) {
+  return new File(documentsDirectory(), documentId, fileName).exists;
 }
 
 export function isReadablePdf(documentId: string) {

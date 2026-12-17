@@ -1,3 +1,10 @@
+export type DocumentKind = "pdf" | "epub" | "audiobook";
+
+export type StoredChapter = {
+  title: string;
+  start: number;
+};
+
 export type DocumentStatus =
   | "extracting"
   | "markdown_ready"
@@ -11,6 +18,7 @@ export type DocumentStatus =
 
 export type StoredDocument = {
   id: string;
+  kind: DocumentKind;
   title: string;
   fileName: string;
   status: DocumentStatus;
@@ -23,6 +31,7 @@ export type StoredDocument = {
   markdownBytes: number;
   audioParagraphCount: number | null;
   audioParagraphsReady: number | null;
+  chapters: StoredChapter[] | null;
   errorMessage: string | null;
 };
 

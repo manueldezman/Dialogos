@@ -24,6 +24,8 @@ import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
+import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
+import { epubReaderFile } from "@/ebook/epub";
 import { explainPassage, type ExplainLevel } from "@/explain/explainClient";
 import {
   PdfViewer,
@@ -124,6 +126,7 @@ export default function ReaderScreen() {
     ? documents.find((item) => item.id === documentId)
     : undefined;
   const readyToRead = Boolean(document) && document?.status !== "extracting";
+  const isEpub = document?.kind === "epub";
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
   const [outline, setOutline] = useState<PdfOutlineItem[]>([]);
@@ -132,13 +135,14 @@ export default function ReaderScreen() {
   const [askOpen, setAskOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const pdfRef = useRef<PdfViewerHandle>(null);
+  const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
   const audioEngineRef = useRef<AgentAudioEngineHandle>(null);
 
   useEffect(() => {
     let active = true;
 
-    if (!documentId || !readyToRead) {
+    if (!documentId || !readyToRead || isEpub) {
       return () => {
         active = false;
       };
@@ -166,7 +170,7 @@ export default function ReaderScreen() {
     return () => {
       active = false;
     };
-  }, [documentId, readyToRead]);
+  }, [documentId, isEpub, readyToRead]);
 
   useEffect(() => {
     let active = true;
@@ -205,6 +209,7 @@ export default function ReaderScreen() {
   const conversation = useVoiceConversation({
     document: document ?? {
       id: "",
+      kind: "pdf",
       title: "",
       fileName: "",
       status: "markdown_ready",
@@ -217,6 +222,7 @@ export default function ReaderScreen() {
       markdownBytes: 0,
       audioParagraphCount: null,
       audioParagraphsReady: null,
+      chapters: null,
       errorMessage: null,
     },
     paragraphs,
@@ -299,6 +305,13 @@ export default function ReaderScreen() {
   }
 
   const explainText = explain.answer ?? "";
+  const contents = isEpub
+    ? (document?.chapters ?? []).map((chapter, position) => ({
+        title: chapter.title,
+        page: position + 1,
+        level: 1,
+      }))
+    : outline;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
@@ -337,7 +350,9 @@ export default function ReaderScreen() {
         </View>
       </View>
 
-      {readyToRead && !loading && !loadError && base64 ? (
+      {isEpub && documentId ? (
+        <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
+      ) : readyToRead && !loading && !loadError && base64 ? (
         <PdfViewer
           ref={pdfRef}
           base64={base64}
@@ -592,21 +607,25 @@ export default function ReaderScreen() {
             </Pressable>
           </View>
 
-          {outline.length === 0 ? (
+          {contents.length === 0 ? (
             <Text style={styles.cardText}>
-              This PDF has no table of contents. Section headings still appear
-              in the Player.
+              This document has no table of contents. Section headings still
+              appear in the Player.
             </Text>
           ) : (
             <ScrollView
               showsVerticalScrollIndicator={false}
               style={styles.outlineScroll}
             >
-              {outline.map((item, position) => (
+              {contents.map((item, position) => (
                 <Pressable
                   key={`${item.page}-${position}-${item.title}`}
                   onPress={() => {
-                    pdfRef.current?.goToPage(item.page);
+                    if (isEpub) {
+                      epubRef.current?.goToChapter(item.page - 1);
+                    } else {
+                      pdfRef.current?.goToPage(item.page);
+                    }
                     setOutlineOpen(false);
                   }}
                   style={styles.outlineRow}
@@ -620,7 +639,9 @@ export default function ReaderScreen() {
                   >
                     {item.title}
                   </Text>
-                  <Text style={styles.outlinePage}>{item.page}</Text>
+                  {isEpub ? null : (
+                    <Text style={styles.outlinePage}>{item.page}</Text>
+                  )}
                 </Pressable>
               ))}
             </ScrollView>

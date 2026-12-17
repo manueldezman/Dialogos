@@ -93,7 +93,7 @@ export default function LibraryScreen() {
     isImporting,
     storageSizes,
     totalStorageBytes,
-    importPdf,
+    importDocument,
     retryDocument,
     prepareDocumentAudio,
     stopAudioPreparation,
@@ -145,7 +145,7 @@ export default function LibraryScreen() {
     setError(null);
 
     try {
-      await importPdf();
+      await importDocument();
     } catch (importError) {
       setError(
         importError instanceof Error

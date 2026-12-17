@@ -1,11 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type {
+  DocumentKind,
   DocumentStatus,
   StoredDocument,
 } from "@/documents/types";
 
 const STORAGE_KEY = "@dialogos/documents";
+const DOCUMENT_KINDS: DocumentKind[] = ["pdf", "epub", "audiobook"];
 const DOCUMENT_STATUSES: DocumentStatus[] = [
   "extracting",
   "markdown_ready",
@@ -55,11 +57,38 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     ? value.updatedAt
     : createdAt;
   const markdownBytes = optionalNumber(value.markdownBytes) ?? 0;
+  const kind = DOCUMENT_KINDS.includes(value.kind as DocumentKind)
+    ? (value.kind as DocumentKind)
+    : "pdf";
+  const chapters = Array.isArray(value.chapters)
+    ? value.chapters
+        .map((chapter) => {
+          if (!chapter || typeof chapter !== "object") {
+            return null;
+          }
+
+          const entry = chapter as Record<string, unknown>;
+
+          if (typeof entry.title !== "string") {
+            return null;
+          }
+
+          return {
+            title: entry.title,
+            start: isFiniteNumber(entry.start) ? entry.start : 0,
+          };
+        })
+        .filter(
+          (chapter): chapter is { title: string; start: number } =>
+            chapter !== null,
+        )
+    : null;
   const audioParagraphCount = optionalNumber(value.audioParagraphCount);
   const audioParagraphsReady = optionalNumber(value.audioParagraphsReady);
 
   return {
     id: value.id,
+    kind,
     title,
     fileName,
     status,
@@ -72,6 +101,7 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     markdownBytes,
     audioParagraphCount,
     audioParagraphsReady,
+    chapters,
     errorMessage:
       typeof value.errorMessage === "string" && value.errorMessage.trim()
         ? value.errorMessage

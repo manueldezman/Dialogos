@@ -19,6 +19,7 @@ import {
 
 import {
   assertEnoughStorage,
+  copyFileToDocument,
   deleteDocumentFiles,
   deleteMarkdown,
   getDocumentStorageBytes,
@@ -27,8 +28,11 @@ import {
   isReadablePdf,
   readMarkdown,
   readSourcePdfBase64,
+  SOURCE_EPUB_NAME,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
+import { detectDocumentKind } from "@/documents/kinds";
+import { importEpub } from "@/ebook/epub";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
@@ -86,7 +90,7 @@ type DocumentsContextValue = {
   isImporting: boolean;
   storageSizes: Record<string, number>;
   totalStorageBytes: number;
-  importPdf: () => Promise<ImportResult>;
+  importDocument: () => Promise<ImportResult>;
   retryDocument: (documentId: string) => Promise<void>;
   prepareDocumentAudio: (documentId: string) => Promise<void>;
   stopAudioPreparation: () => void;
@@ -445,7 +449,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const importPdf = useCallback(async (): Promise<ImportResult> => {
+  const importDocument = useCallback(async (): Promise<ImportResult> => {
     if (activeJobRef.current) {
       throw new Error(
         "Dialogos is already extracting a document. Wait for it to finish.",
@@ -464,7 +468,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       await closeKeyboardBeforeNativePicker();
 
       const pickerResult = await DocumentPicker.getDocumentAsync({
-        type: "application/pdf",
+        type: ["application/pdf", "application/epub+zip"],
         // On Android, Expo Go scopes file access to the app sandbox. A picker
         // cache copy sits outside that scope, so copy from the content URI.
         copyToCacheDirectory: Platform.OS !== "android",
@@ -484,32 +488,64 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       const asset = pickerResult.assets?.[0];
 
       if (!asset) {
-        throw new Error("No PDF was selected.");
+        throw new Error("No document was selected.");
       }
 
       assertEnoughStorage((asset.size ?? 0) + 50 * 1024 * 1024);
-      const fileName = asset.name?.trim() || "Document.pdf";
-      const looksLikePdf =
-        fileName.toLowerCase().endsWith(".pdf") ||
-        asset.mimeType === "application/pdf";
-
-      if (!looksLikePdf) {
-        throw new Error(
-          "Select a PDF file. Dialogos imports PDF documents only.",
-        );
-      }
-
+      const fileName = asset.name?.trim() || "Document";
+      const kind = detectDocumentKind(fileName, asset.mimeType ?? "");
       const documentId = createDocumentId();
       createdDocumentId = documentId;
+      const now = Date.now();
+
+      if (kind === "epub") {
+        const source = await copyFileToDocument(
+          documentId,
+          asset.uri,
+          SOURCE_EPUB_NAME,
+        );
+        const imported = await importEpub(documentId, await source.bytes());
+        const markdownBytes = await writeAndConfirmMarkdown(
+          documentId,
+          imported.markdown,
+        );
+        const document: StoredDocument = {
+          id: documentId,
+          kind,
+          title: chooseDocumentTitle(imported.title, fileName),
+          fileName,
+          status: "markdown_ready",
+          createdAt: now,
+          updatedAt: now,
+          lastOpenedAt: null,
+          pageCount: null,
+          wordCount: countMarkdownWords(imported.markdown),
+          ocrPageCount: null,
+          markdownBytes,
+          audioParagraphCount: null,
+          audioParagraphsReady: null,
+          chapters: imported.chapterTitles.map((title) => ({
+            title,
+            start: 0,
+          })),
+          errorMessage: null,
+        };
+
+        await commitDocuments([document, ...documentsRef.current]);
+        refreshStorage(documentsRef.current);
+        createdDocumentId = null;
+        return "started";
+      }
+
       await copyPdfToDocument(documentId, asset.uri);
 
       if (!isReadablePdf(documentId)) {
         throw new Error("Dialogos cannot read this file. Select a valid PDF.");
       }
 
-      const now = Date.now();
       const document: StoredDocument = {
         id: documentId,
+        kind: "pdf",
         title: chooseDocumentTitle(null, fileName),
         fileName,
         status: "extracting",
@@ -522,6 +558,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         markdownBytes: 0,
         audioParagraphCount: null,
         audioParagraphsReady: null,
+        chapters: null,
         errorMessage: null,
       };
 
@@ -548,7 +585,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       throw error instanceof Error
         ? error
-        : new Error("Dialogos could not import the PDF. Try again.");
+        : new Error("Dialogos could not import the document. Try again.");
     } finally {
       importingRef.current = false;
       setIsImporting(false);
@@ -1021,7 +1058,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       isImporting,
       storageSizes,
       totalStorageBytes,
-      importPdf,
+      importDocument,
       retryDocument,
       prepareDocumentAudio,
       stopAudioPreparation,
@@ -1033,7 +1070,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       activeJob,
       deleteDocument,
       documents,
-      importPdf,
+      importDocument,
       isImporting,
       openDocument,
       prepareDocumentAudio,
