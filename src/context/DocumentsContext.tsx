@@ -52,6 +52,7 @@ import {
   transcribeParagraph,
 } from "@/preparation/deepgramClient";
 import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
+import { clearReadingProgress } from "@/preparation/progress";
 import {
   normalizeTtsServerUrl,
   synthesizeParagraph,
@@ -970,6 +971,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           "Dialogos could not delete the document files. Try again.",
         );
       }
+
+      void clearReadingProgress(documentId);
 
       const next = documentsRef.current.filter(
         (document) => document.id !== documentId,

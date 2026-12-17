@@ -1,6 +1,7 @@
 export type NarrationParagraph = {
   index: number;
   text: string;
+  headingLevel?: number;
 };
 
 const OCR_PLACEHOLDER = /^\[No readable text found on page \d+\]$/i;
@@ -27,14 +28,20 @@ function cleanBlock(block: string) {
   return stripInlineMarkdown(lines.join(" "));
 }
 
-function pushParagraph(paragraphs: string[], text: string) {
+function pushParagraph(
+  paragraphs: Omit<NarrationParagraph, "index">[],
+  text: string,
+  headingLevel?: number,
+) {
   const cleaned = text.trim();
 
   if (!cleaned || OCR_PLACEHOLDER.test(cleaned)) {
     return;
   }
 
-  paragraphs.push(cleaned);
+  paragraphs.push(
+    headingLevel ? { text: cleaned, headingLevel } : { text: cleaned },
+  );
 }
 
 export function splitMarkdownIntoParagraphs(
@@ -42,12 +49,23 @@ export function splitMarkdownIntoParagraphs(
 ): NarrationParagraph[] {
   const normalized = markdown.replace(/\r\n?/g, "\n");
   const blocks = normalized.split(/\n\s*\n/);
-  const paragraphs: string[] = [];
+  const paragraphs: Omit<NarrationParagraph, "index">[] = [];
 
   for (const rawBlock of blocks) {
     const block = rawBlock.trim();
 
     if (!block || HORIZONTAL_RULE.test(block)) {
+      continue;
+    }
+
+    const headingMatch = block.match(/^(#{1,6})\s+(.+)$/);
+
+    if (headingMatch) {
+      pushParagraph(
+        paragraphs,
+        cleanBlock(headingMatch[2]),
+        headingMatch[1].length,
+      );
       continue;
     }
 
@@ -75,8 +93,8 @@ export function splitMarkdownIntoParagraphs(
     pushParagraph(paragraphs, cleanBlock(block));
   }
 
-  return paragraphs.map((text, position) => ({
+  return paragraphs.map((paragraph, position) => ({
     index: position + 1,
-    text,
+    ...paragraph,
   }));
 }

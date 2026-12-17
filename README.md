@@ -2,7 +2,7 @@
 
 Dialogos is an Android app that reads PDF documents and narrates them in a cloned voice. The Reader shows the original PDF, so the page layout, numbers, and symbols stay exactly as the document looks. Dialogos also extracts the text into Markdown for narration, search, and word synchronization. It uses a cloned voice from a laptop-hosted Pocket TTS server during document preparation. After preparation, narration plays from files stored on the phone.
 
-Batches 1 to 4 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, and word timestamps with highlighting in the Player. Full playback controls and Deepgram conversations arrive in later batches.
+Batches 1 to 5 of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, word timestamps, and a Player with continuous playback, sections, progress restore, and lock-screen controls. Deepgram conversations arrive in the next batch.
 
 ## Current screens
 
@@ -12,7 +12,7 @@ The bottom tabs hold the main destinations:
 
 - Library: Home screen for document import, search, status, storage use, and deletion.
 - Reader: PDF view of an imported document, rendered on the phone.
-- Player: Audiobook player with paragraph playback and word highlighting.
+- Player: Audiobook player with continuous paragraph playback, word highlighting, a table of contents, section navigation, progress restore, and lock-screen controls.
 - Settings: Local preferences for narration speed, narration voice, conversation voice, the laptop TTS server address, and the Deepgram API key.
 
 Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work.
@@ -67,6 +67,14 @@ After audio preparation, Dialogos sends each paragraph WAV to Deepgram's pre-rec
 
 The Player tab lists documents with complete narration. Select one to play a paragraph and see the current word highlighted. Enter your Deepgram API key in Settings. The key stays on the phone.
 
+## Playback
+
+The Player builds an audio playlist from the saved paragraph WAV files, so playback continues from one paragraph to the next without gaps in the workflow. The table of contents comes from the Markdown headings. Previous section and Next section jump between headings, and the table of contents jumps to any section.
+
+Reading progress is saved in AsyncStorage under `@dialogos/progress/<document id>`. It stores the paragraph, the playback time, and the update time. The Player restores it when you reopen the document. Deleting a document also deletes its progress.
+
+For background playback, Dialogos sets the audio mode to play in the background and keeps the playlist active for lock-screen controls. The controls show the document title, play and pause, seek, and previous and next paragraph.
+
 ## Android keyboard behavior
 
 Dialogos dismisses the keyboard before it opens the Android PDF picker. Some Android devices keep the app window at the keyboard height after the keyboard closes. Dialogos resets the keyboard spacing after the keyboard closes. Dialogos also checks the window height at launch, on resume, and after the keyboard closes. If the window is shorter than the screen, Dialogos asks Android to measure the window again.
@@ -88,7 +96,7 @@ The Library shows the storage used by each document and the total storage used b
 2. PDF to Markdown and Library: PDF import, text and OCR extraction, Markdown storage, document search, storage use, deletion, and PDF reading. Complete.
 3. Audio preparation with Pocket TTS: Server connection, paragraph audio generation, local WAV storage, and resume recovery. Complete.
 4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, and highlighting in the Player. Complete.
-5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls.
+5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls. Complete.
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation.
 7. Hardening: Error states, storage checks, privacy notices, and a full regression pass.
 

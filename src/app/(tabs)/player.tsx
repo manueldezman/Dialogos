@@ -1,6 +1,10 @@
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  setAudioModeAsync,
+  useAudioPlaylist,
+  useAudioPlaylistStatus,
+} from "expo-audio";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
@@ -9,13 +13,20 @@ import { Screen } from "@/components/Screen";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
+import { readMarkdown } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
 import {
   paragraphAudioFile,
   readParagraphMeta,
   type ParagraphMeta,
 } from "@/preparation/audioFiles";
-import { colors, spacing } from "@/theme";
+import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
+import {
+  loadReadingProgress,
+  saveReadingProgress,
+} from "@/preparation/progress";
+import { documentSections, type DocumentSection } from "@/preparation/sections";
+import { colors, radii, spacing } from "@/theme";
 
 type LoadedParagraph = {
   index: number;
@@ -36,10 +47,32 @@ function NarrationPlayer({
 }) {
   const { preferences } = usePreferences();
   const total = document.audioParagraphCount ?? 0;
-  const [index, setIndex] = useState(1);
+  const sources = useMemo(() => {
+    const list: { uri: string }[] = [];
+
+    for (let position = 1; position <= total; position += 1) {
+      list.push({ uri: paragraphAudioFile(document.id, position).uri });
+    }
+
+    return list;
+  }, [document.id, total]);
+  const playlist = useAudioPlaylist({ sources, updateInterval: 100 });
+  const status = useAudioPlaylistStatus(playlist);
+  const index = Math.min(
+    Math.max(1, status.currentIndex + 1),
+    Math.max(1, total),
+  );
   const [loaded, setLoaded] = useState<LoadedParagraph | null>(null);
-  const player = useAudioPlayer(undefined, { updateInterval: 100 });
-  const status = useAudioPlayerStatus(player);
+  const [sections, setSections] = useState<DocumentSection[]>([]);
+  const [showSections, setShowSections] = useState(false);
+  const pendingSeekRef = useRef<number | null>(null);
+  const restoredRef = useRef(false);
+  const latestRef = useRef({ index: 1, time: 0 });
+  const lastSaveRef = useRef(0);
+  const wasPlayingRef = useRef(false);
+  const paragraphScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const contentHeightRef = useRef(0);
+  const viewportHeightRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -50,20 +83,15 @@ function NarrationPlayer({
           return;
         }
 
-        if (!meta) {
-          setLoaded({
-            index,
-            meta: null,
-            error: "The saved text for this paragraph is missing.",
-          });
-          return;
-        }
-
-        setLoaded({ index, meta, error: null });
-        player.replace({
-          uri: paragraphAudioFile(document.id, index).uri,
-        });
-        player.setPlaybackRate(preferences.narrationSpeed);
+        setLoaded(
+          meta
+            ? { index, meta, error: null }
+            : {
+                index,
+                meta: null,
+                error: "The saved text for this paragraph is missing.",
+              },
+        );
       })
       .catch((readError: unknown) => {
         if (!active) {
@@ -83,7 +111,147 @@ function NarrationPlayer({
     return () => {
       active = false;
     };
-  }, [document.id, index, player, preferences.narrationSpeed]);
+  }, [document.id, index]);
+
+  useEffect(() => {
+    let active = true;
+
+    readMarkdown(document.id)
+      .then((markdown) => {
+        if (active) {
+          setSections(documentSections(splitMarkdownIntoParagraphs(markdown)));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [document.id]);
+
+  useEffect(() => {
+    let active = true;
+
+    loadReadingProgress(document.id)
+      .then((progress) => {
+        if (!active) {
+          return;
+        }
+
+        if (progress) {
+          const target = Math.min(
+            Math.max(0, progress.paragraphIndex - 1),
+            Math.max(0, total - 1),
+          );
+          pendingSeekRef.current = progress.time > 0 ? progress.time : null;
+          latestRef.current = {
+            index: target + 1,
+            time: progress.time,
+          };
+          playlist.skipTo(target);
+        }
+
+        restoredRef.current = true;
+      })
+      .catch(() => {
+        restoredRef.current = true;
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [document.id, playlist, total]);
+
+  useEffect(() => {
+    const subscription = playlist.addListener(
+      "playlistStatusUpdate",
+      (next) => {
+        latestRef.current = {
+          index: next.currentIndex + 1,
+          time: next.currentTime,
+        };
+
+        if (pendingSeekRef.current !== null && next.isLoaded) {
+          const target = pendingSeekRef.current;
+          pendingSeekRef.current = null;
+          void playlist.seekTo(target);
+        }
+
+        if (!restoredRef.current) {
+          return;
+        }
+
+        const now = Date.now();
+
+        if (next.playing && now - lastSaveRef.current > 5000) {
+          lastSaveRef.current = now;
+          void saveReadingProgress(document.id, {
+            paragraphIndex: next.currentIndex + 1,
+            time: next.currentTime,
+            updatedAt: now,
+          });
+        }
+
+        if (wasPlayingRef.current && !next.playing) {
+          void saveReadingProgress(document.id, {
+            paragraphIndex: next.currentIndex + 1,
+            time: next.currentTime,
+            updatedAt: now,
+          });
+        }
+
+        wasPlayingRef.current = next.playing;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [document.id, playlist]);
+
+  useEffect(() => {
+    const documentId = document.id;
+
+    return () => {
+      if (!restoredRef.current) {
+        return;
+      }
+
+      const latest = latestRef.current;
+      void saveReadingProgress(documentId, {
+        paragraphIndex: latest.index,
+        time: latest.time,
+        updatedAt: Date.now(),
+      });
+    };
+  }, [document.id]);
+
+  useEffect(() => {
+    // The native playlist exposes playbackRate as a settable property.
+    // eslint-disable-next-line react-hooks/immutability
+    playlist.playbackRate = preferences.narrationSpeed;
+  }, [playlist, preferences.narrationSpeed]);
+
+  useEffect(() => {
+    void setAudioModeAsync({
+      shouldPlayInBackground: true,
+      interruptionMode: "doNotMix",
+      playsInSilentMode: true,
+    }).catch(() => undefined);
+
+    playlist.setActiveForLockScreen(
+      true,
+      { title: document.title, artist: "Dialogos" },
+      {
+        showNextTrack: true,
+        showPreviousTrack: true,
+        showSeekBackward: true,
+        showSeekForward: true,
+      },
+    );
+
+    return () => {
+      playlist.clearLockScreenControls();
+    };
+  }, [document.title, playlist]);
 
   const current = loaded?.index === index ? loaded : null;
   const words = current?.meta?.words ?? [];
@@ -102,27 +270,97 @@ function NarrationPlayer({
   })();
   const duration = status.duration > 0 ? status.duration : 0;
   const progress = duration > 0 ? (status.currentTime / duration) * 100 : 0;
+  const characterOffset = words
+    .slice(0, Math.max(0, activeWordIndex))
+    .reduce((sum, word) => sum + word.text.length + 1, 0);
+  const totalCharacters = words.reduce(
+    (sum, word) => sum + word.text.length + 1,
+    1,
+  );
+
+  useEffect(() => {
+    if (activeWordIndex < 0) {
+      return;
+    }
+
+    const contentHeight = contentHeightRef.current;
+    const viewportHeight = viewportHeightRef.current;
+
+    if (contentHeight <= viewportHeight) {
+      return;
+    }
+
+    const target =
+      (characterOffset / totalCharacters) * contentHeight - viewportHeight / 2;
+    paragraphScrollRef.current?.scrollTo({
+      y: Math.max(0, target),
+      animated: true,
+    });
+  }, [activeWordIndex, characterOffset, totalCharacters]);
+
+  const sectionPosition = (() => {
+    let position = -1;
+
+    sections.forEach((section, sectionIndex) => {
+      if (section.paragraphIndex <= index) {
+        position = sectionIndex;
+      }
+    });
+
+    return position;
+  })();
+
+  function jumpToParagraph(target: number) {
+    if (restoredRef.current) {
+      void saveReadingProgress(document.id, {
+        paragraphIndex: index,
+        time: status.currentTime,
+        updatedAt: Date.now(),
+      });
+    }
+
+    playlist.skipTo(Math.min(Math.max(0, target - 1), Math.max(0, total - 1)));
+  }
 
   function togglePlayback() {
     if (status.playing) {
-      player.pause();
+      playlist.pause();
       return;
     }
 
-    if (duration > 0 && status.currentTime >= duration - 0.05) {
-      void player.seekTo(0);
-    }
-
-    player.play();
+    playlist.play();
   }
 
-  function goTo(nextIndex: number) {
-    if (nextIndex < 1 || nextIndex > total) {
-      return;
+  function stopPlayback() {
+    playlist.pause();
+    playlist.skipTo(0);
+    void playlist.seekTo(0);
+  }
+
+  function goToPreviousSection() {
+    if (sectionPosition >= 0) {
+      const sectionStart = sections[sectionPosition].paragraphIndex;
+
+      if (index > sectionStart) {
+        jumpToParagraph(sectionStart);
+        return;
+      }
+
+      if (sectionPosition > 0) {
+        jumpToParagraph(sections[sectionPosition - 1].paragraphIndex);
+        return;
+      }
     }
 
-    player.pause();
-    setIndex(nextIndex);
+    jumpToParagraph(1);
+  }
+
+  function goToNextSection() {
+    const next = sections[sectionPosition + 1];
+
+    if (next) {
+      jumpToParagraph(next.paragraphIndex);
+    }
   }
 
   return (
@@ -131,57 +369,120 @@ function NarrationPlayer({
         <Text style={styles.playerTitle}>{document.title}</Text>
         <Text style={styles.playerMeta}>
           Paragraph {index} of {total}
+          {status.playing ? " · Playing" : ""}
         </Text>
       </View>
 
       <ProgressBar percent={progress} />
 
-      <View style={styles.paragraphBox}>
-        {current?.error ? (
-          <Text style={styles.errorText}>{current.error}</Text>
-        ) : !current ? (
-          <LoadingText />
-        ) : words.length > 0 ? (
-          <Text style={styles.paragraph}>
-            {words.map((word, position) => (
-              <Text
-                key={`${position}-${word.text}`}
-                style={
-                  position === activeWordIndex ? styles.activeWord : undefined
-                }
-              >
-                {word.text}
-                {position < words.length - 1 ? " " : ""}
-              </Text>
-            ))}
-          </Text>
-        ) : (
-          <Text style={styles.paragraph}>{current.meta?.text}</Text>
-        )}
+      <ScrollView
+        ref={paragraphScrollRef}
+        nestedScrollEnabled
+        onContentSizeChange={(_width, height) => {
+          contentHeightRef.current = height;
+        }}
+        onLayout={(event) => {
+          viewportHeightRef.current = event.nativeEvent.layout.height;
+        }}
+        style={styles.paragraphScroll}
+      >
+        <View style={styles.paragraphBox}>
+          {current?.error ? (
+            <Text style={styles.errorText}>{current.error}</Text>
+          ) : !current ? (
+            <LoadingText />
+          ) : words.length > 0 ? (
+            <Text style={styles.paragraph}>
+              {words.map((word, position) => (
+                <Text
+                  key={`${position}-${word.text}`}
+                  style={
+                    position === activeWordIndex ? styles.activeWord : undefined
+                  }
+                >
+                  {word.text}
+                  {position < words.length - 1 ? " " : ""}
+                </Text>
+              ))}
+            </Text>
+          ) : (
+            <Text style={styles.paragraph}>{current.meta?.text}</Text>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={styles.controls}>
+        <ActionButton label="Previous section" onPress={goToPreviousSection} />
+        <ActionButton label="Next section" onPress={goToNextSection} />
       </View>
 
       <View style={styles.controls}>
         <ActionButton
           label="Previous"
           disabled={index <= 1}
-          onPress={() => goTo(index - 1)}
+          onPress={() => jumpToParagraph(index - 1)}
         />
         <ActionButton
           label={status.playing ? "Pause" : "Play"}
           variant="primary"
-          disabled={!current || Boolean(current.error)}
           onPress={togglePlayback}
         />
         <ActionButton
           label="Next"
           disabled={index >= total}
-          onPress={() => goTo(index + 1)}
+          onPress={() => jumpToParagraph(index + 1)}
         />
+        <ActionButton label="Stop" variant="danger" onPress={stopPlayback} />
       </View>
 
       <View style={styles.controls}>
+        <ActionButton
+          label={showSections ? "Hide contents" : "Table of contents"}
+          onPress={() => setShowSections((visible) => !visible)}
+        />
         <ActionButton label="Back to list" onPress={onClose} />
       </View>
+
+      {showSections ? (
+        <View style={styles.sectionList}>
+          {sections.length === 0 ? (
+            <Text style={styles.loadingText}>
+              This document has no headings.
+            </Text>
+          ) : (
+            sections.map((section) => (
+              <Pressable
+                key={`${section.paragraphIndex}-${section.title}`}
+                onPress={() => {
+                  jumpToParagraph(section.paragraphIndex);
+                  setShowSections(false);
+                }}
+                style={[
+                  styles.sectionRow,
+                  section.paragraphIndex <= index &&
+                  sections[sectionPosition]?.paragraphIndex ===
+                    section.paragraphIndex
+                    ? styles.sectionRowActive
+                    : null,
+                ]}
+              >
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.sectionTitle,
+                    section.level > 1 ? styles.sectionIndent : null,
+                  ]}
+                >
+                  {section.title}
+                </Text>
+                <Text style={styles.sectionPage}>
+                  Paragraph {section.paragraphIndex}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -203,6 +504,7 @@ export default function PlayerScreen() {
     >
       {selected ? (
         <NarrationPlayer
+          key={selected.id}
           document={selected}
           onClose={() => setSelectedId(null)}
         />
@@ -211,8 +513,8 @@ export default function PlayerScreen() {
           <Card>
             <Text style={styles.cardTitle}>Prepared narration</Text>
             <Text style={styles.cardText}>
-              Choose a document below. Playback controls, background audio, and
-              reading progress arrive in the next batch.
+              Choose a document below. Playback continues to the next paragraph
+              automatically, and reading progress is restored when you return.
             </Text>
           </Card>
 
@@ -292,6 +594,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.muted,
   },
+  paragraphScroll: {
+    maxHeight: 280,
+  },
   paragraphBox: {
     borderRadius: 12,
     backgroundColor: colors.background,
@@ -320,5 +625,34 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+  },
+  sectionList: {
+    gap: spacing.xs,
+  },
+  sectionRow: {
+    borderRadius: radii.sm,
+    borderColor: colors.border,
+    borderWidth: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    gap: 2,
+  },
+  sectionRowActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  sectionIndent: {
+    marginLeft: spacing.md,
+  },
+  sectionPage: {
+    fontSize: 12,
+    color: colors.muted,
   },
 });
