@@ -73,8 +73,8 @@ export default function SettingsScreen() {
       <Card>
         <Text style={styles.label}>Conversation voice</Text>
         <Text style={styles.helper}>
-          Deepgram voice selection arrives with the conversation batch. The
-          value stays empty until then.
+          Enter a Deepgram voice model name, such as aura-2-thalia-en or
+          flux-kit-en. The voice speaks the answers in voice conversations.
         </Text>
         <TextInput
           autoCapitalize="none"

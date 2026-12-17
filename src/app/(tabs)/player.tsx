@@ -4,13 +4,21 @@ import {
   useAudioPlaylistStatus,
 } from "expo-audio";
 import Constants, { AppOwnership } from "expo-constants";
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
+import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
@@ -21,12 +29,15 @@ import {
   readParagraphMeta,
   type ParagraphMeta,
 } from "@/preparation/audioFiles";
-import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
+import {
+  splitMarkdownIntoParagraphs,
+  type NarrationParagraph,
+} from "@/preparation/paragraphs";
 import {
   loadReadingProgress,
   saveReadingProgress,
 } from "@/preparation/progress";
-import { documentSections, type DocumentSection } from "@/preparation/sections";
+import { documentSections } from "@/preparation/sections";
 import { colors, radii, spacing } from "@/theme";
 
 type LoadedParagraph = {
@@ -64,7 +75,7 @@ function NarrationPlayer({
     Math.max(1, total),
   );
   const [loaded, setLoaded] = useState<LoadedParagraph | null>(null);
-  const [sections, setSections] = useState<DocumentSection[]>([]);
+  const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
   const [showSections, setShowSections] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const restoredRef = useRef(false);
@@ -120,7 +131,7 @@ function NarrationPlayer({
     readMarkdown(document.id)
       .then((markdown) => {
         if (active) {
-          setSections(documentSections(splitMarkdownIntoParagraphs(markdown)));
+          setParagraphs(splitMarkdownIntoParagraphs(markdown));
         }
       })
       .catch(() => undefined);
@@ -260,6 +271,7 @@ function NarrationPlayer({
     };
   }, [document.title, playlist]);
 
+  const sections = useMemo(() => documentSections(paragraphs), [paragraphs]);
   const current = loaded?.index === index ? loaded : null;
   const words = current?.meta?.words ?? [];
   const activeWordIndex = (() => {
@@ -316,6 +328,45 @@ function NarrationPlayer({
 
     return position;
   })();
+
+  const statusRef = useRef(status);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  const resumeAfterConversationRef = useRef(false);
+  const handleListeningChange = useCallback(
+    (listening: boolean) => {
+      if (listening) {
+        resumeAfterConversationRef.current = statusRef.current.playing;
+        playlist.pause();
+        return;
+      }
+
+      if (resumeAfterConversationRef.current) {
+        resumeAfterConversationRef.current = false;
+        playlist.play();
+      }
+    },
+    [playlist],
+  );
+
+  const conversation = useVoiceConversation({
+    document,
+    paragraphs,
+    context: {
+      title: document.title,
+      sectionTitle:
+        sectionPosition >= 0 ? sections[sectionPosition].title : null,
+      paragraphText: current?.meta?.text ?? "",
+      paragraphIndex: index,
+      totalParagraphs: total,
+    },
+    apiKey: preferences.deepgramApiKey,
+    voiceId: preferences.conversationVoiceId,
+    onListeningChange: handleListeningChange,
+  });
 
   function jumpToParagraph(target: number) {
     if (restoredRef.current) {
@@ -447,8 +498,33 @@ function NarrationPlayer({
           label={showSections ? "Hide contents" : "Table of contents"}
           onPress={() => setShowSections((visible) => !visible)}
         />
+        <ActionButton
+          label={conversation.active ? "End conversation" : "Ask by voice"}
+          variant={conversation.active ? "danger" : "primary"}
+          onPress={() => {
+            if (conversation.active) {
+              conversation.stop();
+            } else {
+              void conversation.start();
+            }
+          }}
+        />
         <ActionButton label="Back to list" onPress={onClose} />
       </View>
+
+      {conversation.status === "connecting" ? (
+        <Text style={styles.loadingText}>Connecting to the voice agent</Text>
+      ) : conversation.status === "listening" ? (
+        <Text style={styles.loadingText}>
+          {conversation.phase === "thinking"
+            ? "Thinking"
+            : conversation.phase === "speaking"
+              ? "Speaking"
+              : "Listening"}
+        </Text>
+      ) : conversation.status === "error" && conversation.error ? (
+        <Text style={styles.errorText}>{conversation.error}</Text>
+      ) : null}
 
       {showSections ? (
         <View style={styles.sectionList}>
