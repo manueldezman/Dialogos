@@ -16,3 +16,14 @@ export function detectDocumentKind(
 
   return "pdf";
 }
+
+export function isSupportedDocument(fileName: string, mimeType: string) {
+  const lower = fileName.toLowerCase();
+
+  return (
+    /\.(pdf|epub|m4a|m4b|mp4)$/.test(lower) ||
+    mimeType === "application/pdf" ||
+    mimeType === "application/epub+zip" ||
+    mimeType.startsWith("audio/")
+  );
+}

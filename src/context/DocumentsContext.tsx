@@ -33,7 +33,10 @@ import {
   sourceFile,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
-import { detectDocumentKind } from "@/documents/kinds";
+import {
+  detectDocumentKind,
+  isSupportedDocument,
+} from "@/documents/kinds";
 import { readAudiobookChapters } from "@/audiobook/mp4Chapters";
 import { transcribeAudiobook } from "@/audiobook/transcription";
 import { saveTranscript } from "@/audiobook/transcriptStore";
@@ -480,14 +483,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       await closeKeyboardBeforeNativePicker();
 
       const pickerResult = await DocumentPicker.getDocumentAsync({
-        type: [
-          "application/pdf",
-          "application/epub+zip",
-          "audio/mp4",
-          "audio/m4a",
-          "audio/x-m4a",
-          "audio/m4b",
-        ],
+        // Android file providers disagree about the MIME type of M4B files,
+        // so show every file and validate the type after the choice.
+        type: "*/*",
         // On Android, Expo Go scopes file access to the app sandbox. A picker
         // cache copy sits outside that scope, so copy from the content URI.
         copyToCacheDirectory: Platform.OS !== "android",
@@ -512,7 +510,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       assertEnoughStorage((asset.size ?? 0) + 50 * 1024 * 1024);
       const fileName = asset.name?.trim() || "Document";
-      const kind = detectDocumentKind(fileName, asset.mimeType ?? "");
+      const mimeType = asset.mimeType ?? "";
+
+      if (!isSupportedDocument(fileName, mimeType)) {
+        throw new Error("Select a PDF, EPUB, M4A, or M4B file.");
+      }
+
+      const kind = detectDocumentKind(fileName, mimeType);
       const documentId = createDocumentId();
       createdDocumentId = documentId;
       const now = Date.now();
