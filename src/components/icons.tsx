@@ -175,3 +175,69 @@ export function MoreIcon({ color, size = 18 }: IconProps) {
     </Svg>
   );
 }
+
+export function ChevronDownIcon({ color, size = 16 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.9}>
+      <Path d="m6 9 6 6 6-6" />
+    </StrokeIcon>
+  );
+}
+
+export function ChevronRightIcon({ color, size = 14 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={2}>
+      <Path d="m9 5.5 6.5 6.5L9 18.5" />
+    </StrokeIcon>
+  );
+}
+
+export function PreviousChapterIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="5" y="5.5" width="2.2" height="13" rx="1.1" fill={color} />
+      <Path
+        d="M19 6.4v11.2a.7.7 0 0 1-1.09.59l-8.6-5.6a.7.7 0 0 1 0-1.18l8.6-5.6A.7.7 0 0 1 19 6.4Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
+
+export function NextChapterIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="16.8" y="5.5" width="2.2" height="13" rx="1.1" fill={color} />
+      <Path
+        d="M5 6.4v11.2a.7.7 0 0 0 1.09.59l8.6-5.6a.7.7 0 0 0 0-1.18l-8.6-5.6A.7.7 0 0 0 5 6.4Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
+
+export function SectionsIcon({ color, size = 14 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.8}>
+      <Path d="M4 6.5h11M4 12h11M4 17.5h7" />
+    </StrokeIcon>
+  );
+}
+
+export function ChatIcon({ color, size = 14 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.8}>
+      <Path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4 3v-4.4A7.5 7.5 0 0 1 4.5 4h8A7.5 7.5 0 0 1 20 11.5Z" />
+      <Path d="M8.5 10.5h7M8.5 13.5h4.5" />
+    </StrokeIcon>
+  );
+}
+
+export function KeyIcon({ color, size = 12 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.9}>
+      <Circle cx="8" cy="15.5" r="3.6" />
+      <Path d="m10.6 13 7.9-7.9M15.4 8.2l2.4 2.4M17.8 5.8 20 8" />
+    </StrokeIcon>
+  );
+}

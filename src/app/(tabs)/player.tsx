@@ -12,13 +12,35 @@ import {
   useRef,
   useState,
   type ComponentRef,
+  type ReactNode,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type AlertButton,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 
+import { loadTranscript } from "@/audiobook/transcriptStore";
+import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
-import { ProgressBar } from "@/components/ProgressBar";
+import { PlayButton } from "@/components/PlayButton";
 import { Screen } from "@/components/Screen";
+import { Waveform } from "@/components/Waveform";
+import {
+  ChatIcon,
+  ChevronDownIcon,
+  MoreIcon,
+  NextChapterIcon,
+  PreviousChapterIcon,
+  SectionsIcon,
+} from "@/components/icons";
 import {
   AgentAudioWebView,
   type AgentAudioEngineHandle,
@@ -27,8 +49,6 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
-import { loadTranscript } from "@/audiobook/transcriptStore";
-import type { AudiobookTranscript } from "@/audiobook/transcription";
 import {
   readMarkdown,
   SOURCE_AUDIOBOOK_NAME,
@@ -57,6 +77,8 @@ type LoadedParagraph = {
   error: string | null;
 };
 
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+
 function formatTimestamp(seconds: number) {
   const total = Math.max(0, Math.round(seconds));
   const hours = Math.floor(total / 3600);
@@ -70,8 +92,93 @@ function formatTimestamp(seconds: number) {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-function LoadingText() {
-  return <Text style={styles.loadingText}>Loading paragraph</Text>;
+function CoverArt({ color }: { color: string }) {
+  return (
+    <Svg width={118} height={60} viewBox="0 0 120 64" fill="none">
+      <Path d="M43 54a17 17 0 0 1 34 0Z" fill={color} stroke="none" />
+      <Path
+        d="M10 54h100"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M60 22V12"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M40 29l-6-7M80 29l6-7"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M29 40l-8-4M91 40l8-4"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M24 54h-9M105 54h-9"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        opacity={0.55}
+      />
+    </Svg>
+  );
+}
+
+function RoundButton({
+  label,
+  onPress,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+function Pill({
+  label,
+  icon,
+  ask = false,
+  onPress,
+}: {
+  label: string;
+  icon?: ReactNode;
+  ask?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.pill,
+        ask ? styles.pillAsk : null,
+        pressed && styles.pressed,
+      ]}
+    >
+      {icon}
+      <Text style={[styles.pillLabel, ask ? styles.pillLabelAsk : null]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 function NarrationPlayer({
@@ -82,7 +189,7 @@ function NarrationPlayer({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const { preferences } = usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
   const { documents, transcribeDocument, attachCompanion } = useDocuments();
   const isAudiobook = document.kind === "audiobook";
   const companion = document.companionDocumentId
@@ -116,14 +223,13 @@ function NarrationPlayer({
   );
   const [loaded, setLoaded] = useState<LoadedParagraph | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
+  const [showSections, setShowSections] = useState(false);
   const [transcript, setTranscript] = useState<AudiobookTranscript | null>(
     null,
   );
   const [transcriptBusy, setTranscriptBusy] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
-  const [companionPickerOpen, setCompanionPickerOpen] = useState(false);
   const [companionError, setCompanionError] = useState<string | null>(null);
-  const [showSections, setShowSections] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const restoredRef = useRef(false);
   const latestRef = useRef({ index: 1, time: 0 });
@@ -399,6 +505,14 @@ function NarrationPlayer({
     transcriptWords.length,
     Math.max(activeTranscriptIndex + 34, 40),
   );
+  const narrationWords = isAudiobook
+    ? transcriptWords
+        .slice(transcriptWindowStart, transcriptWindowEnd)
+        .map((word) => ({ text: word.word }))
+    : words.map((word) => ({ text: word.text }));
+  const narrationActiveIndex = isAudiobook
+    ? activeTranscriptIndex - transcriptWindowStart
+    : activeWordIndex;
   const duration = status.duration > 0 ? status.duration : 0;
   const progress = duration > 0 ? (status.currentTime / duration) * 100 : 0;
   const characterOffset = words
@@ -497,36 +611,11 @@ function NarrationPlayer({
     playlist.skipTo(Math.min(Math.max(0, target - 1), Math.max(0, total - 1)));
   }
 
-  async function handleAttachCompanion(companionId: string) {
-    setCompanionError(null);
+  function seekToChapter(position: number) {
+    const chapter = chapterEntries[position];
 
-    try {
-      await attachCompanion(document.id, companionId);
-      setCompanionPickerOpen(false);
-    } catch (error) {
-      setCompanionError(
-        error instanceof Error && error.message
-          ? error.message
-          : "Dialogos could not attach this ebook.",
-      );
-    }
-  }
-
-  async function handleTranscribe() {
-    setTranscriptBusy(true);
-    setTranscriptError(null);
-
-    try {
-      await transcribeDocument(document.id);
-      setTranscript(await loadTranscript(document.id));
-    } catch (error) {
-      setTranscriptError(
-        error instanceof Error && error.message
-          ? error.message
-          : "Dialogos could not transcribe this audiobook.",
-      );
-    } finally {
-      setTranscriptBusy(false);
+    if (chapter) {
+      void playlist.seekTo(chapter.start);
     }
   }
 
@@ -537,20 +626,6 @@ function NarrationPlayer({
     }
 
     playlist.play();
-  }
-
-  function stopPlayback() {
-    playlist.pause();
-    playlist.skipTo(0);
-    void playlist.seekTo(0);
-  }
-
-  function seekToChapter(position: number) {
-    const chapter = chapterEntries[position];
-
-    if (chapter) {
-      void playlist.seekTo(chapter.start);
-    }
   }
 
   function goToPreviousSection() {
@@ -602,324 +677,360 @@ function NarrationPlayer({
     }
   }
 
+  function cycleSpeed() {
+    const position = SPEEDS.indexOf(preferences.narrationSpeed);
+    const next = SPEEDS[(position + 1) % SPEEDS.length];
+    updatePreferences({ narrationSpeed: next });
+  }
+
+  async function handleAttachCompanion(companionId: string) {
+    setCompanionError(null);
+
+    try {
+      await attachCompanion(document.id, companionId);
+    } catch (error) {
+      setCompanionError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Dialogos could not attach this ebook.",
+      );
+    }
+  }
+
+  function chooseCompanion() {
+    const buttons: AlertButton[] = companionCandidates
+      .slice(0, 6)
+      .map((candidate) => ({
+        text: candidate.title,
+        onPress: () => void handleAttachCompanion(candidate.id),
+      }));
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(
+      "Attach ebook",
+      companionCandidates.length === 0
+        ? "Import an ebook in the Library first."
+        : "Choose a document from the library.",
+      buttons,
+    );
+  }
+
+  async function handleTranscribe() {
+    setTranscriptBusy(true);
+    setTranscriptError(null);
+
+    try {
+      await transcribeDocument(document.id);
+      setTranscript(await loadTranscript(document.id));
+    } catch (error) {
+      setTranscriptError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Dialogos could not transcribe this audiobook.",
+      );
+    } finally {
+      setTranscriptBusy(false);
+    }
+  }
+
+  function showMore() {
+    const buttons: AlertButton[] = [];
+
+    if (isAudiobook && !transcript) {
+      buttons.push({
+        text: "Transcribe audiobook",
+        onPress: () => void handleTranscribe(),
+      });
+    }
+
+    if (isAudiobook) {
+      buttons.push(
+        companion
+          ? {
+              text: "Open companion ebook",
+              onPress: () =>
+                router.push({
+                  pathname: "/reader",
+                  params: { documentId: companion.id },
+                }),
+            }
+          : { text: "Attach ebook", onPress: chooseCompanion },
+      );
+    }
+
+    buttons.push({
+      text: showSections ? "Hide sections" : "Show sections",
+      onPress: () => setShowSections((visible) => !visible),
+    });
+    buttons.push({ text: "Back to list", onPress: onClose });
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(document.title, undefined, buttons);
+  }
+
+  const chapterEnd =
+    isAudiobook && chapterEntries[currentChapterIndex + 1]
+      ? chapterEntries[currentChapterIndex + 1].start
+      : duration;
+  const remaining = Math.max(0, chapterEnd - status.currentTime);
+  const coverNumber = isAudiobook
+    ? `${chapterEntries.length} ch`
+    : `${document.audioParagraphCount ?? 0} par`;
+
   return (
-    <Card style={styles.playerCard}>
-      <View style={styles.playerHeader}>
-        <Text style={styles.playerTitle}>{document.title}</Text>
-        <Text style={styles.playerMeta}>
-          {isAudiobook
-            ? chapterEntries.length > 0
-              ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
-              : "Original narration"
-            : `Paragraph ${index} of ${total}`}
-          {status.playing ? " · Playing" : ""}
-        </Text>
+    <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <View style={styles.appBar}>
+        <RoundButton label="Minimize player" onPress={onClose}>
+          <ChevronDownIcon color={colors.ink} />
+        </RoundButton>
+        <View style={styles.abTitle}>
+          <Text style={styles.abEyebrow}>Now playing</Text>
+          <Text style={styles.abPage}>
+            {isAudiobook
+              ? chapterEntries.length > 0
+                ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
+                : "Audiobook"
+              : `Paragraph ${index} of ${total}`}
+          </Text>
+        </View>
+        <RoundButton label="More options" onPress={showMore}>
+          <MoreIcon color={colors.ink} />
+        </RoundButton>
       </View>
 
-      <ProgressBar percent={progress} />
-
       <ScrollView
-        ref={paragraphScrollRef}
-        nestedScrollEnabled
-        onContentSizeChange={(_width, height) => {
-          contentHeightRef.current = height;
-        }}
-        onLayout={(event) => {
-          viewportHeightRef.current = event.nativeEvent.layout.height;
-        }}
-        style={styles.paragraphScroll}
+        contentContainerStyle={styles.stage}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.paragraphBox}>
-          {isAudiobook ? (
-            <>
-              <Text style={styles.paragraph}>
-                {chapterEntries[currentChapterIndex]?.title ?? document.title}
-              </Text>
-              {transcriptWords.length > 0 ? (
-                <Text style={styles.paragraph}>
-                  {transcriptWords
-                    .slice(transcriptWindowStart, transcriptWindowEnd)
-                    .map((word, position) => {
-                      const absolute = transcriptWindowStart + position;
+        <View style={styles.cover}>
+          <View style={styles.coverTop}>
+            <Text style={styles.coverTopText}>
+              {document.kind === "audiobook"
+                ? "Audiobook"
+                : document.kind === "epub"
+                  ? "Ebook"
+                  : "Document"}
+            </Text>
+            <Text style={styles.coverTopText}>{coverNumber}</Text>
+          </View>
+          <View style={styles.coverArt}>
+            <CoverArt color={colors.accentInk} />
+          </View>
+          <Text numberOfLines={3} style={styles.coverTitle}>
+            {document.title}
+          </Text>
+          <View style={styles.coverFoot}>
+            <Text style={styles.coverFootText}>Dialogos</Text>
+            <Text style={styles.coverFootText}>
+              {isAudiobook ? "Narration" : "Cloned voice"}
+            </Text>
+          </View>
+        </View>
 
-                      return (
-                        <Text
-                          key={`${absolute}-${word.word}`}
-                          style={
-                            absolute === activeTranscriptIndex
-                              ? styles.activeWord
-                              : undefined
-                          }
-                        >
-                          {word.word}
-                          {position <
-                          transcriptWindowEnd - transcriptWindowStart - 1
-                            ? " "
-                            : ""}
-                        </Text>
-                      );
-                    })}
-                </Text>
-              ) : (
-                <Text style={styles.loadingText}>
-                  Original narration. Transcribe it to get text and word
-                  highlighting.
-                </Text>
-              )}
-            </>
+        <View style={styles.narrating}>
+          <Text style={styles.narratingEyebrow}>Narrating now</Text>
+          {isAudiobook ? (
+            narrationWords.length > 0 ? (
+              <Text style={styles.narratingText}>
+                {narrationWords.map((word, position) => (
+                  <Text
+                    key={`${position}-${word.text}`}
+                    style={
+                      position === narrationActiveIndex
+                        ? styles.nowWord
+                        : undefined
+                    }
+                  >
+                    {word.text}
+                    {position < narrationWords.length - 1 ? " " : ""}
+                  </Text>
+                ))}
+              </Text>
+            ) : (
+              <Text style={styles.narratingText}>
+                {chapterEntries[currentChapterIndex]?.title ??
+                  "Original narration"}
+              </Text>
+            )
           ) : current?.error ? (
             <Text style={styles.errorText}>{current.error}</Text>
-          ) : !current ? (
-            <LoadingText />
-          ) : words.length > 0 ? (
-            <Text style={styles.paragraph}>
-              {words.map((word, position) => (
+          ) : narrationWords.length > 0 ? (
+            <Text style={styles.narratingText}>
+              {narrationWords.map((word, position) => (
                 <Text
                   key={`${position}-${word.text}`}
                   style={
-                    position === activeWordIndex ? styles.activeWord : undefined
+                    position === narrationActiveIndex
+                      ? styles.nowWord
+                      : undefined
                   }
                 >
                   {word.text}
-                  {position < words.length - 1 ? " " : ""}
+                  {position < narrationWords.length - 1 ? " " : ""}
                 </Text>
               ))}
             </Text>
           ) : (
-            <Text style={styles.paragraph}>{current.meta?.text}</Text>
-          )}
-        </View>
-      </ScrollView>
-
-      <View style={styles.controls}>
-        <ActionButton label="Previous section" onPress={goToPreviousSection} />
-        <ActionButton label="Next section" onPress={goToNextSection} />
-      </View>
-
-      <View style={styles.controls}>
-        <ActionButton
-          label={isAudiobook ? "Previous chapter" : "Previous"}
-          disabled={isAudiobook ? currentChapterIndex <= 0 : index <= 1}
-          onPress={() => {
-            if (isAudiobook) {
-              seekToChapter(Math.max(0, currentChapterIndex - 1));
-            } else {
-              jumpToParagraph(index - 1);
-            }
-          }}
-        />
-        <ActionButton
-          label={status.playing ? "Pause" : "Play"}
-          variant="primary"
-          onPress={togglePlayback}
-        />
-        <ActionButton
-          label={isAudiobook ? "Next chapter" : "Next"}
-          disabled={
-            isAudiobook
-              ? currentChapterIndex >= chapterEntries.length - 1
-              : index >= total
-          }
-          onPress={() => {
-            if (isAudiobook) {
-              seekToChapter(
-                Math.min(chapterEntries.length - 1, currentChapterIndex + 1),
-              );
-            } else {
-              jumpToParagraph(index + 1);
-            }
-          }}
-        />
-        <ActionButton label="Stop" variant="danger" onPress={stopPlayback} />
-      </View>
-
-      <View style={styles.controls}>
-        <ActionButton
-          label={showSections ? "Hide contents" : "Table of contents"}
-          onPress={() => setShowSections((visible) => !visible)}
-        />
-        {isAudiobook && !transcript ? (
-          <ActionButton
-            label={transcriptBusy ? "Transcribing..." : "Transcribe"}
-            disabled={transcriptBusy}
-            onPress={() => void handleTranscribe()}
-          />
-        ) : null}
-        {isAudiobook ? (
-          companion ? (
-            <ActionButton
-              label="Open ebook"
-              onPress={() =>
-                router.push({
-                  pathname: "/reader",
-                  params: { documentId: companion.id },
-                })
-              }
-            />
-          ) : (
-            <ActionButton
-              label="Attach ebook"
-              onPress={() => setCompanionPickerOpen((open) => !open)}
-            />
-          )
-        ) : null}
-        {isAudiobook ? null : (
-          <ActionButton
-            label={conversation.active ? "End conversation" : "Ask by voice"}
-            variant={conversation.active ? "danger" : "primary"}
-            onPress={() => {
-              if (conversation.active) {
-                conversation.stop();
-              } else {
-                void conversation.start();
-              }
-            }}
-          />
-        )}
-        <ActionButton label="Back to list" onPress={onClose} />
-      </View>
-
-      {conversation.status === "connecting" ? (
-        <Text style={styles.loadingText}>Connecting to the voice agent</Text>
-      ) : conversation.status === "listening" ? (
-        <Text style={styles.loadingText}>
-          {conversation.phase === "thinking"
-            ? "Thinking"
-            : conversation.phase === "speaking"
-              ? "Speaking"
-              : "Listening"}
-        </Text>
-      ) : conversation.status === "error" && conversation.error ? (
-        <Text style={styles.errorText}>{conversation.error}</Text>
-      ) : null}
-
-      {isAudiobook ? (
-        <Text style={styles.privacyNote}>
-          Transcription sends this audiobook to Deepgram and uses your key. The
-          transcript stays on this phone.
-        </Text>
-      ) : (
-        <Text style={styles.privacyNote}>
-          Voice conversations send your speech and relevant document passages to
-          Deepgram.
-        </Text>
-      )}
-
-      {transcriptBusy ? (
-        <Text style={styles.loadingText}>
-          Transcribing the audiobook with Deepgram
-        </Text>
-      ) : transcriptError ? (
-        <Text style={styles.errorText}>{transcriptError}</Text>
-      ) : null}
-
-      {conversation.active ? (
-        <AgentAudioWebView
-          ref={audioEngineRef}
-          onPcm={conversation.sendMicAudio}
-          onMicError={conversation.reportMicError}
-        />
-      ) : null}
-
-      {companionPickerOpen ? (
-        <View style={styles.sectionList}>
-          {companionCandidates.length === 0 ? (
-            <Text style={styles.loadingText}>
-              Import an ebook in the Library first.
+            <Text style={styles.narratingText}>
+              {current?.meta?.text ?? "Preparing the narration text"}
             </Text>
-          ) : (
-            companionCandidates.map((candidate) => (
-              <Pressable
-                key={candidate.id}
-                onPress={() => void handleAttachCompanion(candidate.id)}
-                style={styles.sectionRow}
-              >
-                <Text numberOfLines={2} style={styles.sectionTitle}>
-                  {candidate.title}
-                </Text>
-                <Text style={styles.sectionPage}>
-                  {candidate.kind.toUpperCase()}
-                </Text>
-              </Pressable>
-            ))
           )}
         </View>
-      ) : null}
 
-      {companionError ? (
-        <Text style={styles.errorText}>{companionError}</Text>
-      ) : null}
+        <View style={styles.waveBlock}>
+          <Waveform percent={progress} />
+          <View style={styles.waveTimes}>
+            <Text style={[styles.waveTime, styles.waveTimeLeft]}>
+              {formatTimestamp(status.currentTime)}
+            </Text>
+            <Text style={styles.waveTime}>
+              {formatTimestamp(remaining)} left
+              {isAudiobook && chapterEntries.length > 0 ? " in chapter" : ""}
+            </Text>
+            <Text style={styles.waveTime}>{formatTimestamp(duration)}</Text>
+          </View>
+        </View>
 
-      {showSections ? (
-        <View style={styles.sectionList}>
-          {isAudiobook ? (
-            chapterEntries.length === 0 ? (
-              <Text style={styles.loadingText}>
-                This audiobook has no chapter markers.
+        <View style={styles.transport}>
+          <RoundButton label="Previous section" onPress={goToPreviousSection}>
+            <PreviousChapterIcon color={colors.ink} />
+          </RoundButton>
+          <PlayButton
+            playing={status.playing}
+            size="lg"
+            onPress={togglePlayback}
+          />
+          <RoundButton label="Next section" onPress={goToNextSection}>
+            <NextChapterIcon color={colors.ink} />
+          </RoundButton>
+        </View>
+
+        <View style={styles.utils}>
+          <Pill label={`${preferences.narrationSpeed}×`} onPress={cycleSpeed} />
+          <Pill
+            icon={<SectionsIcon color={colors.ink} />}
+            label="Sections"
+            onPress={() => setShowSections((visible) => !visible)}
+          />
+          {isAudiobook ? null : (
+            <Pill
+              ask
+              icon={<ChatIcon color={colors.accent} />}
+              label="Ask the book"
+              onPress={() => {
+                if (conversation.active) {
+                  conversation.stop();
+                } else {
+                  void conversation.start();
+                }
+              }}
+            />
+          )}
+        </View>
+
+        {transcriptBusy ? (
+          <Text style={styles.noteText}>
+            Transcribing the audiobook with Deepgram
+          </Text>
+        ) : transcriptError ? (
+          <Text style={styles.errorText}>{transcriptError}</Text>
+        ) : null}
+
+        {companionError ? (
+          <Text style={styles.errorText}>{companionError}</Text>
+        ) : null}
+
+        {conversation.status === "connecting" ? (
+          <Text style={styles.noteText}>Connecting to the voice agent</Text>
+        ) : conversation.status === "listening" ? (
+          <Text style={styles.noteText}>
+            {conversation.phase === "thinking"
+              ? "Thinking"
+              : conversation.phase === "speaking"
+                ? "Speaking"
+                : "Listening"}
+          </Text>
+        ) : conversation.status === "error" && conversation.error ? (
+          <Text style={styles.errorText}>{conversation.error}</Text>
+        ) : null}
+
+        {showSections ? (
+          <View style={styles.sectionList}>
+            {isAudiobook ? (
+              chapterEntries.length === 0 ? (
+                <Text style={styles.noteText}>
+                  This audiobook has no chapter markers.
+                </Text>
+              ) : (
+                chapterEntries.map((chapter, position) => (
+                  <Pressable
+                    key={`${chapter.start}-${chapter.title}`}
+                    onPress={() => {
+                      void playlist.seekTo(chapter.start);
+                      setShowSections(false);
+                    }}
+                    style={[
+                      styles.sectionRow,
+                      position === currentChapterIndex
+                        ? styles.sectionRowActive
+                        : null,
+                    ]}
+                  >
+                    <Text numberOfLines={2} style={styles.sectionTitle}>
+                      {chapter.title}
+                    </Text>
+                    <Text style={styles.sectionPage}>
+                      {formatTimestamp(chapter.start)}
+                    </Text>
+                  </Pressable>
+                ))
+              )
+            ) : sections.length === 0 ? (
+              <Text style={styles.noteText}>
+                This document has no headings.
               </Text>
             ) : (
-              chapterEntries.map((chapter, position) => (
+              sections.map((section) => (
                 <Pressable
-                  key={`${chapter.start}-${chapter.title}`}
+                  key={`${section.paragraphIndex}-${section.title}`}
                   onPress={() => {
-                    void playlist.seekTo(chapter.start);
+                    jumpToParagraph(section.paragraphIndex);
                     setShowSections(false);
                   }}
                   style={[
                     styles.sectionRow,
-                    position === currentChapterIndex
+                    section.paragraphIndex <= index &&
+                    sections[sectionPosition]?.paragraphIndex ===
+                      section.paragraphIndex
                       ? styles.sectionRowActive
                       : null,
                   ]}
                 >
-                  <Text numberOfLines={2} style={styles.sectionTitle}>
-                    {chapter.title}
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.sectionTitle,
+                      section.level > 1 ? styles.sectionIndent : null,
+                    ]}
+                  >
+                    {section.title}
                   </Text>
                   <Text style={styles.sectionPage}>
-                    {formatTimestamp(chapter.start)}
+                    Paragraph {section.paragraphIndex}
                   </Text>
                 </Pressable>
               ))
-            )
-          ) : sections.length === 0 ? (
-            <Text style={styles.loadingText}>
-              This document has no headings.
-            </Text>
-          ) : (
-            sections.map((section) => (
-              <Pressable
-                key={`${section.paragraphIndex}-${section.title}`}
-                onPress={() => {
-                  jumpToParagraph(section.paragraphIndex);
-                  setShowSections(false);
-                }}
-                style={[
-                  styles.sectionRow,
-                  section.paragraphIndex <= index &&
-                  sections[sectionPosition]?.paragraphIndex ===
-                    section.paragraphIndex
-                    ? styles.sectionRowActive
-                    : null,
-                ]}
-              >
-                <Text
-                  numberOfLines={2}
-                  style={[
-                    styles.sectionTitle,
-                    section.level > 1 ? styles.sectionIndent : null,
-                  ]}
-                >
-                  {section.title}
-                </Text>
-                <Text style={styles.sectionPage}>
-                  Paragraph {section.paragraphIndex}
-                </Text>
-              </Pressable>
-            ))
-          )}
-        </View>
+            )}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {conversation.active ? (
+        <AgentAudioWebView
+          ref={audioEngineRef}
+          onMicError={conversation.reportMicError}
+          onPcm={conversation.sendMicAudio}
+        />
       ) : null}
-    </Card>
+    </SafeAreaView>
   );
 }
 
@@ -933,169 +1044,352 @@ export default function PlayerScreen() {
     (document) => document.id === selectedId,
   );
 
+  if (selected) {
+    return (
+      <NarrationPlayer
+        key={selected.id}
+        document={selected}
+        onClose={() => setSelectedId(null)}
+      />
+    );
+  }
+
   return (
     <Screen
       title="Player"
       subtitle="Listen to prepared narration with word highlighting."
     >
-      {selected ? (
-        <NarrationPlayer
-          key={selected.id}
-          document={selected}
-          onClose={() => setSelectedId(null)}
-        />
-      ) : (
-        <>
-          <Card>
-            <Text style={styles.cardTitle}>Prepared narration</Text>
-            <Text style={styles.cardText}>
-              Choose a document below. Playback continues to the next paragraph
-              automatically, and reading progress is restored when you return.
-            </Text>
-          </Card>
+      <Card>
+        <Text style={styles.cardTitle}>Prepared narration</Text>
+        <Text style={styles.cardText}>
+          Choose a document below. Playback continues to the next paragraph
+          automatically, and reading progress is restored when you return.
+        </Text>
+      </Card>
 
-          {readyDocuments.length === 0 ? (
-            <Card>
-              <Text style={styles.cardTitle}>No narration yet</Text>
-              <Text style={styles.cardText}>
-                Prepare a document from the Library and match its words to
-                audio. It appears here when it is ready.
-              </Text>
-            </Card>
-          ) : (
-            readyDocuments.map((document) => (
-              <Card key={document.id} style={styles.documentCard}>
-                <Text style={styles.documentTitle}>{document.title}</Text>
-                <Text style={styles.documentMeta}>
-                  {document.kind === "audiobook"
-                    ? `${document.chapters?.length ?? 0} chapters`
-                    : `${document.audioParagraphCount ?? 0} paragraphs`}
-                  , {formatBytes(storageSizes[document.id] ?? 0)} on this phone
-                </Text>
-                <View style={styles.controls}>
-                  <ActionButton
-                    label="Listen"
-                    variant="primary"
-                    onPress={() => setSelectedId(document.id)}
-                  />
-                </View>
-              </Card>
-            ))
-          )}
-        </>
+      {readyDocuments.length === 0 ? (
+        <Card>
+          <Text style={styles.cardTitle}>No narration yet</Text>
+          <Text style={styles.cardText}>
+            Prepare a document from the Library and match its words to audio. It
+            appears here when it is ready.
+          </Text>
+        </Card>
+      ) : (
+        readyDocuments.map((document) => (
+          <Card key={document.id} style={styles.documentCard}>
+            <Text style={styles.documentTitle}>{document.title}</Text>
+            <Text style={styles.documentMeta}>
+              {document.kind === "audiobook"
+                ? `${document.chapters?.length ?? 0} chapters`
+                : `${document.audioParagraphCount ?? 0} paragraphs`}
+              , {formatBytes(storageSizes[document.id] ?? 0)} on this phone
+            </Text>
+            <View style={styles.controls}>
+              <ActionButton
+                label="Listen"
+                variant="primary"
+                onPress={() => setSelectedId(document.id)}
+              />
+            </View>
+          </Card>
+        ))
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.ground,
   },
-  cardText: {
-    marginTop: spacing.sm,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.muted,
+  appBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 56,
+    paddingHorizontal: spacing.md2,
   },
-  documentCard: {
-    gap: spacing.xs,
+  abButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
   },
-  documentTitle: {
-    fontSize: 18,
-    lineHeight: 25,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: fonts.display,
+  abTitle: {
+    alignItems: "center",
+    gap: 3,
   },
-  documentMeta: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  playerCard: {
-    gap: spacing.md,
-  },
-  playerHeader: {
-    gap: spacing.xs,
-  },
-  playerTitle: {
-    fontSize: 20,
-    lineHeight: 27,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: fonts.display,
-  },
-  playerMeta: {
-    fontSize: 13,
-    color: colors.muted,
-  },
-  paragraphScroll: {
-    maxHeight: 280,
-  },
-  paragraphBox: {
-    borderRadius: 12,
-    backgroundColor: colors.background,
-    padding: spacing.md,
-  },
-  paragraph: {
-    fontSize: 18,
-    lineHeight: 30,
-    color: colors.text,
-  },
-  activeWord: {
-    backgroundColor: colors.accentSoft,
+  abEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
     color: colors.accent,
-    fontWeight: "700",
   },
-  loadingText: {
-    fontSize: 14,
+  abPage: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.9,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  stage: {
+    flexGrow: 1,
+    alignItems: "center",
+    paddingHorizontal: spacing.md2,
+    paddingTop: 2,
+    paddingBottom: 14,
+  },
+  cover: {
+    width: 200,
+    height: 268,
+    borderRadius: 6,
+    borderTopLeftRadius: 3,
+    borderBottomLeftRadius: 3,
+    backgroundColor: colors.accent,
+    paddingTop: 17,
+    paddingHorizontal: 18,
+    paddingBottom: 15,
+    overflow: "hidden",
+    shadowColor: colors.accent,
+    shadowOpacity: 0.35,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 24 },
+    elevation: 12,
+  },
+  coverTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingLeft: 6,
+  },
+  coverTopText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 7.5,
+    letterSpacing: 1.3,
+    textTransform: "uppercase",
+    color: colors.accentInk,
+  },
+  coverArt: {
+    alignItems: "center",
+    paddingTop: 16,
+    paddingBottom: 2,
+    opacity: 0.8,
+  },
+  coverTitle: {
+    marginTop: "auto",
+    paddingLeft: 6,
+    fontFamily: fonts.display,
+    fontSize: 31,
+    lineHeight: 30,
+    letterSpacing: -0.93,
+    color: colors.accentInk,
+  },
+  coverFoot: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 9,
+    paddingTop: 9,
+    paddingLeft: 6,
+    borderTopColor: "rgba(20, 18, 12, 0.28)",
+    borderTopWidth: 1,
+  },
+  coverFootText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 7.5,
+    letterSpacing: 1.1,
+    textTransform: "uppercase",
+    color: colors.accentInk,
+  },
+  narrating: {
+    marginTop: 18,
+    width: "100%",
+    maxWidth: 350,
+  },
+  narratingEyebrow: {
+    marginBottom: 8,
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  narratingText: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 26.6,
+    letterSpacing: -0.09,
+    color: colors.muted,
+    textAlign: "center",
+  },
+  nowWord: {
+    color: colors.accent,
+    fontWeight: "500",
+  },
+  waveBlock: {
+    marginTop: 16,
+    width: "100%",
+    maxWidth: 350,
+  },
+  waveTimes: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 6,
+  },
+  waveTime: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.8,
     color: colors.muted,
   },
-  privacyNote: {
-    fontSize: 12,
-    lineHeight: 18,
+  waveTimeLeft: {
+    color: colors.accent,
+  },
+  transport: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 28,
+  },
+  roundButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  utils: {
+    marginTop: "auto",
+    paddingTop: 18,
+    marginBottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  pillAsk: {
+    borderColor: "rgba(255, 154, 98, 0.38)",
+    backgroundColor: "rgba(255, 154, 98, 0.08)",
+  },
+  pillLabel: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.ink,
+  },
+  pillLabelAsk: {
+    color: colors.accent,
+  },
+  noteText: {
+    marginTop: spacing.sm,
+    textAlign: "center",
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: colors.muted,
   },
   errorText: {
-    fontSize: 14,
-    lineHeight: 21,
+    marginTop: spacing.sm,
+    textAlign: "center",
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: colors.danger,
   },
-  controls: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
   sectionList: {
-    gap: spacing.xs,
+    width: "100%",
+    maxWidth: 350,
+    marginTop: spacing.sm,
+    gap: 6,
   },
   sectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
     borderRadius: radii.sm,
-    borderColor: colors.border,
+    borderColor: colors.line,
     borderWidth: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    gap: 2,
   },
   sectionRowActive: {
     borderColor: colors.accent,
     backgroundColor: colors.accentSoft,
   },
   sectionTitle: {
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: "600",
-    color: colors.text,
+    flex: 1,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: colors.ink,
   },
   sectionIndent: {
     marginLeft: spacing.md,
+    color: colors.muted,
   },
   sectionPage: {
-    fontSize: 12,
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.faint,
+  },
+  cardTitle: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    color: colors.ink,
+  },
+  cardText: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 21,
     color: colors.muted,
+  },
+  documentCard: {
+    gap: spacing.xs,
+  },
+  documentTitle: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    lineHeight: 24,
+    color: colors.ink,
+  },
+  documentMeta: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.muted,
+  },
+  controls: {
+    marginTop: spacing.xs,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
   },
 });
