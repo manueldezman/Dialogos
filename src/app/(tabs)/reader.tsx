@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
+import { AskSheet } from "@/components/AskSheet";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -606,6 +607,9 @@ export default function ReaderScreen() {
       {explain.open ? (
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
+            <View style={styles.explainTile}>
+              <SparkleIcon color={colors.accent} size={18} />
+            </View>
             <View style={styles.sheetHeading}>
               <Text style={styles.sheetEyebrow}>Explain · silent</Text>
               <Text style={styles.sheetTitle}>In context</Text>
@@ -646,90 +650,74 @@ export default function ReaderScreen() {
             )}
           </ScrollView>
 
-          <View style={styles.sheetActions}>
-            <ActionButton
-              label="Simpler"
-              disabled={explain.loading}
-              onPress={() => void handleExplain("simpler")}
-            />
-            <ActionButton
-              label="Deeper"
-              disabled={explain.loading}
-              onPress={() => void handleExplain("deeper")}
-            />
-            <ActionButton
-              label="Ask about this"
+          <View style={styles.explainFooter}>
+            <View style={styles.explainChips}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={explain.loading}
+                onPress={() => void handleExplain("simpler")}
+                style={styles.explainChip}
+              >
+                <Text style={styles.explainChipText}>− Simpler</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={explain.loading}
+                onPress={() => void handleExplain("deeper")}
+                style={styles.explainChip}
+              >
+                <Text style={styles.explainChipText}>+ Deeper</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!explainText}
+                onPress={() => void Clipboard.setStringAsync(explainText)}
+                style={styles.explainChip}
+              >
+                <Text style={styles.explainChipText}>Copy</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!explainText}
+                onPress={() =>
+                  void Share.share({
+                    message: `"${selection?.text ?? ""}"\n\n${explainText}`,
+                  })
+                }
+                style={styles.explainChip}
+              >
+                <Text style={styles.explainChipText}>Share</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => void handleAsk()}
-            />
-            <ActionButton
-              label="Copy"
-              variant="ghost"
-              disabled={!explainText}
-              onPress={() => void Clipboard.setStringAsync(explainText)}
-            />
-            <ActionButton
-              label="Share"
-              variant="ghost"
-              disabled={!explainText}
-              onPress={() =>
-                void Share.share({
-                  message: `"${selection?.text ?? ""}"\\n\\n${explainText}`,
-                })
-              }
-            />
+              style={styles.askPill}
+            >
+              <WaveformIcon color={colors.accent} size={13} />
+              <Text style={styles.askPillText}>Ask about this</Text>
+            </Pressable>
           </View>
         </View>
       ) : null}
 
       {askOpen ? (
-        <View style={styles.sheet}>
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetHeading}>
-              <Text style={styles.sheetEyebrow}>Ask · voice</Text>
-              <Text style={styles.sheetTitle}>Talking it through</Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Close voice conversation"
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={closeAsk}
-            >
-              <Ionicons color={colors.muted} name="close" size={22} />
-            </Pressable>
-          </View>
-
-          <View style={styles.quoteCard}>
-            <Text style={styles.quoteMeta}>Pinned passage</Text>
-            <Text numberOfLines={2} style={styles.quoteText}>
-              {selection?.text ?? "Whole document"}
-            </Text>
-          </View>
-
-          <Text style={styles.askStatus}>
-            {conversation.status === "connecting"
-              ? "Connecting to the voice agent"
-              : conversation.status === "listening"
-                ? conversation.phase === "thinking"
-                  ? "Thinking"
-                  : conversation.phase === "speaking"
-                    ? "Dialogos is speaking"
-                    : "Listening"
-                : conversation.status === "error"
-                  ? (conversation.error ?? "The voice conversation failed.")
-                  : "Conversation ended"}
-          </Text>
-          <Text style={styles.privacyNote}>
-            Your speech and relevant document passages go to Deepgram.
-          </Text>
-
-          <View style={styles.sheetActions}>
-            <ActionButton
-              label="End conversation"
-              variant="danger"
-              onPress={closeAsk}
-            />
-          </View>
-        </View>
+        <AskSheet
+          conversation={conversation}
+          onEnd={closeAsk}
+          onMinimize={() => setAskOpen(false)}
+          pageLabel={selection?.page ? `p.${selection.page}` : null}
+          quote={selection?.text ?? null}
+        />
+      ) : conversation.active ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setAskOpen(true)}
+          style={styles.livePill}
+        >
+          <View style={styles.liveDot} />
+          <Text style={styles.livePillText}>Conversation live</Text>
+        </Pressable>
       ) : null}
 
       {outlineOpen ? (
@@ -997,6 +985,86 @@ const styles = StyleSheet.create({
     fontFamily: fonts.ui,
     fontSize: 13,
     color: colors.muted,
+  },
+  livePill: {
+    position: "absolute",
+    left: spacing.md2,
+    bottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderColor: "rgba(255, 154, 98, 0.38)",
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+  },
+  livePillText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9.5,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  explainTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accentSoft,
+  },
+  explainFooter: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopColor: colors.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  explainChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  explainChip: {
+    height: 35,
+    justifyContent: "center",
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  explainChipText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  askPill: {
+    height: 35,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 154, 98, 0.11)",
+    borderColor: "rgba(255, 154, 98, 0.42)",
+    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  askPillText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.accent,
   },
   selectionCard: {
     position: "absolute",

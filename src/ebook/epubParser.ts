@@ -78,10 +78,7 @@ function resolvePath(baseDir: string, reference: string) {
   return encodePath(stack) + hash;
 }
 
-export function lookupEntry(
-  entries: Record<string, Uint8Array>,
-  path: string,
-) {
+export function lookupEntry(entries: Record<string, Uint8Array>, path: string) {
   if (entries[path]) {
     return entries[path];
   }
@@ -153,14 +150,232 @@ function buildReaderHtml({
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
     <title>${escapeHtml(title)}</title>
     ${links}
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      #dialogos-viewport {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        overflow: hidden;
+        background: #F4F0E6;
+        touch-action: pan-y;
+      }
+      #dialogos-book {
+        height: 100%;
+        box-sizing: border-box;
+        padding: 28px 26px;
+        column-width: calc(100vw - 52px);
+        column-gap: 52px;
+        column-fill: auto;
+        background: #F4F0E6;
+        color: #0E0E0C;
+        will-change: transform;
+      }
+      #dialogos-book img {
+        max-width: 100%;
+      }
+      #dialogos-flip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        pointer-events: none;
+        perspective: 1600px;
+        perspective-origin: 50% 50%;
+      }
+      .dialogos-sheet {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        overflow: hidden;
+        background: #F4F0E6;
+        transform-origin: left center;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.85);
+        will-change: transform;
+      }
+      .dialogos-sheet-inner {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+      }
+      .dialogos-shade {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        opacity: 0;
+        background: linear-gradient(
+          90deg,
+          rgba(0, 0, 0, 0.35),
+          rgba(0, 0, 0, 0) 45%,
+          rgba(255, 255, 255, 0.18)
+        );
+      }
+    </style>
   </head>
   <body>
-    ${body}
+    <div id="dialogos-viewport">
+      <div id="dialogos-book">${body}</div>
+    </div>
+    <div id="dialogos-flip"></div>
     <script>
       (function () {
+        var viewport = document.getElementById("dialogos-viewport");
+        var book = document.getElementById("dialogos-book");
+        var flipLayer = document.getElementById("dialogos-flip");
+        var pageIndex = 0;
+        var pageCount = 1;
+        var turning = false;
+        var touchStart = null;
+
+        function pageStep() {
+          return window.innerWidth || 1;
+        }
+
+        function applyTransform(animate) {
+          book.style.transition = animate
+            ? "transform 380ms cubic-bezier(.32,.72,0,1)"
+            : "none";
+          book.style.transform =
+            "translateX(" + -pageIndex * pageStep() + "px)";
+        }
+
+        function measure() {
+          var width = pageStep();
+          var totalWidth = book.scrollWidth * (book.style.zoom ? Number(book.style.zoom) : 1);
+          pageCount = Math.max(1, Math.round(totalWidth / width));
+
+          if (pageIndex > pageCount - 1) {
+            pageIndex = pageCount - 1;
+            applyTransform(false);
+          }
+        }
+
+        function makeSheet(page, height) {
+          var sheet = document.createElement("div");
+          sheet.className = "dialogos-sheet";
+          var inner = book.cloneNode(true);
+          inner.id = "";
+          inner.style.position = "absolute";
+          inner.style.top = "0";
+          inner.style.left = "0";
+          inner.style.width = pageStep() + "px";
+          inner.style.height = "100%";
+          inner.style.transition = "none";
+          inner.style.transform =
+            "translateX(" + -page * pageStep() + "px)";
+          sheet.appendChild(inner);
+          var shade = document.createElement("div");
+          shade.className = "dialogos-shade";
+          sheet.appendChild(shade);
+          flipLayer.appendChild(sheet);
+          return { sheet: sheet, shade: shade };
+        }
+
+        function finishTurn() {
+          turning = false;
+          flipLayer.textContent = "";
+          applyTransform(false);
+        }
+
+        function turnPage(direction) {
+          if (turning) {
+            return;
+          }
+
+          var target = pageIndex + direction;
+
+          if (target < 0 || target > pageCount - 1) {
+            return;
+          }
+
+          turning = true;
+          var forward = direction > 0;
+          var parts = makeSheet(forward ? pageIndex : target, 0);
+          var sheet = parts.sheet;
+          var shade = parts.shade;
+
+          if (forward) {
+            pageIndex = target;
+            applyTransform(false);
+            sheet.style.transform = "rotateY(0deg)";
+            shade.style.opacity = "0.15";
+            requestAnimationFrame(function () {
+              sheet.style.transition =
+                "transform 640ms cubic-bezier(.55,.05,.3,1)";
+              sheet.style.transform = "rotateY(-180deg)";
+              shade.style.transition = "opacity 640ms ease";
+              shade.style.opacity = "0";
+            });
+          } else {
+            applyTransform(false);
+            sheet.style.transform = "rotateY(-180deg)";
+            shade.style.opacity = "0";
+            requestAnimationFrame(function () {
+              sheet.style.transition =
+                "transform 640ms cubic-bezier(.55,.05,.3,1)";
+              sheet.style.transform = "rotateY(0deg)";
+              shade.style.transition = "opacity 640ms ease";
+              shade.style.opacity = "0.15";
+            });
+          }
+
+          setTimeout(function () {
+            if (!forward) {
+              pageIndex = target;
+            }
+
+            finishTurn();
+          }, 660);
+        }
+
+        viewport.addEventListener(
+          "touchstart",
+          function (event) {
+            var touch = event.touches[0];
+            touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+          },
+          { passive: true }
+        );
+
+        viewport.addEventListener(
+          "touchend",
+          function (event) {
+            if (!touchStart) {
+              return;
+            }
+
+            var touch = event.changedTouches[0];
+            var dx = touch ? touch.clientX - touchStart.x : 0;
+            var dy = touch ? touch.clientY - touchStart.y : 0;
+            touchStart = null;
+
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) {
+              return;
+            }
+
+            turnPage(dx < 0 ? 1 : -1);
+          },
+          { passive: true }
+        );
+
         function handle(event) {
           try {
             var data =
@@ -172,10 +387,18 @@ function buildReaderHtml({
               var target = document.getElementById("chapter-" + data.index);
 
               if (target) {
-                target.scrollIntoView({ behavior: "smooth", block: "start" });
+                var rect = target.getBoundingClientRect();
+                var page = Math.round(
+                  (rect.left + pageIndex * pageStep()) / pageStep()
+                );
+                pageIndex = Math.max(0, Math.min(pageCount - 1, page));
+                applyTransform(false);
               }
             } else if (data.type === "set-font-scale") {
-              document.body.style.zoom = String(data.scale);
+              book.style.zoom = String(data.scale);
+              measure();
+              pageIndex = 0;
+              applyTransform(false);
             }
           } catch (error) {
             // Ignore malformed messages.
@@ -184,6 +407,10 @@ function buildReaderHtml({
 
         window.addEventListener("message", handle);
         document.addEventListener("message", handle);
+
+        measure();
+        applyTransform(false);
+        setTimeout(measure, 400);
 
         if (window.ReactNativeWebView) {
           window.ReactNativeWebView.postMessage(
@@ -196,9 +423,7 @@ function buildReaderHtml({
 </html>`;
 }
 
-export function parseEpub(
-  entries: Record<string, Uint8Array>,
-): ParsedEpub {
+export function parseEpub(entries: Record<string, Uint8Array>): ParsedEpub {
   const containerEntry = entries["META-INF/container.xml"];
 
   if (!containerEntry) {
@@ -234,8 +459,8 @@ export function parseEpub(
     .filter(Boolean);
   const chapterPaths = spineIds
     .map((id) => manifest.get(id))
-    .filter(
-      (item): item is { href: string; mediaType: string } => Boolean(item),
+    .filter((item): item is { href: string; mediaType: string } =>
+      Boolean(item),
     )
     .filter(
       (item) =>

@@ -39,7 +39,14 @@ type AgentFunctionCall = {
 type AgentMessage = {
   type?: string;
   message?: string;
+  role?: string;
+  content?: string;
   functions?: AgentFunctionCall[];
+};
+
+export type ConversationMessage = {
+  role: "user" | "agent";
+  text: string;
 };
 
 type UseVoiceConversationOptions = {
@@ -57,8 +64,13 @@ export type VoiceConversation = {
   phase: VoiceConversationPhase;
   active: boolean;
   error: string | null;
+  messages: ConversationMessage[];
+  muted: boolean;
+  startedAt: number | null;
   start: () => Promise<void>;
   stop: () => void;
+  toggleMute: () => void;
+  sendText: (text: string) => void;
   sendMicAudio: (bytes: Uint8Array) => void;
   reportMicError: (message: string) => void;
 };
@@ -74,6 +86,10 @@ export function useVoiceConversation(
   const [status, setStatus] = useState<VoiceConversationStatus>("idle");
   const [phase, setPhase] = useState<VoiceConversationPhase>("listening");
   const [error, setError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [muted, setMuted] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const mutedRef = useRef(false);
   const optionsRef = useRef(options);
   const socketRef = useRef<WebSocket | null>(null);
   const settingsAppliedRef = useRef(false);
@@ -105,7 +121,8 @@ export function useVoiceConversation(
     if (
       !socket ||
       socket.readyState !== WebSocket.OPEN ||
-      !settingsAppliedRef.current
+      !settingsAppliedRef.current ||
+      mutedRef.current
     ) {
       return;
     }
@@ -115,6 +132,23 @@ export function useVoiceConversation(
     }
 
     socket.send(bytes);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+  }, []);
+
+  const sendText = useCallback((text: string) => {
+    const socket = socketRef.current;
+    const content = text.trim();
+
+    if (!socket || socket.readyState !== WebSocket.OPEN || !content) {
+      return;
+    }
+
+    socket.send(JSON.stringify({ type: "InjectUserMessage", content }));
   }, []);
 
   const stop = useCallback(() => {
@@ -134,6 +168,7 @@ export function useVoiceConversation(
     }
 
     setStatus("idle");
+    setStartedAt(null);
     notifyListening(false);
   }, [notifyListening]);
 
@@ -218,6 +253,8 @@ export function useVoiceConversation(
 
     setError(null);
     setStatus("connecting");
+    setMessages([]);
+    setStartedAt(Date.now());
 
     const permission = await requestRecordingPermissionsAsync();
 
@@ -290,6 +327,22 @@ export function useVoiceConversation(
         return;
       }
 
+      if (message.type === "ConversationText") {
+        const content =
+          typeof message.content === "string" ? message.content.trim() : "";
+
+        if (content) {
+          setMessages((current) => [
+            ...current,
+            {
+              role: message.role === "user" ? "user" : "agent",
+              text: content,
+            },
+          ]);
+        }
+        return;
+      }
+
       if (message.type === "AgentThinking") {
         setPhase("thinking");
         return;
@@ -346,8 +399,13 @@ export function useVoiceConversation(
     phase,
     active: status === "connecting" || status === "listening",
     error,
+    messages,
+    muted,
+    startedAt,
     start,
     stop,
+    toggleMute,
+    sendText,
     sendMicAudio,
     reportMicError: fail,
   };
