@@ -1,16 +1,9 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Animated,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type AlertButton,
-} from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
+import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { DocRow } from "@/components/DocRow";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -134,6 +127,10 @@ export default function LibraryScreen() {
   } = useDocuments();
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [menuDocument, setMenuDocument] = useState<StoredDocument | null>(null);
+  const [confirmDocument, setConfirmDocument] = useState<StoredDocument | null>(
+    null,
+  );
   const now = useNow(Boolean(activeAudioJob));
   const [rotatorIndex, setRotatorIndex] = useState(0);
   const [rotatorOpacity] = useState(() => new Animated.Value(1));
@@ -257,78 +254,6 @@ export default function LibraryScreen() {
     }
   }
 
-  function confirmDelete(document: StoredDocument) {
-    Alert.alert(
-      "Delete document?",
-      `This removes ${document.title} and all of its local data from this phone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            void deleteDocument(document.id)
-              .then(() => setError(null))
-              .catch((deleteError: unknown) => {
-                setError(
-                  deleteError instanceof Error
-                    ? deleteError.message
-                    : "Dialogos could not delete the document. Try again.",
-                );
-              });
-          },
-        },
-      ],
-    );
-  }
-
-  function showActions(document: StoredDocument) {
-    const buttons: AlertButton[] = [];
-
-    if (isDocumentReadable(document.status)) {
-      buttons.push({ text: "Open", onPress: () => handleOpen(document) });
-    }
-
-    if (document.status === "markdown_ready") {
-      buttons.push({
-        text: "Prepare audio",
-        onPress: () => void handlePrepareAudio(document.id),
-      });
-    }
-
-    if (
-      document.status === "audio_ready" ||
-      document.status === "audio_failed" ||
-      document.status === "timestamps_failed"
-    ) {
-      buttons.push({
-        text: "Resume preparation",
-        onPress: () => void handlePrepareAudio(document.id),
-      });
-    }
-
-    if (document.status === "extraction_failed") {
-      buttons.push({
-        text: "Retry extraction",
-        onPress: () => void handleRetry(document.id),
-      });
-    }
-
-    if (
-      activeAudioJob?.documentId !== document.id &&
-      document.status !== "extracting"
-    ) {
-      buttons.push({
-        text: "Delete",
-        style: "destructive",
-        onPress: () => confirmDelete(document),
-      });
-    }
-
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert(document.title, undefined, buttons);
-  }
-
   function documentTrail(document: StoredDocument) {
     const total = document.audioParagraphCount ?? 0;
     const ready = document.audioParagraphsReady ?? 0;
@@ -345,6 +270,53 @@ export default function LibraryScreen() {
     }
 
     return <DocumentStatusBadge status={document.status} />;
+  }
+
+  const documentMenuItems: AppMenuItem[] = [];
+
+  if (menuDocument) {
+    if (isDocumentReadable(menuDocument.status)) {
+      documentMenuItems.push({
+        label: "Open",
+        onPress: () => handleOpen(menuDocument),
+      });
+    }
+
+    if (menuDocument.status === "markdown_ready") {
+      documentMenuItems.push({
+        label: "Prepare audio",
+        onPress: () => void handlePrepareAudio(menuDocument.id),
+      });
+    }
+
+    if (
+      menuDocument.status === "audio_ready" ||
+      menuDocument.status === "audio_failed" ||
+      menuDocument.status === "timestamps_failed"
+    ) {
+      documentMenuItems.push({
+        label: "Resume preparation",
+        onPress: () => void handlePrepareAudio(menuDocument.id),
+      });
+    }
+
+    if (menuDocument.status === "extraction_failed") {
+      documentMenuItems.push({
+        label: "Retry extraction",
+        onPress: () => void handleRetry(menuDocument.id),
+      });
+    }
+
+    if (
+      activeAudioJob?.documentId !== menuDocument.id &&
+      menuDocument.status !== "extracting"
+    ) {
+      documentMenuItems.push({
+        label: "Delete",
+        tone: "danger",
+        onPress: () => setConfirmDocument(menuDocument),
+      });
+    }
   }
 
   return (
@@ -535,7 +507,7 @@ export default function LibraryScreen() {
               meta={`${documentMeta(document)} · ${formatBytes(
                 storageSizes[document.id] ?? 0,
               )}`}
-              onLongPress={() => showActions(document)}
+              onLongPress={() => setMenuDocument(document)}
               onPress={() => handleOpen(document)}
               title={document.title}
               trail={
@@ -545,7 +517,7 @@ export default function LibraryScreen() {
                     accessibilityLabel={`Actions for ${document.title}`}
                     accessibilityRole="button"
                     hitSlop={8}
-                    onPress={() => showActions(document)}
+                    onPress={() => setMenuDocument(document)}
                   >
                     <MoreIcon color={colors.faint} />
                   </Pressable>
@@ -575,6 +547,42 @@ export default function LibraryScreen() {
           {freeBytes > 0 ? ` · ${formatBytes(freeBytes)} free` : ""}
         </Text>
       </View>
+      <AppMenu
+        items={documentMenuItems}
+        onClose={() => setMenuDocument(null)}
+        title={menuDocument?.title}
+        visible={Boolean(menuDocument)}
+      />
+
+      <AppMenu
+        items={[
+          {
+            label: "Delete",
+            tone: "danger",
+            onPress: () => {
+              const target = confirmDocument;
+
+              if (!target) {
+                return;
+              }
+
+              void deleteDocument(target.id)
+                .then(() => setError(null))
+                .catch((deleteError: unknown) => {
+                  setError(
+                    deleteError instanceof Error
+                      ? deleteError.message
+                      : "Dialogos could not delete the document. Try again.",
+                  );
+                });
+            },
+          },
+        ]}
+        onClose={() => setConfirmDocument(null)}
+        subtitle={`This removes ${confirmDocument?.title ?? "this document"} and all of its local data from this phone.`}
+        title="Delete document?"
+        visible={Boolean(confirmDocument)}
+      />
     </Screen>
   );
 }

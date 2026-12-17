@@ -14,21 +14,14 @@ import {
   type ComponentRef,
   type ReactNode,
 } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type AlertButton,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { loadTranscript } from "@/audiobook/transcriptStore";
 import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
+import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { Screen } from "@/components/Screen";
@@ -230,6 +223,9 @@ function NarrationPlayer({
   const [transcriptBusy, setTranscriptBusy] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [companionError, setCompanionError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
+  const [companionOpen, setCompanionOpen] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const restoredRef = useRef(false);
   const latestRef = useRef({ index: 1, time: 0 });
@@ -704,23 +700,6 @@ function NarrationPlayer({
     }
   }
 
-  function chooseCompanion() {
-    const buttons: AlertButton[] = companionCandidates
-      .slice(0, 6)
-      .map((candidate) => ({
-        text: candidate.title,
-        onPress: () => void handleAttachCompanion(candidate.id),
-      }));
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert(
-      "Attach ebook",
-      companionCandidates.length === 0
-        ? "Import an ebook in the Library first."
-        : "Choose a document from the library.",
-      buttons,
-    );
-  }
-
   async function handleTranscribe() {
     setTranscriptBusy(true);
     setTranscriptError(null);
@@ -745,50 +724,51 @@ function NarrationPlayer({
     playlist.skipTo(0);
   }
 
-  function showMore() {
-    const buttons: AlertButton[] = [];
+  function openMoreMenu() {
+    const items: AppMenuItem[] = [];
 
     if (isAudiobook && !transcript) {
-      buttons.push({
-        text: "Transcribe audiobook",
+      items.push({
+        label: "Transcribe audiobook",
         onPress: () => void handleTranscribe(),
       });
     }
 
     if (isAudiobook) {
-      buttons.push(
+      items.push(
         companion
           ? {
-              text: "Open companion ebook",
+              label: "Open companion ebook",
               onPress: () =>
                 router.push({
                   pathname: "/reader",
                   params: { documentId: companion.id },
                 }),
             }
-          : { text: "Attach ebook", onPress: chooseCompanion },
+          : {
+              label: "Attach ebook",
+              onPress: () => setCompanionOpen(true),
+            },
       );
-    }
-
-    if (!isAudiobook) {
-      buttons.push({
-        text: "Previous paragraph",
+    } else {
+      items.push({
+        label: "Previous paragraph",
         onPress: () => jumpToParagraph(index - 1),
       });
-      buttons.push({
-        text: "Next paragraph",
+      items.push({
+        label: "Next paragraph",
         onPress: () => jumpToParagraph(index + 1),
       });
     }
 
-    buttons.push({ text: "Stop playback", onPress: stopPlayback });
-    buttons.push({
-      text: showSections ? "Hide sections" : "Show sections",
+    items.push({ label: "Stop playback", onPress: stopPlayback });
+    items.push({
+      label: showSections ? "Hide sections" : "Show sections",
       onPress: () => setShowSections((visible) => !visible),
     });
-    buttons.push({ text: "Back to list", onPress: onClose });
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert(document.title, undefined, buttons);
+    items.push({ label: "Back to list", onPress: onClose });
+    setMoreItems(items);
+    setMoreOpen(true);
   }
 
   const chapterEnd =
@@ -816,7 +796,7 @@ function NarrationPlayer({
               : `Paragraph ${index} of ${total}`}
           </Text>
         </View>
-        <RoundButton label="More options" onPress={showMore}>
+        <RoundButton label="More options" onPress={openMoreMenu}>
           <MoreIcon color={colors.ink} />
         </RoundButton>
       </View>
@@ -1055,6 +1035,28 @@ function NarrationPlayer({
           onPcm={conversation.sendMicAudio}
         />
       ) : null}
+
+      <AppMenu
+        items={moreItems}
+        onClose={() => setMoreOpen(false)}
+        title={document.title}
+        visible={moreOpen}
+      />
+
+      <AppMenu
+        items={companionCandidates.map((candidate) => ({
+          label: candidate.title,
+          onPress: () => void handleAttachCompanion(candidate.id),
+        }))}
+        onClose={() => setCompanionOpen(false)}
+        subtitle={
+          companionCandidates.length === 0
+            ? "Import an ebook in the Library first."
+            : "Choose a document from the library."
+        }
+        title="Attach ebook"
+        visible={companionOpen}
+      />
     </SafeAreaView>
   );
 }

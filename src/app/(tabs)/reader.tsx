@@ -5,18 +5,17 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
   Text,
   View,
-  type AlertButton,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
+import { AppMenu } from "@/components/AppMenu";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -156,6 +155,7 @@ export default function ReaderScreen() {
     totalPages: number;
   } | null>(null);
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
+  const [readerMenuOpen, setReaderMenuOpen] = useState(false);
   const pdfRef = useRef<PdfViewerHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
@@ -306,23 +306,7 @@ export default function ReaderScreen() {
   }
 
   function showReaderOptions() {
-    const buttons: AlertButton[] = [
-      { text: "Table of contents", onPress: () => setOutlineOpen(true) },
-    ];
-
-    if (bookmarkPage !== null && !isEpub) {
-      buttons.push({
-        text: `Go to bookmark, page ${bookmarkPage}`,
-        onPress: () => pdfRef.current?.goToPage(bookmarkPage),
-      });
-    }
-
-    buttons.push({
-      text: "Open Player",
-      onPress: () => router.push("/player"),
-    });
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert(title, undefined, buttons);
+    setReaderMenuOpen(true);
   }
 
   function handleSelection(next: PdfSelection) {
@@ -806,6 +790,24 @@ export default function ReaderScreen() {
           )}
         </View>
       ) : null}
+
+      <AppMenu
+        items={[
+          { label: "Table of contents", onPress: () => setOutlineOpen(true) },
+          ...(bookmarkPage !== null && !isEpub
+            ? [
+                {
+                  label: `Go to bookmark, page ${bookmarkPage}`,
+                  onPress: () => pdfRef.current?.goToPage(bookmarkPage),
+                },
+              ]
+            : []),
+          { label: "Open Player", onPress: () => router.push("/player") },
+        ]}
+        onClose={() => setReaderMenuOpen(false)}
+        title={title}
+        visible={readerMenuOpen}
+      />
 
       {textSheetOpen ? (
         <View style={styles.sheet}>

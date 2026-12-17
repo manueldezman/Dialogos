@@ -1,18 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type AlertButton,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
+import { AppMenu } from "@/components/AppMenu";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -166,6 +159,7 @@ export default function PreparationScreen() {
     openDocument,
   } = useDocuments();
   const [error, setError] = useState<string | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const now = useNow(Boolean(activeAudioJob));
 
   const failedDocuments = documents.filter(
@@ -245,19 +239,7 @@ export default function PreparationScreen() {
   }
 
   function showOptions() {
-    const buttons: AlertButton[] = [
-      { text: "Back to library", onPress: goBack },
-    ];
-
-    if (activeAudioJob) {
-      buttons.push({
-        text: "Stop preparation",
-        onPress: stopAudioPreparation,
-      });
-    }
-
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert("Preparation", undefined, buttons);
+    setOptionsOpen(true);
   }
 
   async function handleRetry(documentId: string) {
@@ -489,6 +471,24 @@ export default function PreparationScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <AppMenu
+        items={[
+          { label: "Back to library", onPress: goBack },
+          ...(activeAudioJob
+            ? [
+                {
+                  label: "Stop preparation",
+                  tone: "danger" as const,
+                  onPress: stopAudioPreparation,
+                },
+              ]
+            : []),
+        ]}
+        onClose={() => setOptionsOpen(false)}
+        title="Preparation"
+        visible={optionsOpen}
+      />
 
       {hasActiveJob ? (
         <View style={styles.footer}>
