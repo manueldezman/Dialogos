@@ -472,8 +472,9 @@ function NarrationPlayer({
     paragraphs,
     context: {
       title: document.title,
-      sectionTitle:
-        sectionPosition >= 0 ? sections[sectionPosition].title : null,
+      sectionTitle: isAudiobook
+        ? (chapterEntries[currentChapterIndex]?.title ?? null)
+        : (sections[sectionPosition]?.title ?? null),
       paragraphText: current?.meta?.text ?? "",
       paragraphIndex: index,
       totalParagraphs: total,
