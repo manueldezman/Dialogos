@@ -22,11 +22,11 @@ export function ProgressBar({ percent }: ProgressBarProps) {
 
 const styles = StyleSheet.create({
   track: {
-    height: 8,
+    height: 4,
     width: "100%",
     borderRadius: radii.pill,
     overflow: "hidden",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.line,
   },
   fill: {
     height: "100%",

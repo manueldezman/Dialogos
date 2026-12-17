@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { colors, radii, spacing } from "@/theme";
+import { colors, fonts, radii, spacing } from "@/theme";
 
 type PrimaryButtonProps = {
   label: string;
@@ -32,22 +32,22 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
+    minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radii.pill,
     backgroundColor: colors.accent,
     paddingHorizontal: spacing.lg,
-    paddingVertical: 14,
   },
   buttonPressed: {
-    opacity: 0.82,
+    opacity: 0.85,
   },
   buttonDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   label: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.surface,
+    fontFamily: fonts.uiMedium,
+    fontSize: 15,
+    color: colors.accentInk,
   },
 });

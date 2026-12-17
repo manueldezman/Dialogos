@@ -42,7 +42,7 @@ import {
   saveReadingProgress,
 } from "@/preparation/progress";
 import { documentSections } from "@/preparation/sections";
-import { colors, radii, spacing } from "@/theme";
+import { colors, fonts, radii, spacing } from "@/theme";
 
 type LoadedParagraph = {
   index: number;
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     fontWeight: "700",
     color: colors.text,
-    fontFamily: "serif",
+    fontFamily: fonts.display,
   },
   documentMeta: {
     fontSize: 14,
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     fontWeight: "700",
     color: colors.text,
-    fontFamily: "serif",
+    fontFamily: fonts.display,
   },
   playerMeta: {
     fontSize: 13,

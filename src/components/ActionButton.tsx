@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { colors, radii } from "@/theme";
+import { colors, fonts, radii } from "@/theme";
 
-type ActionButtonVariant = "primary" | "secondary" | "danger";
+type ActionButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 type ActionButtonProps = {
   label: string;
@@ -19,6 +19,7 @@ export function ActionButton({
 }: ActionButtonProps) {
   const primary = variant === "primary";
   const danger = variant === "danger";
+  const ghost = variant === "ghost";
 
   return (
     <Pressable
@@ -28,6 +29,7 @@ export function ActionButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        ghost ? styles.ghostButton : null,
         danger ? styles.dangerButton : null,
         primary ? styles.primaryButton : null,
         pressed && !disabled && styles.pressed,
@@ -37,6 +39,7 @@ export function ActionButton({
       <Text
         style={[
           styles.label,
+          ghost ? styles.ghostLabel : null,
           danger ? styles.dangerLabel : null,
           primary ? styles.primaryLabel : null,
         ]}
@@ -49,14 +52,18 @@ export function ActionButton({
 
 const styles = StyleSheet.create({
   button: {
+    minHeight: 42,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radii.pill,
-    borderColor: colors.accent,
+    borderColor: colors.line,
     borderWidth: 1,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    backgroundColor: colors.raised,
+    paddingHorizontal: 18,
+  },
+  ghostButton: {
+    borderColor: "transparent",
+    backgroundColor: "transparent",
   },
   primaryButton: {
     borderColor: colors.accent,
@@ -64,21 +71,24 @@ const styles = StyleSheet.create({
   },
   dangerButton: {
     borderColor: colors.danger,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.dangerSoft,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.8,
   },
   disabled: {
-    opacity: 0.45,
+    opacity: 0.4,
   },
   label: {
+    fontFamily: fonts.uiMedium,
     fontSize: 14,
-    fontWeight: "700",
-    color: colors.accent,
+    color: colors.ink,
+  },
+  ghostLabel: {
+    color: colors.muted,
   },
   primaryLabel: {
-    color: colors.surface,
+    color: colors.accentInk,
   },
   dangerLabel: {
     color: colors.danger,

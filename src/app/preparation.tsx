@@ -14,7 +14,7 @@ import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { colors, spacing } from "@/theme";
+import { colors, fonts, spacing } from "@/theme";
 
 const waitingStages = [
   "Document processing and text",
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     fontWeight: "700",
     color: colors.text,
-    fontFamily: "serif",
+    fontFamily: fonts.display,
   },
   progressMessage: {
     fontSize: 14,
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     fontWeight: "700",
     color: colors.text,
-    fontFamily: "serif",
+    fontFamily: fonts.display,
   },
   documentMeta: {
     fontSize: 14,

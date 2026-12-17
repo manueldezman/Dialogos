@@ -12,16 +12,23 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
-import { colors, spacing } from "@/theme";
+import { colors, fonts, spacing } from "@/theme";
 
 type ScreenProps = {
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  hideHeader?: boolean;
   children: ReactNode;
 };
 
-export function Screen({ title, subtitle, onBack, children }: ScreenProps) {
+export function Screen({
+  title,
+  subtitle,
+  onBack,
+  hideHeader = false,
+  children,
+}: ScreenProps) {
   const keyboardPadding = useKeyboardPadding();
 
   useFocusEffect(
@@ -51,18 +58,22 @@ export function Screen({ title, subtitle, onBack, children }: ScreenProps) {
               onPress={onBack}
               style={styles.backButton}
             >
-              <Ionicons
-                color={colors.accent}
-                name="chevron-back"
-                size={18}
-              />
+              <Ionicons color={colors.accent} name="chevron-back" size={18} />
               <Text style={styles.backText}>Back to Library</Text>
             </Pressable>
           ) : null}
-          <Text style={styles.brand}>DIALOGOS</Text>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          <View style={styles.body}>{children}</View>
+          {hideHeader ? null : (
+            <>
+              <Text style={styles.brand}>DIALOGOS</Text>
+              <Text style={styles.title}>{title}</Text>
+              {subtitle ? (
+                <Text style={styles.subtitle}>{subtitle}</Text>
+              ) : null}
+            </>
+          )}
+          <View style={[styles.body, hideHeader && styles.bodyFlush]}>
+            {children}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -92,33 +103,38 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   backText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontFamily: fonts.uiMedium,
+    fontSize: 14,
     color: colors.accent,
   },
   brand: {
     marginTop: spacing.md,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 2.4,
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
     color: colors.accent,
   },
   title: {
     marginTop: spacing.sm,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: "serif",
+    fontFamily: fonts.displayLight,
+    fontSize: 38,
+    lineHeight: 41,
+    letterSpacing: -1.1,
+    color: colors.ink,
   },
   subtitle: {
     marginTop: spacing.sm,
-    fontSize: 16,
-    lineHeight: 24,
+    fontFamily: fonts.ui,
+    fontSize: 14,
+    lineHeight: 21,
     color: colors.muted,
   },
   body: {
     marginTop: spacing.lg,
     gap: spacing.md,
+  },
+  bodyFlush: {
+    marginTop: 0,
   },
 });

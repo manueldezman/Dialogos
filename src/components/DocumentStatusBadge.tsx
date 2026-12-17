@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { documentStatusLabel } from "@/documents/format";
 import type { DocumentStatus } from "@/documents/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, fonts, radii } from "@/theme";
 
 type DocumentStatusBadgeProps = {
   status: DocumentStatus;
@@ -21,24 +21,32 @@ export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
     status === "extraction_failed" ||
     status === "audio_failed" ||
     status === "timestamps_failed";
+  const tone = isReady
+    ? styles.readyBadge
+    : isWorking
+      ? styles.workingBadge
+      : isFailed
+        ? styles.failedBadge
+        : null;
+  const labelTone = isReady
+    ? styles.readyLabel
+    : isWorking
+      ? styles.workingLabel
+      : isFailed
+        ? styles.failedLabel
+        : null;
 
   return (
-    <View
-      style={[
-        styles.badge,
-        isReady ? styles.readyBadge : null,
-        isWorking ? styles.workingBadge : null,
-        isFailed ? styles.failedBadge : null,
-      ]}
-    >
-      <Text
+    <View style={[styles.badge, tone]}>
+      <View
         style={[
-          styles.label,
-          isReady ? styles.readyLabel : null,
-          isWorking ? styles.workingLabel : null,
-          isFailed ? styles.failedLabel : null,
+          styles.dot,
+          isReady ? styles.readyDot : null,
+          isWorking ? styles.workingDot : null,
+          isFailed ? styles.failedDot : null,
         ]}
-      >
+      />
+      <Text style={[styles.label, labelTone]}>
         {documentStatusLabel(status)}
       </Text>
     </View>
@@ -48,10 +56,28 @@ export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 24,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    backgroundColor: colors.raised,
+    paddingHorizontal: 10,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.muted,
+  },
+  readyDot: {
+    backgroundColor: colors.accent,
+  },
+  workingDot: {
+    backgroundColor: colors.accent,
+  },
+  failedDot: {
+    backgroundColor: colors.danger,
   },
   readyBadge: {
     backgroundColor: colors.accentSoft,
@@ -63,8 +89,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
   },
   label: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
     color: colors.muted,
   },
   readyLabel: {

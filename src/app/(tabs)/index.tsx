@@ -1,32 +1,34 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
-import { Card } from "@/components/Card";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
+import { SearchField } from "@/components/SearchField";
+import { SectionLabel } from "@/components/SectionLabel";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { availableStorageBytes } from "@/documents/files";
 import {
   formatBytes,
   formatDocumentCount,
   formatDuration,
 } from "@/documents/format";
-import { availableStorageBytes } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, fonts, radii, spacing } from "@/theme";
 
 const introPoints = [
-  "Import a PDF. Dialogos keeps it on this phone for reading.",
-  "Listen to a cloned voice narrate the document with word highlighting.",
-  "Ask questions about any part of the document, then return to the exact word.",
+  "Import a PDF, an EPUB, or an audiobook. Dialogos keeps it on this phone.",
+  "Read the original document or listen to it in a cloned voice.",
+  "Ask about any part of it, by voice or in writing.",
 ];
 
 function documentMeta(document: StoredDocument) {
@@ -64,7 +66,21 @@ function documentMeta(document: StoredDocument) {
     return document.fileName;
   }
 
-  return parts.join(", ");
+  return parts.join(" · ");
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+
+  if (hour < 12) {
+    return "Good morning";
+  }
+
+  if (hour < 18) {
+    return "Good afternoon";
+  }
+
+  return "Good evening";
 }
 
 export default function LibraryScreen() {
@@ -92,16 +108,16 @@ export default function LibraryScreen() {
     return (
       <Screen
         title="Welcome to Dialogos"
-        subtitle="Turn PDF documents into narrated reading with a cloned voice."
+        subtitle="Read, listen, and ask about the documents on your phone."
       >
-        <Card style={styles.introCard}>
+        <View style={styles.introCard}>
           {introPoints.map((point, index) => (
             <View key={point} style={styles.pointRow}>
               <Text style={styles.pointNumber}>{index + 1}</Text>
               <Text style={styles.pointText}>{point}</Text>
             </View>
           ))}
-        </Card>
+        </View>
         <PrimaryButton
           label="Open Library"
           onPress={() => updatePreferences({ hasSeenIntro: true })}
@@ -134,7 +150,7 @@ export default function LibraryScreen() {
       setError(
         importError instanceof Error
           ? importError.message
-          : "Dialogos could not import the PDF. Try again.",
+          : "Dialogos could not import the file. Try again.",
       );
     }
   }
@@ -205,31 +221,59 @@ export default function LibraryScreen() {
   }
 
   return (
-    <Screen
-      title="Library"
-      subtitle="Your imported documents stay on this phone."
-    >
-      <PrimaryButton
-        label={
-          isImporting
-            ? "Choosing PDF..."
-            : activeJob
-              ? "Extraction in progress"
-              : activeAudioJob
-                ? "Audio preparation running"
-                : "Import PDF"
-        }
-        disabled={busy}
-        onPress={() => void handleImport()}
-      />
-      <Text style={styles.importNote}>
-        PDF files stay on this phone. The extraction tools load from the
-        internet.
+    <Screen title="Library" hideHeader>
+      <View style={styles.topline}>
+        <Text style={styles.eyebrow}>{greeting()}</Text>
+        <View style={styles.topright}>
+          <Text style={styles.docsCount}>
+            {documents.length} {documents.length === 1 ? "DOC" : "DOCS"}
+          </Text>
+          <Pressable
+            accessibilityLabel="Import document"
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void handleImport()}
+            style={({ pressed }) => [
+              styles.importButton,
+              pressed && styles.pressed,
+              busy && styles.disabled,
+            ]}
+          >
+            <Ionicons
+              color={colors.ink}
+              name={isImporting ? "hourglass-outline" : "add"}
+              size={18}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <Text style={styles.hero}>Your library,</Text>
+      <Text style={[styles.hero, styles.heroSecond]}>
+        {documents.length > 0 ? "read aloud." : "ready to listen."}
+      </Text>
+      <Text style={styles.lead}>
+        Import a document, read the original, or listen in a cloned voice.
+        Everything stays on this phone.
       </Text>
 
+      {documents.length > 0 ? (
+        <View style={styles.search}>
+          <SearchField
+            onChangeText={setQuery}
+            placeholder="Search documents by title"
+            value={query}
+          />
+        </View>
+      ) : null}
+
+      {error ? (
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      ) : null}
+
       {activeJob ? (
-        <Card style={styles.activeCard}>
-          <Text style={styles.cardEyebrow}>EXTRACTING DOCUMENT</Text>
+        <View style={styles.activeCard}>
+          <Text style={styles.cardEyebrow}>Extracting document</Text>
           <Text style={styles.activeTitle}>{activeJob.title}</Text>
           <Text style={styles.progressMessage}>{activeJob.message}</Text>
           <ProgressBar percent={activeJob.percent} />
@@ -247,12 +291,16 @@ export default function LibraryScreen() {
               onPress={() => router.push("/preparation")}
             />
           </View>
-        </Card>
+        </View>
       ) : null}
 
       {activeAudioJob ? (
-        <Card style={styles.activeCard}>
-          <Text style={styles.cardEyebrow}>PREPARING AUDIO</Text>
+        <View style={styles.activeCard}>
+          <Text style={styles.cardEyebrow}>
+            {activeAudioJob.stage === "audio"
+              ? "Preparing audio"
+              : "Matching words"}
+          </Text>
           <Text style={styles.activeTitle}>{activeAudioJob.title}</Text>
           <Text style={styles.progressMessage}>{activeAudioJob.message}</Text>
           <ProgressBar percent={activeAudioJob.percent} />
@@ -285,60 +333,29 @@ export default function LibraryScreen() {
               onPress={stopAudioPreparation}
             />
           </View>
-        </Card>
-      ) : null}
-
-      {error ? (
-        <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      ) : null}
-
-      <Card style={styles.storageCard}>
-        <View style={styles.storageRow}>
-          <Text style={styles.storageLabel}>Total storage used</Text>
-          <Text style={styles.storageValue}>
-            {formatBytes(totalStorageBytes)}
-          </Text>
         </View>
-        <Text style={styles.storageNote}>
-          {formatDocumentCount(documents.length)} in the library
-        </Text>
-        {freeBytes > 0 ? (
-          <Text style={styles.storageNote}>
-            {formatBytes(freeBytes)} free on this phone
-          </Text>
-        ) : null}
-      </Card>
-
-      {documents.length > 0 ? (
-        <TextInput
-          autoCapitalize="none"
-          autoCorrect={false}
-          onChangeText={setQuery}
-          placeholder="Search by title"
-          placeholderTextColor={colors.muted}
-          selectionColor={colors.accent}
-          style={styles.searchInput}
-          value={query}
-        />
       ) : null}
+
+      <View style={styles.section}>
+        <SectionLabel label="Recent documents" />
+      </View>
 
       {documents.length === 0 ? (
-        <Card>
-          <Text style={styles.cardTitle}>No documents yet</Text>
-          <Text style={styles.cardText}>
-            Import a PDF to read it here. Dialogos supports text PDFs and
-            scanned PDFs.
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No documents yet</Text>
+          <Text style={styles.emptyText}>
+            Tap the plus button to import a PDF, an EPUB, or an audiobook.
           </Text>
-        </Card>
+        </View>
       ) : null}
 
       {documents.length > 0 && visibleDocuments.length === 0 ? (
-        <Card>
-          <Text style={styles.cardTitle}>No matching documents</Text>
-          <Text style={styles.cardText}>
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No matching documents</Text>
+          <Text style={styles.emptyText}>
             Try a different title in the search field.
           </Text>
-        </Card>
+        </View>
       ) : null}
 
       {visibleDocuments.map((document) => {
@@ -354,32 +371,37 @@ export default function LibraryScreen() {
           document.status === "preparing_timestamps";
 
         return (
-          <Card key={document.id} style={styles.documentCard}>
-            <View style={styles.documentHeader}>
-              <Text style={styles.documentTitle}>{document.title}</Text>
-              <DocumentStatusBadge status={document.status} />
+          <View key={document.id} style={styles.documentCard}>
+            <View style={styles.documentMain}>
+              <View style={styles.cover}>
+                <Text style={styles.coverType}>PDF</Text>
+                <View style={styles.coverRule} />
+                <Text numberOfLines={3} style={styles.coverTitle}>
+                  {document.title}
+                </Text>
+              </View>
+              <View style={styles.documentInfo}>
+                <Text numberOfLines={2} style={styles.documentTitle}>
+                  {document.title}
+                </Text>
+                <Text style={styles.documentMeta}>
+                  {documentMeta(document)}
+                </Text>
+                <Text style={styles.documentMeta}>
+                  {formatBytes(storageSizes[document.id] ?? 0)} on this phone
+                </Text>
+                <DocumentStatusBadge status={document.status} />
+              </View>
             </View>
-            <Text style={styles.documentMeta}>{documentMeta(document)}</Text>
-            <Text style={styles.documentStorage}>
-              Storage {formatBytes(storageSizes[document.id] ?? 0)}
-            </Text>
 
             {(failed || needsResume || matchingFailed) &&
             document.errorMessage ? (
               <Text style={styles.documentError}>{document.errorMessage}</Text>
             ) : null}
 
-            {extracting ? (
+            {extracting || preparing ? (
               <Text style={styles.documentNote}>
-                Extraction is in progress. Open Preparation to see the stage
-                details.
-              </Text>
-            ) : null}
-
-            {preparing ? (
-              <Text style={styles.documentNote}>
-                Preparation is in progress. Open Preparation to see the
-                progress.
+                Preparation is in progress. Open Preparation to see the stage.
               </Text>
             ) : null}
 
@@ -388,7 +410,6 @@ export default function LibraryScreen() {
                 {readable ? (
                   <ActionButton
                     label="Open"
-                    variant="primary"
                     onPress={() => handleOpen(document)}
                   />
                 ) : null}
@@ -423,7 +444,6 @@ export default function LibraryScreen() {
                 {failed ? (
                   <ActionButton
                     label="Retry"
-                    variant="primary"
                     disabled={busy}
                     onPress={() => void handleRetry(document.id)}
                   />
@@ -437,21 +457,247 @@ export default function LibraryScreen() {
                 )}
               </View>
             ) : null}
-          </Card>
+          </View>
         );
       })}
 
-      {documents.length > 0 ? (
-        <Text style={styles.note}>
-          Dialogos keeps the PDF and its extracted text on this phone. Audio
-          preparation sends paragraph text to your laptop TTS server.
+      <View style={styles.footer}>
+        <Text style={styles.footerLabel}>On this device</Text>
+        <Text style={styles.footerValue}>
+          {formatDocumentCount(documents.length)} ·{" "}
+          {formatBytes(totalStorageBytes)} used
+          {freeBytes > 0 ? ` · ${formatBytes(freeBytes)} free` : ""}
         </Text>
-      ) : null}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  topline: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm2,
+  },
+  eyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  topright: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+  },
+  docsCount: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    color: colors.faint,
+  },
+  importButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  hero: {
+    fontFamily: fonts.displayLight,
+    fontSize: 42,
+    lineHeight: 43,
+    letterSpacing: -1.26,
+    color: colors.ink,
+  },
+  heroSecond: {
+    color: colors.muted,
+  },
+  lead: {
+    marginTop: spacing.sm2,
+    maxWidth: 340,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.muted,
+  },
+  search: {
+    marginTop: spacing.md,
+  },
+  activeCard: {
+    marginTop: spacing.md,
+    gap: spacing.sm,
+    borderRadius: radii.lg,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+  },
+  cardEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  activeTitle: {
+    fontFamily: fonts.display,
+    fontSize: 21,
+    lineHeight: 26,
+    color: colors.ink,
+  },
+  progressMessage: {
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.ink,
+  },
+  progressFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  progressDetail: {
+    flex: 1,
+    fontFamily: fonts.mono,
+    fontSize: 10.5,
+    color: colors.muted,
+  },
+  progressPercent: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10.5,
+    color: colors.accent,
+  },
+  actions: {
+    marginTop: spacing.xs,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  section: {
+    marginTop: spacing.lg,
+  },
+  emptyCard: {
+    marginTop: spacing.sm,
+    gap: spacing.xs,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.md2,
+  },
+  emptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    color: colors.ink,
+  },
+  emptyText: {
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.muted,
+  },
+  documentCard: {
+    marginTop: spacing.sm2,
+    gap: spacing.sm,
+    borderRadius: radii.lg,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+  },
+  documentMain: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm2,
+  },
+  cover: {
+    width: 42,
+    height: 54,
+    borderRadius: 5,
+    overflow: "hidden",
+    justifyContent: "space-between",
+    backgroundColor: colors.accent,
+    padding: 6,
+  },
+  coverType: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 6.5,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.accentInk,
+  },
+  coverRule: {
+    height: 1,
+    backgroundColor: colors.accentInk,
+    opacity: 0.35,
+  },
+  coverTitle: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 7.5,
+    lineHeight: 8,
+    color: colors.accentInk,
+  },
+  documentInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  documentTitle: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  documentMeta: {
+    fontFamily: fonts.mono,
+    fontSize: 9.5,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  documentError: {
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: colors.danger,
+  },
+  documentNote: {
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: colors.muted,
+  },
+  footer: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    gap: spacing.xs,
+  },
+  footerLabel: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  footerValue: {
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    color: colors.muted,
+  },
   introCard: {
     gap: spacing.md,
   },
@@ -467,153 +713,23 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     textAlign: "center",
     lineHeight: 28,
-    fontSize: 14,
-    fontWeight: "700",
+    fontFamily: fonts.monoMedium,
+    fontSize: 12,
     color: colors.accent,
     backgroundColor: colors.accentSoft,
   },
   pointText: {
     flex: 1,
-    fontSize: 16,
-    lineHeight: 24,
-    color: colors.text,
+    fontFamily: fonts.ui,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.ink,
   },
   note: {
     textAlign: "center",
-    fontSize: 13,
-    lineHeight: 20,
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: colors.muted,
-  },
-  importNote: {
-    marginTop: -spacing.xs,
-    textAlign: "center",
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  cardText: {
-    marginTop: spacing.sm,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.muted,
-  },
-  activeCard: {
-    gap: spacing.sm,
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  cardEyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    color: colors.accent,
-  },
-  activeTitle: {
-    fontSize: 20,
-    lineHeight: 27,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  progressMessage: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.text,
-  },
-  progressFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  progressDetail: {
-    flex: 1,
-    fontSize: 13,
-    color: colors.muted,
-  },
-  progressPercent: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.accent,
-  },
-  storageCard: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  storageRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  storageLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  storageValue: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.accent,
-  },
-  storageNote: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    color: colors.muted,
-  },
-  searchInput: {
-    borderRadius: radii.pill,
-    borderColor: colors.border,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.text,
-  },
-  documentCard: {
-    gap: spacing.sm,
-  },
-  documentHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-  },
-  documentTitle: {
-    flex: 1,
-    fontSize: 19,
-    lineHeight: 26,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: "serif",
-  },
-  documentMeta: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  documentStorage: {
-    fontSize: 13,
-    color: colors.muted,
-  },
-  documentError: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.danger,
-  },
-  documentNote: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  actions: {
-    marginTop: spacing.xs,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
   },
 });

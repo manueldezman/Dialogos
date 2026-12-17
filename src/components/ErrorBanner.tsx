@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radii, spacing } from "@/theme";
+import { colors, fonts, radii, spacing } from "@/theme";
 
 type ErrorBannerProps = {
   message: string;
@@ -37,8 +37,9 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 21,
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.danger,
   },
   dismiss: {
@@ -48,8 +49,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   dismissLabel: {
-    fontSize: 14,
-    fontWeight: "700",
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
     color: colors.danger,
     textDecorationLine: "underline",
   },

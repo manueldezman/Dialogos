@@ -18,6 +18,9 @@ export type Preferences = {
   conversationVoiceId: string;
   ttsServerUrl: string;
   deepgramApiKey: string;
+  explainServerUrl: string;
+  explainModel: string;
+  explainApiKey: string;
   hasSeenIntro: boolean;
 };
 
@@ -27,6 +30,9 @@ export const defaultPreferences: Preferences = {
   conversationVoiceId: "",
   ttsServerUrl: "",
   deepgramApiKey: "",
+  explainServerUrl: "https://openrouter.ai/api/v1",
+  explainModel: "",
+  explainApiKey: "",
   hasSeenIntro: false,
 };
 
@@ -75,6 +81,18 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.deepgramApiKey === "string"
         ? value.deepgramApiKey
         : defaultPreferences.deepgramApiKey,
+    explainServerUrl:
+      typeof value.explainServerUrl === "string"
+        ? value.explainServerUrl
+        : defaultPreferences.explainServerUrl,
+    explainModel:
+      typeof value.explainModel === "string"
+        ? value.explainModel
+        : defaultPreferences.explainModel,
+    explainApiKey:
+      typeof value.explainApiKey === "string"
+        ? value.explainApiKey
+        : defaultPreferences.explainApiKey,
     hasSeenIntro:
       typeof value.hasSeenIntro === "boolean"
         ? value.hasSeenIntro

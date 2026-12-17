@@ -1,26 +1,62 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Clipboard from "expo-clipboard";
 import { Link, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
+import {
+  AgentAudioWebView,
+  type AgentAudioEngineHandle,
+} from "@/conversation/AgentAudioWebView";
+import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
-import { readSourcePdfBase64 } from "@/documents/files";
+import { usePreferences } from "@/context/PreferencesContext";
+import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
-import { isDocumentReadable } from "@/documents/types";
-import { PdfViewer } from "@/pdf/PdfViewer";
-import { colors, spacing } from "@/theme";
+import { explainPassage, type ExplainLevel } from "@/explain/explainClient";
+import {
+  PdfViewer,
+  type PdfOutlineItem,
+  type PdfSelection,
+  type PdfViewerHandle,
+} from "@/pdf/PdfViewer";
+import {
+  splitMarkdownIntoParagraphs,
+  type NarrationParagraph,
+} from "@/preparation/paragraphs";
+import { colors, fonts, spacing } from "@/theme";
 
 type LoadedPdf = {
   documentId: string;
   base64: string | null;
   error: string | null;
+};
+
+type ExplainState = {
+  open: boolean;
+  loading: boolean;
+  level: ExplainLevel;
+  answer: string | null;
+  error: string | null;
+};
+
+const CLOSED_EXPLAIN: ExplainState = {
+  open: false,
+  loading: false,
+  level: "normal",
+  answer: null,
+  error: null,
 };
 
 function readerSubtitle(document: StoredDocument) {
@@ -40,7 +76,38 @@ function readerSubtitle(document: StoredDocument) {
     );
   }
 
-  return parts.length > 0 ? parts.join(", ") : "Original PDF from this phone.";
+  return parts.length > 0 ? parts.join(" · ") : "Original document";
+}
+
+function surroundingContext(
+  selectionText: string,
+  paragraphs: NarrationParagraph[],
+) {
+  const needle = selectionText.slice(0, 80).toLowerCase();
+  const position = paragraphs.findIndex((paragraph) =>
+    paragraph.text.toLowerCase().includes(needle),
+  );
+
+  if (position < 0) {
+    return "";
+  }
+
+  return paragraphs
+    .slice(Math.max(0, position - 2), position + 3)
+    .map((paragraph) => paragraph.text)
+    .join("\n\n");
+}
+
+function selectionParagraphIndex(
+  selectionText: string,
+  paragraphs: NarrationParagraph[],
+) {
+  const needle = selectionText.slice(0, 80).toLowerCase();
+  const position = paragraphs.findIndex((paragraph) =>
+    paragraph.text.toLowerCase().includes(needle),
+  );
+
+  return position >= 0 ? paragraphs[position].index : 1;
 }
 
 export default function ReaderScreen() {
@@ -52,11 +119,21 @@ export default function ReaderScreen() {
     ? rawDocumentId[0]
     : rawDocumentId;
   const { documents } = useDocuments();
+  const { preferences } = usePreferences();
   const document = documentId
     ? documents.find((item) => item.id === documentId)
     : undefined;
-  const readyToRead = document ? isDocumentReadable(document.status) : false;
+  const readyToRead = Boolean(document) && document?.status !== "extracting";
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
+  const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
+  const [outline, setOutline] = useState<PdfOutlineItem[]>([]);
+  const [selection, setSelection] = useState<PdfSelection | null>(null);
+  const [explain, setExplain] = useState<ExplainState>(CLOSED_EXPLAIN);
+  const [askOpen, setAskOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const pdfRef = useRef<PdfViewerHandle>(null);
+  const explainAbortRef = useRef<AbortController | null>(null);
+  const audioEngineRef = useRef<AgentAudioEngineHandle>(null);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +168,28 @@ export default function ReaderScreen() {
     };
   }, [documentId, readyToRead]);
 
+  useEffect(() => {
+    let active = true;
+
+    if (!documentId || !readyToRead) {
+      return () => {
+        active = false;
+      };
+    }
+
+    readMarkdown(documentId)
+      .then((markdown) => {
+        if (active) {
+          setParagraphs(splitMarkdownIntoParagraphs(markdown));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [documentId, readyToRead]);
+
   const currentLoaded = loaded?.documentId === documentId ? loaded : null;
   const loading = Boolean(readyToRead && documentId && !currentLoaded);
   const base64 = currentLoaded?.base64 ?? null;
@@ -98,20 +197,153 @@ export default function ReaderScreen() {
   const title = document?.title ?? "Reader";
   const subtitle = document
     ? readerSubtitle(document)
-    : "Read the original PDF and follow the narrated highlight.";
+    : "Read the document and ask about any part of it.";
+
+  const handleListeningChange = useCallback(() => undefined, []);
+
+  const selectionForContext = selection?.text ?? "";
+  const conversation = useVoiceConversation({
+    document: document ?? {
+      id: "",
+      title: "",
+      fileName: "",
+      status: "markdown_ready",
+      createdAt: 0,
+      updatedAt: 0,
+      lastOpenedAt: null,
+      pageCount: null,
+      wordCount: null,
+      ocrPageCount: null,
+      markdownBytes: 0,
+      audioParagraphCount: null,
+      audioParagraphsReady: null,
+      errorMessage: null,
+    },
+    paragraphs,
+    context: {
+      title,
+      sectionTitle: null,
+      paragraphText: selectionForContext,
+      paragraphIndex: selectionParagraphIndex(selectionForContext, paragraphs),
+      totalParagraphs: Math.max(1, paragraphs.length),
+    },
+    apiKey: preferences.deepgramApiKey,
+    voiceId: preferences.conversationVoiceId,
+    audioEngineRef,
+    onListeningChange: handleListeningChange,
+  });
+
+  function handleSelection(next: PdfSelection) {
+    setSelection(next);
+    setExplain(CLOSED_EXPLAIN);
+    setAskOpen(false);
+    setOutlineOpen(false);
+  }
+
+  function closeSelection() {
+    setSelection(null);
+    setExplain(CLOSED_EXPLAIN);
+    pdfRef.current?.clearFocus();
+    pdfRef.current?.clearSelection();
+  }
+
+  function closeAsk() {
+    conversation.stop();
+    setAskOpen(false);
+  }
+
+  async function handleExplain(level: ExplainLevel) {
+    if (!selection) {
+      return;
+    }
+
+    explainAbortRef.current?.abort();
+    const controller = new AbortController();
+    explainAbortRef.current = controller;
+    setExplain({ open: true, loading: true, level, answer: null, error: null });
+
+    try {
+      const answer = await explainPassage({
+        serverUrl: preferences.explainServerUrl,
+        apiKey: preferences.explainApiKey,
+        model: preferences.explainModel,
+        title,
+        passage: selection.text,
+        context: surroundingContext(selection.text, paragraphs),
+        level,
+        signal: controller.signal,
+      });
+      setExplain({ open: true, loading: false, level, answer, error: null });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setExplain({
+        open: true,
+        loading: false,
+        level,
+        answer: null,
+        error:
+          error instanceof Error && error.message
+            ? error.message
+            : "Dialogos could not explain this passage. Try again.",
+      });
+    }
+  }
+
+  async function handleAsk() {
+    setExplain(CLOSED_EXPLAIN);
+    setAskOpen(true);
+    await conversation.start();
+  }
+
+  const explainText = explain.answer ?? "";
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
-      <View style={styles.header}>
-        <Text style={styles.brand}>DIALOGOS</Text>
-        <Text numberOfLines={2} style={styles.title}>
-          {title}
-        </Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+      <View style={styles.appBar}>
+        <Pressable
+          accessibilityLabel="Table of contents"
+          accessibilityRole="button"
+          hitSlop={10}
+          onPress={() => setOutlineOpen((open) => !open)}
+          style={styles.iconButton}
+        >
+          <Ionicons color={colors.ink} name="list" size={19} />
+        </Pressable>
+        <View style={styles.appBarCenter}>
+          <Text numberOfLines={1} style={styles.appBarTitle}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={styles.appBarMeta}>
+            {subtitle}
+          </Text>
+        </View>
+        <View style={styles.appBarRight}>
+          {selection ? (
+            <Pressable
+              accessibilityLabel="Clear selection"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={closeSelection}
+              style={styles.iconButton}
+            >
+              <Ionicons color={colors.muted} name="close" size={19} />
+            </Pressable>
+          ) : (
+            <View style={styles.iconButton} />
+          )}
+        </View>
       </View>
 
       {readyToRead && !loading && !loadError && base64 ? (
-        <PdfViewer base64={base64} />
+        <PdfViewer
+          ref={pdfRef}
+          base64={base64}
+          onOutline={setOutline}
+          onSelection={handleSelection}
+        />
       ) : (
         <ScrollView
           contentContainerStyle={styles.messageContent}
@@ -121,7 +353,7 @@ export default function ReaderScreen() {
             <Card>
               <Text style={styles.cardTitle}>No document open</Text>
               <Text style={styles.cardText}>
-                Open a document from the Library to read its PDF.
+                Open a document from the Library to read it.
               </Text>
               <Link href="/" style={styles.link}>
                 Go to Library
@@ -155,23 +387,10 @@ export default function ReaderScreen() {
             </Card>
           ) : null}
 
-          {document?.status === "extraction_failed" ? (
-            <Card>
-              <Text style={styles.cardTitle}>Extraction failed</Text>
-              <Text style={styles.cardText}>
-                {document.errorMessage ??
-                  "Dialogos could not finish this document. Retry extraction from the Library or Preparation."}
-              </Text>
-              <Link href="/preparation" style={styles.link}>
-                Go to Preparation
-              </Link>
-            </Card>
-          ) : null}
-
           {readyToRead && loading ? (
             <Card style={styles.loadingCard}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={styles.loadingText}>Loading PDF</Text>
+              <Text style={styles.loadingText}>Loading document</Text>
             </Card>
           ) : null}
 
@@ -186,6 +405,236 @@ export default function ReaderScreen() {
           ) : null}
         </ScrollView>
       )}
+
+      {selection ? (
+        <View style={styles.selectionCard}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetMeta}>
+              {selection.text.split(/\\s+/).length} words selected
+              {selection.page > 0 ? ` · page ${selection.page}` : ""}
+            </Text>
+            <Pressable
+              accessibilityLabel="Close selection actions"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={closeSelection}
+            >
+              <Ionicons color={colors.muted} name="close-circle" size={20} />
+            </Pressable>
+          </View>
+          <Text numberOfLines={3} style={styles.selectionQuote}>
+            {selection.text}
+          </Text>
+          <View style={styles.sheetActions}>
+            <ActionButton
+              label="Explain"
+              variant="primary"
+              onPress={() => void handleExplain("normal")}
+            />
+            <ActionButton label="Ask" onPress={() => void handleAsk()} />
+            <ActionButton
+              label="Copy"
+              variant="ghost"
+              onPress={() => void Clipboard.setStringAsync(selection.text)}
+            />
+            <ActionButton
+              label="Share"
+              variant="ghost"
+              onPress={() => void Share.share({ message: selection.text })}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {explain.open ? (
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <View style={styles.sheetHeading}>
+              <Text style={styles.sheetEyebrow}>Explain · silent</Text>
+              <Text style={styles.sheetTitle}>In context</Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close explanation"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => setExplain(CLOSED_EXPLAIN)}
+            >
+              <Ionicons color={colors.muted} name="close" size={22} />
+            </Pressable>
+          </View>
+
+          <View style={styles.quoteCard}>
+            <Text style={styles.quoteMeta}>
+              You highlighted
+              {selection?.page ? ` · p.${selection.page}` : ""}
+            </Text>
+            <Text numberOfLines={4} style={styles.quoteText}>
+              {selection?.text}
+            </Text>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.explainScroll}
+          >
+            {explain.loading ? (
+              <View style={styles.explainLoading}>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={styles.loadingText}>Thinking</Text>
+              </View>
+            ) : explain.error ? (
+              <Text style={styles.errorText}>{explain.error}</Text>
+            ) : (
+              <Text style={styles.explainText}>{explainText}</Text>
+            )}
+          </ScrollView>
+
+          <View style={styles.sheetActions}>
+            <ActionButton
+              label="Simpler"
+              disabled={explain.loading}
+              onPress={() => void handleExplain("simpler")}
+            />
+            <ActionButton
+              label="Deeper"
+              disabled={explain.loading}
+              onPress={() => void handleExplain("deeper")}
+            />
+            <ActionButton
+              label="Ask about this"
+              onPress={() => void handleAsk()}
+            />
+            <ActionButton
+              label="Copy"
+              variant="ghost"
+              disabled={!explainText}
+              onPress={() => void Clipboard.setStringAsync(explainText)}
+            />
+            <ActionButton
+              label="Share"
+              variant="ghost"
+              disabled={!explainText}
+              onPress={() =>
+                void Share.share({
+                  message: `"${selection?.text ?? ""}"\\n\\n${explainText}`,
+                })
+              }
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {askOpen ? (
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <View style={styles.sheetHeading}>
+              <Text style={styles.sheetEyebrow}>Ask · voice</Text>
+              <Text style={styles.sheetTitle}>Talking it through</Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close voice conversation"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={closeAsk}
+            >
+              <Ionicons color={colors.muted} name="close" size={22} />
+            </Pressable>
+          </View>
+
+          <View style={styles.quoteCard}>
+            <Text style={styles.quoteMeta}>Pinned passage</Text>
+            <Text numberOfLines={2} style={styles.quoteText}>
+              {selection?.text ?? "Whole document"}
+            </Text>
+          </View>
+
+          <Text style={styles.askStatus}>
+            {conversation.status === "connecting"
+              ? "Connecting to the voice agent"
+              : conversation.status === "listening"
+                ? conversation.phase === "thinking"
+                  ? "Thinking"
+                  : conversation.phase === "speaking"
+                    ? "Dialogos is speaking"
+                    : "Listening"
+                : conversation.status === "error"
+                  ? (conversation.error ?? "The voice conversation failed.")
+                  : "Conversation ended"}
+          </Text>
+          <Text style={styles.privacyNote}>
+            Your speech and relevant document passages go to Deepgram.
+          </Text>
+
+          <View style={styles.sheetActions}>
+            <ActionButton
+              label="End conversation"
+              variant="danger"
+              onPress={closeAsk}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {outlineOpen ? (
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <View style={styles.sheetHeading}>
+              <Text style={styles.sheetEyebrow}>Contents</Text>
+              <Text style={styles.sheetTitle}>Chapters</Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close contents"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => setOutlineOpen(false)}
+            >
+              <Ionicons color={colors.muted} name="close" size={22} />
+            </Pressable>
+          </View>
+
+          {outline.length === 0 ? (
+            <Text style={styles.cardText}>
+              This PDF has no table of contents. Section headings still appear
+              in the Player.
+            </Text>
+          ) : (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.outlineScroll}
+            >
+              {outline.map((item, position) => (
+                <Pressable
+                  key={`${item.page}-${position}-${item.title}`}
+                  onPress={() => {
+                    pdfRef.current?.goToPage(item.page);
+                    setOutlineOpen(false);
+                  }}
+                  style={styles.outlineRow}
+                >
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.outlineTitle,
+                      item.level > 1 ? styles.outlineIndent : null,
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                  <Text style={styles.outlinePage}>{item.page}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      ) : null}
+
+      {conversation.active ? (
+        <AgentAudioWebView
+          ref={audioEngineRef}
+          onMicError={conversation.reportMicError}
+          onPcm={conversation.sendMicAudio}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -195,51 +644,62 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+  appBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  brand: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 2.4,
-    color: colors.accent,
+  iconButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
   },
-  title: {
-    marginTop: spacing.xs,
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: "700",
-    color: colors.text,
-    fontFamily: "serif",
+  appBarCenter: {
+    flex: 1,
+    alignItems: "center",
   },
-  subtitle: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
+  appBarTitle: {
+    fontFamily: fonts.display,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  appBarMeta: {
+    marginTop: 2,
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  appBarRight: {
+    width: 36,
+    alignItems: "center",
   },
   messageContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md2,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
+    fontFamily: fonts.display,
+    fontSize: 19,
+    color: colors.ink,
   },
   cardText: {
     marginTop: spacing.sm,
-    fontSize: 15,
-    lineHeight: 23,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 21,
     color: colors.muted,
   },
   link: {
     marginTop: spacing.md,
-    fontSize: 15,
-    fontWeight: "700",
+    fontFamily: fonts.uiMedium,
+    fontSize: 14,
     color: colors.accent,
     textDecorationLine: "underline",
   },
@@ -249,7 +709,168 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
   },
   loadingText: {
-    fontSize: 14,
+    fontFamily: fonts.ui,
+    fontSize: 13,
     color: colors.muted,
+  },
+  selectionCard: {
+    position: "absolute",
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.md,
+    gap: spacing.sm,
+    borderRadius: 20,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    padding: spacing.sm2,
+    shadowColor: "#000000",
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 12,
+  },
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    maxHeight: "78%",
+    gap: spacing.sm2,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    backgroundColor: colors.surface,
+    padding: spacing.md2,
+    paddingBottom: spacing.xl,
+    shadowColor: "#000000",
+    shadowOpacity: 0.5,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: -10 },
+    elevation: 16,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  sheetHeading: {
+    flex: 1,
+    gap: 2,
+  },
+  sheetEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  sheetTitle: {
+    fontFamily: fonts.display,
+    fontSize: 23,
+    lineHeight: 27,
+    color: colors.ink,
+  },
+  sheetMeta: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  sheetActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  selectionQuote: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  quoteCard: {
+    gap: spacing.xs,
+    borderRadius: 15,
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 2,
+    backgroundColor: colors.raised,
+    padding: spacing.sm2,
+  },
+  quoteMeta: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  quoteText: {
+    fontFamily: fonts.display,
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: colors.ink,
+  },
+  explainScroll: {
+    maxHeight: 220,
+  },
+  explainLoading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  explainText: {
+    fontFamily: fonts.display,
+    fontSize: 14.5,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  errorText: {
+    fontFamily: fonts.ui,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.danger,
+  },
+  askStatus: {
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    color: colors.ink,
+  },
+  privacyNote: {
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  outlineScroll: {
+    maxHeight: 380,
+  },
+  outlineRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.sm2,
+  },
+  outlineTitle: {
+    flex: 1,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: colors.ink,
+  },
+  outlineIndent: {
+    marginLeft: spacing.md,
+    color: colors.muted,
+  },
+  outlinePage: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.faint,
   },
 });

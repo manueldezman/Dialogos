@@ -13,11 +13,11 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
       html, body {
         margin: 0;
         padding: 0;
-        background: #EFE8DA;
+        background: #0E0E0C;
       }
       body {
         font-family: sans-serif;
-        color: #201C16;
+        color: #F4F0E6;
       }
       #viewer {
         width: 100%;
@@ -49,7 +49,35 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         padding: 24px;
         text-align: center;
         font-size: 14px;
-        color: #A33B2B;
+        color: #FF7A6B;
+      }
+      .textLayer {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        line-height: 1;
+        text-size-adjust: none;
+        forced-color-adjust: none;
+        transform-origin: 0 0;
+        z-index: 2;
+      }
+      .textLayer span,
+      .textLayer br {
+        position: absolute;
+        white-space: pre;
+        color: transparent;
+        cursor: text;
+        transform-origin: 0% 0%;
+      }
+      .textLayer ::selection {
+        background: rgba(255, 154, 98, 0.42);
+      }
+      .focus-hole {
+        position: absolute;
+        z-index: 1;
+        pointer-events: none;
+        box-shadow: 0 0 0 9999px rgba(14, 14, 12, 0.62);
+        border-radius: 2px;
       }
       #status {
         position: fixed;
@@ -63,8 +91,8 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         box-sizing: border-box;
         padding: 28px;
         text-align: center;
-        background: #F6F1E7;
-        color: #6E6558;
+        background: #0E0E0C;
+        color: #A6A092;
         font-size: 15px;
         line-height: 23px;
       }
@@ -75,13 +103,13 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         display: none;
       }
       #status.error {
-        color: #A33B2B;
+        color: #FF7A6B;
       }
       .spinner {
         width: 34px;
         height: 34px;
-        border: 3px solid #DED3C1;
-        border-top-color: #1F5C52;
+        border: 3px solid #2B2924;
+        border-top-color: #FF9A62;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
       }
@@ -236,11 +264,32 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
               context.fillStyle = "#ffffff";
               context.fillRect(0, 0, canvas.width, canvas.height);
 
+              var cssViewport = page.getViewport({
+                scale: cssWidth / baseViewport.width,
+              });
+
               return page
                 .render({ canvasContext: context, viewport: viewport })
                 .promise.then(function () {
-                  pageElement.textContent = "";
-                  pageElement.appendChild(canvas);
+                  return page.getTextContent().then(function (textContent) {
+                    pageElement.textContent = "";
+                    pageElement.appendChild(canvas);
+                    var textLayer = document.createElement("div");
+                    textLayer.className = "textLayer";
+                    pageElement.appendChild(textLayer);
+                    return window.pdfjsLib
+                      .renderTextLayer({
+                        textContentSource: textContent,
+                        container: textLayer,
+                        viewport: cssViewport,
+                        textDivs: [],
+                      })
+                      .promise.catch(function () {
+                        // The page stays readable without the text layer.
+                      });
+                  });
+                })
+                .then(function () {
                   pageElement.dataset.rendered = "true";
                   pageElement.dataset.rendering = "false";
                   page.cleanup();
@@ -298,6 +347,176 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
           }
         }
 
+        function resolveDestination(pdf, destination) {
+          return Promise.resolve(
+            typeof destination === "string"
+              ? pdf.getDestination(destination)
+              : destination
+          )
+            .then(function (resolved) {
+              if (!resolved || !resolved.length) {
+                return 0;
+              }
+
+              return pdf.getPageIndex(resolved[0]).then(function (index) {
+                return index + 1;
+              });
+            })
+            .catch(function () {
+              return 0;
+            });
+        }
+
+        function sendOutline(pdf) {
+          pdf
+            .getOutline()
+            .then(function (outline) {
+              if (!outline || !outline.length) {
+                post({ type: "outline", items: [] });
+                return;
+              }
+
+              var items = [];
+
+              function walk(entries, level) {
+                return entries.reduce(function (chain, entry) {
+                  return chain.then(function () {
+                    return resolveDestination(pdf, entry.dest).then(
+                      function (pageNumber) {
+                        if (entry.title && pageNumber > 0) {
+                          items.push({
+                            title: String(entry.title).slice(0, 200),
+                            page: pageNumber,
+                            level: level,
+                          });
+                        }
+
+                        if (entry.items && entry.items.length) {
+                          return walk(entry.items, level + 1);
+                        }
+                      }
+                    );
+                  });
+                }, Promise.resolve());
+              }
+
+              walk(outline, 1).then(function () {
+                post({ type: "outline", items: items });
+              });
+            })
+            .catch(function () {
+              post({ type: "outline", items: [] });
+            });
+        }
+
+        var selectionTimer = null;
+        var focusHole = null;
+
+        function clearFocusHole() {
+          if (focusHole && focusHole.parentNode) {
+            focusHole.parentNode.removeChild(focusHole);
+          }
+
+          focusHole = null;
+        }
+
+        function applyFocus(pageNumber, rects) {
+          clearFocusHole();
+
+          if (!rects || !rects.length) {
+            return;
+          }
+
+          var pageElement = document.querySelector(
+            '.page[data-page="' + pageNumber + '"]'
+          );
+
+          if (!pageElement) {
+            return;
+          }
+
+          var left = Infinity;
+          var top = Infinity;
+          var right = 0;
+          var bottom = 0;
+
+          for (var index = 0; index < rects.length; index += 1) {
+            var rect = rects[index];
+            left = Math.min(left, rect.x);
+            top = Math.min(top, rect.y);
+            right = Math.max(right, rect.x + rect.width);
+            bottom = Math.max(bottom, rect.y + rect.height);
+          }
+
+          focusHole = document.createElement("div");
+          focusHole.className = "focus-hole";
+          focusHole.style.left = left + "px";
+          focusHole.style.top = top + "px";
+          focusHole.style.width = Math.max(1, right - left) + "px";
+          focusHole.style.height = Math.max(1, bottom - top) + "px";
+          pageElement.appendChild(focusHole);
+        }
+
+        function handleSelectionChange() {
+          if (selectionTimer) {
+            clearTimeout(selectionTimer);
+          }
+
+          selectionTimer = setTimeout(function () {
+            selectionTimer = null;
+            var selection = window.getSelection();
+
+            if (!selection || selection.rangeCount === 0) {
+              return;
+            }
+
+            var text = String(selection).replace(/\s+/g, " ").trim();
+
+            if (!text) {
+              return;
+            }
+
+            var range = selection.getRangeAt(0);
+            var node = range.startContainer;
+            var element = node.nodeType === 3 ? node.parentElement : node;
+            var pageElement =
+              element && element.closest ? element.closest(".page") : null;
+            var pageNumber = pageElement
+              ? Number(pageElement.dataset.page)
+              : 0;
+            var rects = [];
+
+            if (pageElement) {
+              var pageRect = pageElement.getBoundingClientRect();
+              var clientRects = range.getClientRects();
+
+              for (var index = 0; index < clientRects.length; index += 1) {
+                var rect = clientRects[index];
+
+                if (rect.width < 1 || rect.height < 1) {
+                  continue;
+                }
+
+                rects.push({
+                  x: rect.left - pageRect.left,
+                  y: rect.top - pageRect.top,
+                  width: rect.width,
+                  height: rect.height,
+                });
+              }
+            }
+
+            post({
+              type: "selection",
+              text: text,
+              page: pageNumber,
+              rects: rects,
+            });
+          }, 350);
+        }
+
+        document.addEventListener("selectionchange", handleSelectionChange);
+
         function openPdf(base64) {
           if (currentPdf && currentPdf.destroy) {
             currentPdf.destroy();
@@ -335,6 +554,7 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
               }
 
               setupPageObserver(pdf);
+              sendOutline(pdf);
             })
             .catch(function (error) {
               fail(friendlyError(error));
@@ -350,6 +570,31 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
 
             if (data && data.type === "open" && typeof data.base64 === "string") {
               openPdf(data.base64);
+            } else if (
+              data &&
+              data.type === "go-to-page" &&
+              typeof data.page === "number"
+            ) {
+              var target = document.querySelector(
+                '.page[data-page="' + data.page + '"]'
+              );
+
+              if (target) {
+                target.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }
+            } else if (data && data.type === "focus") {
+              applyFocus(data.page, data.rects);
+            } else if (data && data.type === "unfocus") {
+              clearFocusHole();
+            } else if (data && data.type === "clear-selection") {
+              var activeSelection = window.getSelection();
+
+              if (activeSelection && activeSelection.removeAllRanges) {
+                activeSelection.removeAllRanges();
+              }
             }
           } catch (error) {
             fail(
