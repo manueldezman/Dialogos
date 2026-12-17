@@ -331,6 +331,13 @@ function NarrationPlayer({
   useEffect(() => {
     let active = true;
 
+    if (!preferences.resumeWhereLeftOff) {
+      restoredRef.current = true;
+      return () => {
+        active = false;
+      };
+    }
+
     loadReadingProgress(document.id)
       .then((progress) => {
         if (!active) {
@@ -359,7 +366,7 @@ function NarrationPlayer({
     return () => {
       active = false;
     };
-  }, [document.id, playlist, total]);
+  }, [document.id, playlist, preferences.resumeWhereLeftOff, total]);
 
   useEffect(() => {
     const subscription = playlist.addListener(
@@ -732,6 +739,12 @@ function NarrationPlayer({
     }
   }
 
+  function stopPlayback() {
+    playlist.pause();
+    void playlist.seekTo(0);
+    playlist.skipTo(0);
+  }
+
   function showMore() {
     const buttons: AlertButton[] = [];
 
@@ -757,6 +770,18 @@ function NarrationPlayer({
       );
     }
 
+    if (!isAudiobook) {
+      buttons.push({
+        text: "Previous paragraph",
+        onPress: () => jumpToParagraph(index - 1),
+      });
+      buttons.push({
+        text: "Next paragraph",
+        onPress: () => jumpToParagraph(index + 1),
+      });
+    }
+
+    buttons.push({ text: "Stop playback", onPress: stopPlayback });
     buttons.push({
       text: showSections ? "Hide sections" : "Show sections",
       onPress: () => setShowSections((visible) => !visible),

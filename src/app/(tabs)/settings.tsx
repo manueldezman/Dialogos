@@ -1,72 +1,160 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
+import { ChevronRightIcon, KeyIcon } from "@/components/icons";
 import { SectionLabel } from "@/components/SectionLabel";
+import { SettingRow } from "@/components/SettingRow";
 import { Screen } from "@/components/Screen";
+import { Toggle } from "@/components/Toggle";
 import { usePreferences } from "@/context/PreferencesContext";
 import { normalizeTtsServerUrl } from "@/preparation/ttsClient";
 import { colors, fonts, radii, spacing } from "@/theme";
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
-function formatSpeed(speed: number) {
-  return `${speed}×`;
-}
+type EditableKey =
+  | "speed"
+  | "narrationVoice"
+  | "conversationVoice"
+  | "deepgramKey"
+  | "ttsServer"
+  | "explainServer"
+  | "explainModel"
+  | "explainKey";
 
-type FieldProps = {
-  label: string;
-  helper?: string;
-  value: string;
-  placeholder?: string;
-  secure?: boolean;
-  keyboardType?: "default" | "url";
-  onChangeText: (value: string) => void;
+const EDITOR_TITLES: Record<EditableKey, string> = {
+  speed: "Narration speed",
+  narrationVoice: "Narration voice",
+  conversationVoice: "Conversation voice",
+  deepgramKey: "Deepgram API key",
+  ttsServer: "Pocket TTS server",
+  explainServer: "Explain server",
+  explainModel: "Explain model",
+  explainKey: "Explain API key",
 };
 
-function Field({
-  label,
-  helper,
+const SECRET_KEYS: EditableKey[] = ["deepgramKey", "explainKey"];
+
+function maskKey(value: string) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return "Not set";
+  }
+
+  return `••••${trimmed.slice(-4)}`;
+}
+
+function TrailValue({
   value,
-  placeholder,
-  secure = false,
-  keyboardType = "default",
-  onChangeText,
-}: FieldProps) {
+  accent = false,
+}: {
+  value: string;
+  accent?: boolean;
+}) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowTitle}>{label}</Text>
-      {helper ? <Text style={styles.rowSub}>{helper}</Text> : null}
-      <TextInput
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType={keyboardType}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.faint}
-        secureTextEntry={secure}
-        selectionColor={colors.accent}
-        style={styles.input}
-        value={value}
-      />
-    </View>
+    <Text style={[styles.trailValue, accent ? styles.trailAccent : null]}>
+      {value}
+    </Text>
   );
 }
 
 export default function SettingsScreen() {
   const { preferences, updatePreferences } = usePreferences();
-  const [testingServer, setTestingServer] = useState(false);
+  const [editing, setEditing] = useState<EditableKey | null>(null);
+  const [draft, setDraft] = useState("");
+  const [testing, setTesting] = useState(false);
   const [serverResult, setServerResult] = useState<string | null>(null);
+  const [serverState, setServerState] = useState<
+    "unknown" | "connected" | "offline"
+  >("unknown");
 
-  async function testServerConnection() {
-    const baseUrl = normalizeTtsServerUrl(preferences.ttsServerUrl);
+  function currentValue(key: EditableKey) {
+    switch (key) {
+      case "speed":
+        return String(preferences.narrationSpeed);
+      case "narrationVoice":
+        return preferences.narrationVoiceId;
+      case "conversationVoice":
+        return preferences.conversationVoiceId;
+      case "deepgramKey":
+        return preferences.deepgramApiKey;
+      case "ttsServer":
+        return preferences.ttsServerUrl;
+      case "explainServer":
+        return preferences.explainServerUrl;
+      case "explainModel":
+        return preferences.explainModel;
+      case "explainKey":
+        return preferences.explainApiKey;
+    }
+  }
 
-    if (!baseUrl) {
-      setServerResult("Enter the server address first.");
+  function openEditor(key: EditableKey) {
+    setDraft(currentValue(key));
+    setServerResult(null);
+    setEditing(key);
+  }
+
+  function closeEditor() {
+    setEditing(null);
+    setTesting(false);
+    setServerResult(null);
+  }
+
+  function saveEditor() {
+    if (!editing) {
       return;
     }
 
-    setTestingServer(true);
+    switch (editing) {
+      case "speed":
+        updatePreferences({ narrationSpeed: Number(draft) });
+        break;
+      case "narrationVoice":
+        updatePreferences({ narrationVoiceId: draft });
+        break;
+      case "conversationVoice":
+        updatePreferences({ conversationVoiceId: draft });
+        break;
+      case "deepgramKey":
+        updatePreferences({ deepgramApiKey: draft.trim() });
+        break;
+      case "ttsServer":
+        updatePreferences({ ttsServerUrl: draft.trim() });
+        break;
+      case "explainServer":
+        updatePreferences({ explainServerUrl: draft.trim() });
+        break;
+      case "explainModel":
+        updatePreferences({ explainModel: draft.trim() });
+        break;
+      case "explainKey":
+        updatePreferences({ explainApiKey: draft.trim() });
+        break;
+    }
+
+    closeEditor();
+  }
+
+  async function testServerConnection() {
+    const baseUrl = normalizeTtsServerUrl(draft);
+
+    if (!baseUrl) {
+      setServerResult("Enter the server address first.");
+      setServerState("offline");
+      return;
+    }
+
+    setTesting(true);
     setServerResult(null);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -75,165 +163,302 @@ export default function SettingsScreen() {
       const response = await fetch(`${baseUrl}/health`, {
         signal: controller.signal,
       });
+      const ok = response.ok;
+      setServerState(ok ? "connected" : "offline");
       setServerResult(
-        response.ok
+        ok
           ? "Server reachable."
           : `Server answered with status ${response.status}.`,
       );
     } catch {
+      setServerState("offline");
       setServerResult(
         "Cannot reach the server. Check the address and that the server is running.",
       );
     } finally {
       clearTimeout(timeout);
-      setTestingServer(false);
+      setTesting(false);
     }
   }
+
+  const isSecret = editing ? SECRET_KEYS.includes(editing) : false;
 
   return (
     <Screen title="Settings" hideHeader>
       <Text style={styles.eyebrow}>Local preferences</Text>
       <Text style={styles.title}>Settings</Text>
-      <Text style={styles.lead}>
-        These preferences apply to every document and stay on this phone.
-      </Text>
 
       <View style={styles.section}>
         <SectionLabel label="Narration" />
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.rowTitle}>Narration speed</Text>
-            <Text style={styles.rowSub}>
-              How fast the cloned voice reads. The default is 1×.
-            </Text>
-            <View style={styles.chipRow}>
-              {speedOptions.map((speed) => {
-                const selected = preferences.narrationSpeed === speed;
-
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    key={speed}
-                    onPress={() => updatePreferences({ narrationSpeed: speed })}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        selected && styles.chipTextSelected,
-                      ]}
-                    >
-                      {formatSpeed(speed)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-          <Field
-            helper="Use default for the voice that the laptop server loads. A built-in Pocket TTS name or voice URL also works."
-            label="Narration voice"
-            onChangeText={(value) =>
-              updatePreferences({ narrationVoiceId: value })
+        <View style={styles.rows}>
+          <SettingRow
+            onPress={() => openEditor("speed")}
+            sub="How fast the cloned voice reads"
+            title="Narration speed"
+            trail={
+              <>
+                <TrailValue
+                  accent
+                  value={`${preferences.narrationSpeed.toFixed(1)}×`}
+                />
+                <ChevronRightIcon color={colors.faint} />
+              </>
             }
-            placeholder="default"
-            value={preferences.narrationVoiceId}
+          />
+          <SettingRow
+            onPress={() => openEditor("narrationVoice")}
+            sub="Cloned from you by Pocket TTS"
+            title="Narration voice"
+            trail={
+              <>
+                <TrailValue value={preferences.narrationVoiceId || "default"} />
+                <ChevronRightIcon color={colors.faint} />
+              </>
+            }
           />
         </View>
       </View>
 
       <View style={styles.section}>
         <SectionLabel label="Voice conversations" />
-        <View style={styles.card}>
-          <Field
-            helper="A Deepgram voice model, such as aura-2-thalia-en or flux-kit-en."
-            label="Conversation voice"
-            onChangeText={(value) =>
-              updatePreferences({ conversationVoiceId: value })
+        <View style={styles.rows}>
+          <SettingRow
+            onPress={() => openEditor("conversationVoice")}
+            sub="Used when you ask the book by voice"
+            title="Conversation voice"
+            trail={
+              <>
+                <TrailValue
+                  value={preferences.conversationVoiceId || "Default"}
+                />
+                <ChevronRightIcon color={colors.faint} />
+              </>
             }
-            placeholder="aura-2-thalia-en"
-            value={preferences.conversationVoiceId}
           />
-          <Field
-            helper="Used for word timestamps and spoken answers."
-            label="Deepgram API key"
-            onChangeText={(value) =>
-              updatePreferences({ deepgramApiKey: value })
+          <SettingRow
+            onPress={() => openEditor("deepgramKey")}
+            sub="Timestamps and spoken answers"
+            title="Deepgram API key"
+            trail={
+              <>
+                <View style={styles.keyMask}>
+                  <KeyIcon color={colors.faint} />
+                  <Text style={styles.keyMaskText}>
+                    {maskKey(preferences.deepgramApiKey)}
+                  </Text>
+                </View>
+                <ChevronRightIcon color={colors.faint} />
+              </>
             }
-            placeholder="Paste your Deepgram API key"
-            secure
-            value={preferences.deepgramApiKey}
           />
         </View>
       </View>
 
       <View style={styles.section}>
         <SectionLabel label="Explain" />
-        <View style={styles.card}>
-          <Field
-            helper="An OpenAI-compatible endpoint. OpenRouter uses https://openrouter.ai/api/v1."
-            keyboardType="url"
-            label="Explain server"
-            onChangeText={(value) =>
-              updatePreferences({ explainServerUrl: value })
+        <View style={styles.rows}>
+          <SettingRow
+            onPress={() => openEditor("explainServer")}
+            sub="OpenAI-compatible endpoint"
+            title="Explain server"
+            trail={
+              <>
+                <TrailValue
+                  value={
+                    preferences.explainServerUrl.replace(/^https?:\/\//, "") ||
+                    "Not set"
+                  }
+                />
+                <ChevronRightIcon color={colors.faint} />
+              </>
             }
-            placeholder="https://openrouter.ai/api/v1"
-            value={preferences.explainServerUrl}
           />
-          <Field
-            helper="A free model ID from openrouter.ai/models, for example deepseek/deepseek-chat:free."
-            label="Explain model"
-            onChangeText={(value) => updatePreferences({ explainModel: value })}
-            placeholder="deepseek/deepseek-chat:free"
-            value={preferences.explainModel}
-          />
-          <Field
-            helper="Used only when you tap Explain."
-            label="Explain API key"
-            onChangeText={(value) =>
-              updatePreferences({ explainApiKey: value })
+          <SettingRow
+            onPress={() => openEditor("explainModel")}
+            sub="A free model from openrouter.ai"
+            title="Explain model"
+            trail={
+              <>
+                <TrailValue value={preferences.explainModel || "Not set"} />
+                <ChevronRightIcon color={colors.faint} />
+              </>
             }
-            placeholder="Paste your OpenRouter key"
-            secure
-            value={preferences.explainApiKey}
+          />
+          <SettingRow
+            onPress={() => openEditor("explainKey")}
+            sub="Used only when you tap Explain"
+            title="Explain API key"
+            trail={
+              <>
+                <View style={styles.keyMask}>
+                  <KeyIcon color={colors.faint} />
+                  <Text style={styles.keyMaskText}>
+                    {maskKey(preferences.explainApiKey)}
+                  </Text>
+                </View>
+                <ChevronRightIcon color={colors.faint} />
+              </>
+            }
           />
         </View>
       </View>
 
       <View style={styles.section}>
         <SectionLabel label="Laptop TTS server" />
-        <View style={styles.card}>
-          <Field
-            helper="Needed only while Dialogos prepares audio. Not needed for playback."
-            keyboardType="url"
-            label="Pocket TTS server"
-            onChangeText={(value) => updatePreferences({ ttsServerUrl: value })}
-            placeholder="http://192.168.1.10:8000"
-            value={preferences.ttsServerUrl}
+        <View style={styles.rows}>
+          <SettingRow
+            onPress={() => openEditor("ttsServer")}
+            sub={preferences.ttsServerUrl || "Not set"}
+            title="Pocket TTS server"
+            trail={
+              <View
+                style={[
+                  styles.serverBadge,
+                  serverState === "connected"
+                    ? styles.serverBadgeOn
+                    : serverState === "offline"
+                      ? styles.serverBadgeOff
+                      : null,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.serverDot,
+                    serverState === "connected"
+                      ? styles.serverDotOn
+                      : serverState === "offline"
+                        ? styles.serverDotOff
+                        : null,
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.serverBadgeText,
+                    serverState === "connected"
+                      ? styles.serverBadgeTextOn
+                      : serverState === "offline"
+                        ? styles.serverBadgeTextOff
+                        : null,
+                  ]}
+                >
+                  {serverState === "connected"
+                    ? "Connected"
+                    : serverState === "offline"
+                      ? "Offline"
+                      : "Not checked"}
+                </Text>
+              </View>
+            }
           />
-          <View style={styles.testRow}>
-            <ActionButton
-              disabled={testingServer}
-              label={testingServer ? "Checking..." : "Test connection"}
-              onPress={() => void testServerConnection()}
-            />
-          </View>
-          {serverResult ? (
-            <Text style={styles.testResult}>{serverResult}</Text>
-          ) : null}
         </View>
       </View>
 
-      <View style={styles.privacyCard}>
-        <Text style={styles.privacyTitle}>Stored on this phone only</Text>
-        <Text style={styles.privacyText}>
-          No account and no sync. Paragraph text goes to your laptop TTS server
-          for audio. Paragraph audio and voice conversations go to Deepgram.
-          Explain sends the selected passage to your Explain server. Keys are
-          used only when you start one of those actions.
+      <View style={styles.section}>
+        <SectionLabel label="Playback" />
+        <View style={styles.rows}>
+          <SettingRow
+            sub="Continue at the exact word after a break"
+            title="Resume where you left off"
+            trail={
+              <Toggle
+                label="Resume where you left off"
+                on={preferences.resumeWhereLeftOff}
+                onPress={() =>
+                  updatePreferences({
+                    resumeWhereLeftOff: !preferences.resumeWhereLeftOff,
+                  })
+                }
+              />
+            }
+          />
+        </View>
+      </View>
+
+      <View style={styles.note}>
+        <KeyIcon color={colors.accent} size={15} />
+        <Text style={styles.noteText}>
+          <Text style={styles.noteStrong}>Stored on this phone only.</Text> No
+          account, no sync. Keys are used only when you start a narration or a
+          conversation.
         </Text>
       </View>
+
+      <Modal
+        animationType="slide"
+        onRequestClose={closeEditor}
+        transparent
+        visible={editing !== null}
+      >
+        <Pressable style={styles.backdrop} onPress={closeEditor} />
+        <View style={styles.sheet}>
+          <Text style={styles.sheetEyebrow}>Edit</Text>
+          <Text style={styles.sheetTitle}>
+            {editing ? EDITOR_TITLES[editing] : ""}
+          </Text>
+
+          {editing === "speed" ? (
+            <View style={styles.chipRow}>
+              {speedOptions.map((speed) => {
+                const selected = Number(draft) === speed;
+
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    key={speed}
+                    onPress={() => setDraft(String(speed))}
+                    style={[styles.chip, selected ? styles.chipSelected : null]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        selected ? styles.chipTextSelected : null,
+                      ]}
+                    >
+                      {speed}×
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType={
+                editing === "ttsServer" || editing === "explainServer"
+                  ? "url"
+                  : "default"
+              }
+              onChangeText={setDraft}
+              placeholder={EDITOR_TITLES[editing ?? "speed"]}
+              placeholderTextColor={colors.faint}
+              secureTextEntry={isSecret}
+              selectionColor={colors.accent}
+              style={styles.input}
+              value={draft}
+            />
+          )}
+
+          {editing === "ttsServer" ? (
+            <View style={styles.testBlock}>
+              <ActionButton
+                disabled={testing}
+                label={testing ? "Checking..." : "Test connection"}
+                onPress={() => void testServerConnection()}
+              />
+              {serverResult ? (
+                <Text style={styles.resultText}>{serverResult}</Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={styles.sheetActions}>
+            <ActionButton label="Save" variant="primary" onPress={saveEditor} />
+            <ActionButton label="Cancel" onPress={closeEditor} />
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -247,69 +472,166 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   title: {
-    marginTop: spacing.sm,
+    marginTop: 6,
     fontFamily: fonts.displayLight,
     fontSize: 38,
-    lineHeight: 41,
-    letterSpacing: -1.1,
+    lineHeight: 38,
+    letterSpacing: -1.14,
     color: colors.ink,
   },
-  lead: {
-    marginTop: spacing.sm,
-    fontFamily: fonts.ui,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.muted,
-  },
   section: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
+    marginTop: spacing.md,
+    gap: 3,
   },
-  card: {
-    borderRadius: radii.lg,
+  rows: {
+    marginTop: 3,
+  },
+  trailValue: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 11,
+    letterSpacing: 0.66,
+    textTransform: "uppercase",
+    color: colors.ink,
+  },
+  trailAccent: {
+    color: colors.accent,
+  },
+  keyMask: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 26,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.surface,
-    overflow: "hidden",
   },
-  row: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm2,
-    gap: spacing.xs,
-    borderBottomColor: colors.line,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  keyMaskText: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: colors.muted,
   },
-  rowTitle: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 14,
-    color: colors.ink,
+  serverBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: colors.raised,
   },
-  rowSub: {
+  serverBadgeOn: {
+    backgroundColor: colors.accentSoft,
+  },
+  serverBadgeOff: {
+    backgroundColor: colors.dangerSoft,
+  },
+  serverDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.muted,
+  },
+  serverDotOn: {
+    backgroundColor: colors.accent,
+  },
+  serverDotOff: {
+    backgroundColor: colors.danger,
+  },
+  serverBadgeText: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  serverBadgeTextOn: {
+    color: colors.accent,
+  },
+  serverBadgeTextOff: {
+    color: colors.danger,
+  },
+  note: {
+    marginTop: spacing.lg,
+    marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: radii.md,
+    borderColor: colors.line,
+    borderWidth: 1,
+    backgroundColor: "rgba(22, 22, 19, 0.6)",
+  },
+  noteText: {
+    flex: 1,
     fontFamily: fonts.ui,
     fontSize: 11.5,
     lineHeight: 17,
     color: colors.muted,
   },
+  noteStrong: {
+    fontFamily: fonts.uiMedium,
+    color: colors.ink,
+  },
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+  },
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    gap: spacing.sm2,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    backgroundColor: colors.surface,
+    padding: 22,
+    paddingBottom: 40,
+  },
+  sheetEyebrow: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.accent,
+  },
+  sheetTitle: {
+    fontFamily: fonts.display,
+    fontSize: 23,
+    lineHeight: 27,
+    color: colors.ink,
+  },
   input: {
     marginTop: spacing.xs,
-    height: 42,
+    height: 48,
     borderRadius: radii.sm,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.raised,
-    paddingHorizontal: spacing.sm2,
+    paddingHorizontal: 14,
     fontFamily: fonts.mono,
     fontSize: 12,
     color: colors.ink,
   },
   chipRow: {
-    marginTop: spacing.sm,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
   },
   chip: {
-    borderRadius: radii.pill,
+    borderRadius: 999,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.raised,
@@ -328,38 +650,18 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: colors.accent,
   },
-  testRow: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm2,
-    flexDirection: "row",
+  testBlock: {
+    gap: spacing.sm,
+    alignItems: "flex-start",
   },
-  testResult: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm2,
-    paddingTop: spacing.sm,
+  resultText: {
     fontFamily: fonts.ui,
     fontSize: 12.5,
     lineHeight: 19,
     color: colors.muted,
   },
-  privacyCard: {
-    marginTop: spacing.lg,
-    borderRadius: radii.md,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.raised,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  privacyTitle: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  privacyText: {
-    fontFamily: fonts.ui,
-    fontSize: 11.5,
-    lineHeight: 18,
-    color: colors.muted,
+  sheetActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
 });

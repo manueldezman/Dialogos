@@ -21,6 +21,7 @@ export type Preferences = {
   explainServerUrl: string;
   explainModel: string;
   explainApiKey: string;
+  resumeWhereLeftOff: boolean;
   hasSeenIntro: boolean;
 };
 
@@ -33,6 +34,7 @@ export const defaultPreferences: Preferences = {
   explainServerUrl: "https://openrouter.ai/api/v1",
   explainModel: "",
   explainApiKey: "",
+  resumeWhereLeftOff: true,
   hasSeenIntro: false,
 };
 
@@ -93,6 +95,10 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.explainApiKey === "string"
         ? value.explainApiKey
         : defaultPreferences.explainApiKey,
+    resumeWhereLeftOff:
+      typeof value.resumeWhereLeftOff === "boolean"
+        ? value.resumeWhereLeftOff
+        : defaultPreferences.resumeWhereLeftOff,
     hasSeenIntro:
       typeof value.hasSeenIntro === "boolean"
         ? value.hasSeenIntro
