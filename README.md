@@ -84,7 +84,11 @@ The agent gets the document title, the current section, the current paragraph, a
 - `search_document` searches the whole Markdown document on the phone and returns the best passages.
 - `continue_reading` ends the conversation and resumes narration.
 
-Agent answers arrive as PCM audio. Dialogos buffers one answer, converts it to a WAV file in the cache directory, and plays it with `expo-audio`. The conversation voice comes from the Conversation voice setting.
+Agent answers arrive as PCM audio and stream to a hidden WebView that plays them with the Web Audio API. Playback starts while the answer arrives, without a WAV file round trip.
+
+While the agent speaks, Dialogos stops sending microphone audio. `expo-audio` captures from the raw microphone source without echo cancellation, so the agent would hear its own voice through the phone speaker and interrupt itself. The tradeoff is that voice barge-in needs headphones or a native echo-cancelled audio source. The on-screen button ends the conversation at any time.
+
+The conversation voice comes from the Conversation voice setting.
 
 ## Android keyboard behavior
 

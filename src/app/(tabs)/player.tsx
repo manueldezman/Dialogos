@@ -18,6 +18,10 @@ import { ActionButton } from "@/components/ActionButton";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
+import {
+  AgentAudioWebView,
+  type AgentAudioEngineHandle,
+} from "@/conversation/AgentAudioWebView";
 import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -352,6 +356,7 @@ function NarrationPlayer({
     [playlist],
   );
 
+  const audioEngineRef = useRef<AgentAudioEngineHandle>(null);
   const conversation = useVoiceConversation({
     document,
     paragraphs,
@@ -365,6 +370,7 @@ function NarrationPlayer({
     },
     apiKey: preferences.deepgramApiKey,
     voiceId: preferences.conversationVoiceId,
+    audioEngineRef,
     onListeningChange: handleListeningChange,
   });
 
@@ -525,6 +531,8 @@ function NarrationPlayer({
       ) : conversation.status === "error" && conversation.error ? (
         <Text style={styles.errorText}>{conversation.error}</Text>
       ) : null}
+
+      {conversation.active ? <AgentAudioWebView ref={audioEngineRef} /> : null}
 
       {showSections ? (
         <View style={styles.sectionList}>

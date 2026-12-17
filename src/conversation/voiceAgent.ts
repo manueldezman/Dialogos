@@ -36,9 +36,7 @@ export function buildVoiceAgentSettings({
   const prompt = [
     "You are a study assistant for a document that the user is reading and listening to.",
     `Document title: ${context.title}.`,
-    context.sectionTitle
-      ? `Current section: ${context.sectionTitle}.`
-      : null,
+    context.sectionTitle ? `Current section: ${context.sectionTitle}.` : null,
     `The user is at paragraph ${context.paragraphIndex} of ${context.totalParagraphs}.`,
     context.paragraphText
       ? `Current paragraph: ${context.paragraphText}`
@@ -87,8 +85,7 @@ export function buildVoiceAgentSettings({
               properties: {
                 query: {
                   type: "string",
-                  description:
-                    "The words or topic to find in the document.",
+                  description: "The words or topic to find in the document.",
                 },
               },
               required: ["query"],

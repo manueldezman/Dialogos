@@ -1,14 +1,19 @@
 import {
   requestRecordingPermissionsAsync,
-  useAudioPlayer,
   useAudioStream,
   type AudioStreamBuffer,
 } from "expo-audio";
-import { File, Paths } from "expo-file-system";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import type { StoredDocument } from "@/documents/types";
 import type { NarrationParagraph } from "@/preparation/paragraphs";
+import type { AgentAudioEngineHandle } from "./AgentAudioWebView";
 import {
   chunkDocument,
   formatPassages,
@@ -22,13 +27,9 @@ import {
   VOICE_AGENT_URL,
   type AgentDocumentContext,
 } from "./voiceAgent";
-import { pcmToWav } from "./wav";
 
 export type VoiceConversationStatus =
-  | "idle"
-  | "connecting"
-  | "listening"
-  | "error";
+  "idle" | "connecting" | "listening" | "error";
 
 export type VoiceConversationPhase = "listening" | "thinking" | "speaking";
 
@@ -51,6 +52,7 @@ type UseVoiceConversationOptions = {
   context: AgentDocumentContext;
   apiKey: string;
   voiceId: string;
+  audioEngineRef: RefObject<AgentAudioEngineHandle | null>;
   onListeningChange: (listening: boolean) => void;
 };
 
@@ -63,8 +65,8 @@ export type VoiceConversation = {
   stop: () => void;
 };
 
-const AGENT_AUDIO_FILE = "dialogos-agent-response.wav";
-const AGENT_AUDIO_SAMPLE_RATE = 24000;
+// The WebView keeps playing for a moment after Deepgram sends the last chunk.
+const AGENT_TAIL_MS = 1000;
 
 export function useVoiceConversation(
   options: UseVoiceConversationOptions,
@@ -75,10 +77,10 @@ export function useVoiceConversation(
   const optionsRef = useRef(options);
   const socketRef = useRef<WebSocket | null>(null);
   const settingsAppliedRef = useRef(false);
-  const agentPcmRef = useRef<Uint8Array[]>([]);
+  const agentSpeakingRef = useRef(false);
   const chunksRef = useRef<DocumentChunk[]>([]);
   const listeningNotifiedRef = useRef(false);
-  const agentPlayer = useAudioPlayer();
+  const tailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { paragraphs } = options;
 
   useEffect(() => {
@@ -104,7 +106,8 @@ export function useVoiceConversation(
     if (
       !socket ||
       socket.readyState !== WebSocket.OPEN ||
-      !settingsAppliedRef.current
+      !settingsAppliedRef.current ||
+      agentSpeakingRef.current
     ) {
       return;
     }
@@ -119,35 +122,18 @@ export function useVoiceConversation(
     onBuffer: handlePcm,
   });
 
-  const playAgentAudio = useCallback(async () => {
-    const chunks = agentPcmRef.current;
-    agentPcmRef.current = [];
-
-    if (chunks.length === 0) {
-      return;
+  const clearTailTimer = useCallback(() => {
+    if (tailTimerRef.current) {
+      clearTimeout(tailTimerRef.current);
+      tailTimerRef.current = null;
     }
-
-    try {
-      const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-      const pcm = new Uint8Array(total);
-      let offset = 0;
-
-      for (const chunk of chunks) {
-        pcm.set(chunk, offset);
-        offset += chunk.length;
-      }
-
-      const file = new File(Paths.cache, AGENT_AUDIO_FILE);
-      await file.write(pcmToWav(pcm, AGENT_AUDIO_SAMPLE_RATE, 1));
-      agentPlayer.replace({ uri: file.uri });
-      agentPlayer.play();
-    } catch {
-      // The conversation continues even if the answer audio cannot play.
-    }
-  }, [agentPlayer]);
+  }, []);
 
   const stop = useCallback(() => {
     settingsAppliedRef.current = false;
+    agentSpeakingRef.current = false;
+    clearTailTimer();
+    optionsRef.current.audioEngineRef.current?.stop();
     const socket = socketRef.current;
     socketRef.current = null;
 
@@ -165,11 +151,9 @@ export function useVoiceConversation(
       // The stream may not be running.
     }
 
-    agentPlayer.pause();
-    agentPcmRef.current = [];
     setStatus("idle");
     notifyListening(false);
-  }, [agentPlayer, notifyListening, stream]);
+  }, [clearTailTimer, notifyListening, stream]);
 
   const fail = useCallback(
     (message: string) => {
@@ -215,17 +199,13 @@ export function useVoiceConversation(
             const args: unknown = JSON.parse(call.arguments);
 
             if (args && typeof args === "object" && "query" in args) {
-              query = String(
-                (args as Record<string, unknown>).query ?? "",
-              );
+              query = String((args as Record<string, unknown>).query ?? "");
             }
           } catch {
             // An empty query returns no passages.
           }
 
-          content = formatPassages(
-            searchDocument(chunksRef.current, query),
-          );
+          content = formatPassages(searchDocument(chunksRef.current, query));
         }
 
         socket.send(
@@ -283,7 +263,11 @@ export function useVoiceConversation(
 
       if (typeof data !== "string") {
         if (data instanceof ArrayBuffer) {
-          agentPcmRef.current.push(new Uint8Array(data));
+          clearTailTimer();
+          agentSpeakingRef.current = true;
+          optionsRef.current.audioEngineRef.current?.pushPcm(
+            new Uint8Array(data),
+          );
           setPhase("speaking");
         }
         return;
@@ -329,8 +313,9 @@ export function useVoiceConversation(
       }
 
       if (message.type === "UserStartedSpeaking") {
-        agentPlayer.pause();
-        agentPcmRef.current = [];
+        clearTailTimer();
+        agentSpeakingRef.current = false;
+        optionsRef.current.audioEngineRef.current?.stop();
         setPhase("listening");
         return;
       }
@@ -342,7 +327,11 @@ export function useVoiceConversation(
 
       if (message.type === "AgentAudioDone") {
         setPhase("listening");
-        void playAgentAudio();
+        clearTailTimer();
+        tailTimerRef.current = setTimeout(() => {
+          tailTimerRef.current = null;
+          agentSpeakingRef.current = false;
+        }, AGENT_TAIL_MS);
         return;
       }
 
@@ -367,14 +356,7 @@ export function useVoiceConversation(
         socketRef.current = null;
       }
     };
-  }, [
-    agentPlayer,
-    fail,
-    handleFunctionCalls,
-    notifyListening,
-    playAgentAudio,
-    stream,
-  ]);
+  }, [clearTailTimer, fail, handleFunctionCalls, notifyListening, stream]);
 
   useEffect(() => {
     return () => {
