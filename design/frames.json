@@ -1,0 +1,137 @@
+{
+  "app": "Dialogos",
+  "canvas": "https://doop.design/c/Tui4bwIhIG",
+  "canvasId": "Tui4bwIhIG",
+  "generatedAt": "2026-12-17",
+  "frameSize": "390x844",
+  "frames": [
+    {
+      "file": "01-library",
+      "name": "Library",
+      "canvasFrameId": "nFlWW-9loW",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=nFlWW-9loW",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "html": "frames/01-library.html",
+      "screenshot": "screens/01-library.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Library home: greeting, rotating headline, search, continue-listening card, recent documents."
+    },
+    {
+      "file": "02-reader",
+      "name": "Reader",
+      "canvasFrameId": "jIsX1LZuv9",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=jIsX1LZuv9",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 490,
+        "y": 0
+      },
+      "html": "frames/02-reader.html",
+      "screenshot": "screens/02-reader.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "PDF reading view with listening bar; the 10s loop demos a real left-edge page turn (p.34 -> p.35)."
+    },
+    {
+      "file": "03-reader-selection",
+      "name": "Reader \u2014 Selection",
+      "canvasFrameId": "PakPCcqDuF",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=PakPCcqDuF",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 2450,
+        "y": 0
+      },
+      "html": "frames/03-reader-selection.html",
+      "screenshot": "screens/03-reader-selection.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Text selected on p.35: rest of page blurred/dimmed, bottom context card with Explain / Ask / Copy / Share."
+    },
+    {
+      "file": "04-reader-explain",
+      "name": "Reader \u2014 Explain",
+      "canvasFrameId": "NvrB2yH9Zd",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=NvrB2yH9Zd",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 2940,
+        "y": 0
+      },
+      "html": "frames/04-reader-explain.html",
+      "screenshot": "screens/04-reader-explain.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Silent Explain sheet over the blurred page: quote card, 3-paragraph answer, Simpler/Deeper, Ask about this."
+    },
+    {
+      "file": "05-reader-ask",
+      "name": "Reader \u2014 Ask",
+      "canvasFrameId": "T1v5Re7mrN",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=T1v5Re7mrN",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 3430,
+        "y": 0
+      },
+      "html": "frames/05-reader-ask.html",
+      "screenshot": "screens/05-reader-ask.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Voice Ask sheet: pinned quote, transcript, live waveform, Mute / End / Type controls."
+    },
+    {
+      "file": "06-player",
+      "name": "Player",
+      "canvasFrameId": "Qj2j14nnjf",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=Qj2j14nnjf",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 980,
+        "y": 0
+      },
+      "html": "frames/06-player.html",
+      "screenshot": "screens/06-player.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Now playing: cover tile, live narrating sentence, waveform, transport, utility pills."
+    },
+    {
+      "file": "07-preparation",
+      "name": "Preparation",
+      "canvasFrameId": "YKyYWqClZC",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=YKyYWqClZC",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 1470,
+        "y": 0
+      },
+      "html": "frames/07-preparation.html",
+      "screenshot": "screens/07-preparation.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Preparation progress: overall card + single morphing stage line (16s demo loop), server card, Pause."
+    },
+    {
+      "file": "08-settings",
+      "name": "Settings",
+      "canvasFrameId": "4H9rn_o8BO",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=4H9rn_o8BO",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 1960,
+        "y": 0
+      },
+      "html": "frames/08-settings.html",
+      "screenshot": "screens/08-settings.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Settings: Narration, Voice conversations, Laptop TTS server, Playback, privacy note."
+    }
+  ]
+}

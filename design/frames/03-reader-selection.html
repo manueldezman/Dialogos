@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:110px;width:480px;height:560px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 8%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.08s}.d2{animation-delay:.18s}.d3{animation-delay:.28s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:6;background:var(--color-ground)}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-display);font-size:15px;letter-spacing:-.02em;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .ab-right{display:flex;align-items:center;gap:8px}
+  .ab-btn.saved{color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 35%, var(--color-line))}
+
+  .stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:12px 20px 0;position:relative;z-index:1}
+
+  /* ---------- paper ---------- */
+  .paper-wrap{position:relative;width:340px;height:530px;flex:none}
+  .sheet{
+    position:absolute;inset:0;background:var(--color-ink);color:var(--color-ground);
+    border-radius:4px;padding:30px 32px 26px;display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 30px 60px -28px rgba(0,0,0,.85), 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  }
+  .paper-head{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.17em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 58%, transparent)}
+  .kicker{margin-top:36px;font-family:var(--font-mono);font-size:8px;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 60%, transparent)}
+  .sheet .rule{width:34px;height:2px;background:var(--color-ground);margin-top:16px;opacity:.85;flex:none}
+  .body-copy{margin-top:18px;font-family:var(--font-display);font-size:12.4px;line-height:1.66;color:color-mix(in srgb, var(--color-ground) 88%, transparent);letter-spacing:.002em}
+  .body-copy p + p{margin-top:9px}
+  .copy-b p:first-child::first-letter{float:none;font-weight:inherit;font-size:inherit;line-height:inherit;padding:0;color:inherit}
+  .paper-foot{margin-top:auto;padding-top:14px;display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 55%, transparent)}
+  .paper-foot .pg{display:inline-flex;align-items:center;gap:6px}
+  .paper-foot .pg::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent)}
+
+  /* ---------- focus state ---------- */
+  .focus-off{filter:blur(1.7px);opacity:.34}
+  .sel{
+    background:color-mix(in srgb, var(--color-accent) 42%, transparent);
+    -webkit-box-decoration-break:clone;box-decoration-break:clone;
+    border-radius:2px;padding:1px 1px 2px;font-weight:500;color:var(--color-ground);
+  }
+  .soft{color:color-mix(in srgb, var(--color-ground) 30%, transparent)}
+
+  /* ---------- selection action card ---------- */
+  .selcard{
+    position:relative;z-index:6;margin-top:auto;margin-bottom:14px;width:350px;flex:none;
+    background:var(--color-surface);border:1px solid var(--color-line);border-radius:20px;
+    box-shadow:0 24px 48px -24px rgba(0,0,0,.95);
+    padding:11px 14px 12px;
+  }
+  .selmeta{display:flex;align-items:center;gap:7px;height:18px;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-muted)}
+  .seldot{width:5px;height:5px;border-radius:50%;background:var(--color-accent);flex:none}
+  .selx{margin-left:auto;width:18px;height:18px;border:none;background:transparent;color:var(--color-faint);display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%}
+  .selx svg{width:11px;height:11px}
+  .selacts{display:flex;gap:7px;margin-top:9px}
+  .act{
+    flex:1;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:7px;
+    font-family:var(--font-ui);font-size:13.5px;font-weight:500;letter-spacing:-.01em;
+    border:1px solid transparent;cursor:pointer;
+  }
+  .act svg{width:15px;height:15px;flex:none}
+  .act.explain{background:var(--color-accent);color:var(--color-accent-ink)}
+  .act.ask{background:var(--color-raised);color:var(--color-ink);border-color:var(--color-line)}
+  .icbtn{
+    width:44px;height:44px;flex:none;border-radius:13px;background:var(--color-raised);
+    border:1px solid var(--color-line);color:var(--color-ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .icbtn svg{width:16px;height:16px}
+
+  .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="m0g8ps"></doop-use></div>
+
+    <header class="appbar rise">
+      <button class="ab-btn" type="button" aria-label="Text settings">Aa</button>
+      <div class="ab-title">
+        <span class="eyebrow">Meditations</span>
+        <span class="page">Page 35 of 212</span>
+      </div>
+      <div class="ab-right">
+        <button class="ab-btn saved" type="button" aria-label="Bookmarked">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.8-6 3.8v-16a1 1 0 0 1 1-1Z"/></svg>
+        </button>
+        <button class="ab-btn" type="button" aria-label="More">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="paper-wrap rise d1">
+        <article class="sheet" aria-label="PDF page 35 with a passage selected">
+          <div class="paper-head focus-off">
+            <span>Marcus Aurelius</span>
+            <span>Meditations</span>
+          </div>
+          <div class="kicker focus-off">The Fourth Book · continued</div>
+          <div class="rule focus-off"></div>
+          <div class="body-copy copy-b">
+            <p class="focus-off">A man cannot any whither retire better than to his own soul; he especially who is beforehand provided of such things within, which whensoever he doth withdraw himself to look in, may presently afford unto him perfect ease and tranquillity.</p>
+            <p><span class="sel">By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness.</span> <span class="soft">Afford then thyself this retiring continually, and thereby refresh and renew thyself.</span></p>
+            <p class="focus-off">Let these precepts be brief and fundamental: call them to mind, purge thy soul, and return well pleased with those things whatsoever they be.</p>
+          </div>
+          <div class="paper-foot focus-off">
+            <span>George Long, trans.</span>
+            <span class="pg">35</span>
+          </div>
+        </article>
+      </div>
+
+      <section class="selcard rise d2" aria-label="Actions for the selected passage">
+        <div class="selmeta">
+          <span class="seldot"></span>
+          <span>16 words selected</span>
+          <button class="selx" type="button" aria-label="Clear selection">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+        <div class="selacts">
+          <button class="act explain" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.6 12.5 8l4.4 1.5-4.4 1.5L11 15.4 9.5 11 5.1 9.5 9.5 8 11 3.6Z"/><path d="M18.2 15.2l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6.6-1.7Z"/></svg>
+            Explain
+          </button>
+          <button class="act ask" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3"/></svg>
+            Ask
+          </button>
+          <button class="icbtn" type="button" aria-label="Copy quote">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v6.7a2.4 2.4 0 0 0 2.4 2.4h2.1"/></svg>
+          </button>
+          <button class="icbtn" type="button" aria-label="Share quote">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.8"/><path d="m8.2 7.4 3.8-3.6 3.8 3.6"/><path d="M6.6 11.4H5.3A1.3 1.3 0 0 0 4 12.7v6A1.3 1.3 0 0 0 5.3 20h13.4a1.3 1.3 0 0 0 1.3-1.3v-6a1.3 1.3 0 0 0-1.3-1.3h-1.3"/></svg>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <div class="footer">
+      <doop-use component="TabBar" id="dq7y8x" active="reader"></doop-use>
+      <div class="home-ind"></div>
+    </div>
+  </div>
+</body>
+</html>

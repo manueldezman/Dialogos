@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px;overflow:hidden}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .75s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.10s}.d2{animation-delay:.18s}.d3{animation-delay:.26s}.d4{animation-delay:.34s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:2}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-display);font-size:15px;letter-spacing:-.02em;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .ab-right{display:flex;align-items:center;gap:8px}
+  .ab-btn.saved{color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 35%, var(--color-line))}
+
+  /* blurred page strip behind the sheet */
+  .bg{position:relative;flex:none;height:229px;overflow:hidden;width:390px}
+  .bg .ambient{
+    position:absolute;left:50%;top:0;width:480px;height:420px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 8%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .bgpaper{
+    position:relative;width:340px;height:530px;margin:10px auto 0;background:var(--color-ink);
+    border-radius:4px;padding:24px 32px;
+    box-shadow:0 30px 60px -28px rgba(0,0,0,.85), 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  }
+  .paper-head{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.17em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 58%, transparent)}
+  .kicker{margin-top:26px;font-family:var(--font-mono);font-size:8px;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 60%, transparent)}
+  .rule{width:34px;height:2px;background:var(--color-ground);margin-top:12px;opacity:.85}
+  .body-copy{margin-top:10px;font-family:var(--font-display);font-size:12.4px;line-height:1.66;color:color-mix(in srgb, var(--color-ground) 88%, transparent);letter-spacing:.002em}
+  .focus-off{filter:blur(1.7px);opacity:.34}
+
+  /* bottom sheet */
+  @keyframes sheetUp{from{opacity:0;transform:translateY(44px)}to{opacity:1;transform:translateY(0)}}
+  .sheetwrap{
+    position:absolute;left:0;right:0;top:330px;bottom:0;z-index:5;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)) 0, var(--color-surface) 170px);
+    border-radius:26px 26px 0 0;
+    border-top:1px solid color-mix(in srgb, var(--color-ink) 12%, var(--color-line));
+    box-shadow:0 -28px 64px -8px rgba(0,0,0,.78), 0 -1px 0 color-mix(in srgb, var(--color-ink) 7%, transparent);
+    padding:10px 22px 0;display:flex;flex-direction:column;
+    animation:sheetUp .85s cubic-bezier(.32,.72,0,1) both;
+  }
+  .grab{width:36px;height:4px;border-radius:var(--radius-full);background:color-mix(in srgb, var(--color-ink) 24%, transparent);margin:0 auto 13px;flex:none}
+
+  .shead{display:flex;align-items:center;gap:11px;flex:none}
+  .tile{
+    width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+    border:1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+    color:var(--color-accent);
+  }
+  .tile svg{width:19px;height:19px}
+  .stitle{flex:1;min-width:0}
+  .stitle .kicker{
+    display:block;margin:0;font-family:var(--font-mono);font-size:8.5px;font-weight:500;line-height:12px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent);
+  }
+  .stitle h2{
+    margin-top:2px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:23px;line-height:1.05;
+    letter-spacing:-.02em;color:var(--color-ink);white-space:nowrap;
+  }
+  .close{
+    width:34px;height:34px;border-radius:50%;flex:none;border:1px solid var(--color-line);background:var(--color-surface);
+    color:var(--color-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .close svg{width:14px;height:14px}
+
+  .qcard{
+    position:relative;margin-top:13px;padding:12px 15px 13px 17px;border-radius:15px;flex:none;
+    background:color-mix(in srgb, var(--color-raised) 52%, var(--color-surface));
+    border:1px solid var(--color-line);
+  }
+  .qcard::before{content:"";position:absolute;left:8px;top:13px;bottom:13px;width:2px;border-radius:2px;background:var(--color-accent)}
+  .qtop{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.11em;text-transform:uppercase}
+  .qlabel{color:var(--color-accent)}
+  .qsrc{color:var(--color-faint)}
+  .qtext{margin-top:6px;font-family:var(--font-display);font-size:13.6px;line-height:1.45;letter-spacing:.003em;color:var(--color-ink)}
+
+  .answer{margin-top:14px;flex:none}
+  .answer p{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:14.3px;line-height:1.52;letter-spacing:.002em;color:color-mix(in srgb, var(--color-ink) 92%, transparent)}
+  .answer p + p{margin-top:7px}
+
+  .timer{
+    display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--radius-full);
+    border:1px solid var(--color-line);background:var(--color-surface);flex:none;
+    font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.06em;color:var(--color-ink);
+  }
+  .livedot{width:5px;height:5px;border-radius:50%;background:var(--color-accent);flex:none;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+  .qstrip{
+    position:relative;margin-top:13px;flex:none;display:flex;align-items:center;gap:10px;
+    padding:9px 13px 9px 17px;border-radius:13px;
+    background:color-mix(in srgb, var(--color-raised) 48%, var(--color-surface));border:1px solid var(--color-line);
+  }
+  .qstrip::before{content:"";position:absolute;left:8px;top:11px;bottom:11px;width:2px;border-radius:2px;background:var(--color-accent)}
+  .qstrip p{flex:1;min-width:0;font-family:var(--font-display);font-size:13px;line-height:1.3;letter-spacing:.003em;color:var(--color-ink);white-space:nowrap}
+  .qstrip .qpg{flex:none;font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+
+  .convo{margin-top:15px;display:flex;flex-direction:column;flex:none}
+  .turn{display:flex;flex-direction:column}
+  .who{
+    display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:8.5px;font-weight:500;
+    letter-spacing:.13em;text-transform:uppercase;color:var(--color-faint);
+  }
+  .turn.user{align-self:flex-end;align-items:flex-end;max-width:304px}
+  .bubble{
+    margin-top:5px;padding:9px 13px;border-radius:16px 16px 5px 16px;background:var(--color-raised);
+    border:1px solid var(--color-line);font-size:13px;line-height:1.45;color:var(--color-ink);text-align:left;
+  }
+  .turn.voice{margin-top:13px;align-items:flex-start}
+  .turn.voice .who{color:var(--color-accent)}
+  .wmini{display:inline-flex;align-items:center;gap:2px;height:9px}
+  .wmini i{display:block;width:2px;border-radius:2px;background:var(--color-accent);animation:wmini 900ms ease-in-out infinite alternate}
+  .wmini i:nth-child(1){height:4px;animation-delay:-120ms}
+  .wmini i:nth-child(2){height:8px;animation-delay:-420ms}
+  .wmini i:nth-child(3){height:5px;animation-delay:-640ms}
+  .wmini i:nth-child(4){height:7px;animation-delay:-260ms}
+  @keyframes wmini{from{transform:scaleY(.4)}to{transform:scaleY(1)}}
+  .speech{
+    margin-top:6px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:14.5px;line-height:1.52;
+    letter-spacing:.002em;color:var(--color-ink);
+  }
+  .speech .now{color:var(--color-accent)}
+
+  .voicebar{margin-top:13px;display:flex;flex-direction:column;align-items:center;flex:none}
+  .livewave{position:relative;display:flex;align-items:center;justify-content:center;gap:3px;height:44px;width:260px}
+  .livewave .glow{
+    position:absolute;inset:-8px -18px;border-radius:50%;
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 75%);
+    pointer-events:none;
+  }
+  .livewave i{
+    display:block;width:3px;border-radius:var(--radius-full);background:var(--color-accent);height:var(--h);
+    transform-origin:center;opacity:var(--o);
+    animation:lv var(--d) cubic-bezier(.42,0,.58,1) infinite alternate;
+    animation-delay:var(--dl);
+  }
+  @keyframes lv{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
+  .wstat{
+    display:inline-flex;align-items:center;gap:6px;margin-top:5px;height:16px;
+    font-size:11px;font-weight:500;letter-spacing:.01em;color:var(--color-muted);
+  }
+  .wstat .livedot{width:5px;height:5px}
+
+  .controls{margin-top:auto;display:flex;align-items:flex-start;justify-content:center;gap:34px;padding-bottom:22px;flex:none}
+  .ctl{display:flex;flex-direction:column;align-items:center;gap:7px;width:64px}
+  .ctl span{font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--color-faint)}
+  .rbtn{
+    width:48px;height:48px;border-radius:50%;background:var(--color-raised);border:1px solid var(--color-line);
+    color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .rbtn svg{width:18px;height:18px}
+  .endbtn{
+    width:58px;height:58px;border-radius:50%;border:none;background:var(--color-accent);color:var(--color-accent-ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:-5px;
+    box-shadow:0 12px 28px -10px color-mix(in srgb, var(--color-accent) 72%, transparent);
+  }
+  .endbtn svg{width:16px;height:16px}
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="hjc04l"></doop-use></div>
+
+    <header class="appbar">
+      <button class="ab-btn" type="button" aria-label="Text settings">Aa</button>
+      <div class="ab-title">
+        <span class="eyebrow">Meditations</span>
+        <span class="page">Page 35 of 212</span>
+      </div>
+      <div class="ab-right">
+        <button class="ab-btn saved" type="button" aria-label="Bookmarked">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.8-6 3.8v-16a1 1 0 0 1 1-1Z"/></svg>
+        </button>
+        <button class="ab-btn" type="button" aria-label="More">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="bg" aria-hidden="true">
+      <div class="ambient"></div>
+      <div class="bgpaper">
+        <div class="paper-head focus-off"><span>Marcus Aurelius</span><span>Meditations</span></div>
+        <div class="kicker focus-off">The Fourth Book · continued</div>
+        <div class="rule focus-off"></div>
+        <div class="body-copy focus-off">
+          <p>A man cannot any whither retire better than to his own soul; he especially who is beforehand provided of such things within, which whensoever he doth withdraw himself to look in, may presently afford unto him perfect ease and tranquillity.</p>
+        </div>
+      </div>
+    </div>
+
+    <section class="sheetwrap" aria-label="Ask voice conversation">
+      <div class="grab"></div>
+
+      <header class="shead rise">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3"/></svg>
+        </div>
+        <div class="stitle">
+          <span class="kicker">Ask · voice</span>
+          <h2>Talking it through</h2>
+        </div>
+        <span class="timer"><i class="livedot"></i>0:38</span>
+        <button class="close" type="button" aria-label="Minimize voice conversation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9 6.5 6.5L18.5 9"/></svg>
+        </button>
+      </header>
+
+      <div class="qstrip rise d1">
+        <p>“By tranquillity I understand a decent…”</p>
+        <span class="qpg">p.35</span>
+      </div>
+
+      <div class="convo rise d2">
+        <div class="turn user">
+          <span class="who">You</span>
+          <p class="bubble">So tranquillity is something I make, not something I find?</p>
+        </div>
+        <div class="turn voice">
+          <span class="who">
+            <span class="wmini" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            Dialogos
+          </span>
+          <p class="speech">Yes. The quiet is in the ruling part of the mind, Marcus keeps saying. The places we run to are only a picture of it. <span class="now">If the mind is ordered, you carry the quiet with you.</span></p>
+        </div>
+      </div>
+
+      <div class="voicebar rise d3">
+        <div class="livewave" aria-hidden="true"><div class="glow"></div><i style="--h:6.0px;--o:0.42;--d:0.75s;--dl:-0.00s"></i><i style="--h:10.3px;--o:0.51;--d:0.87s;--dl:-0.14s"></i><i style="--h:15.5px;--o:0.57;--d:0.92s;--dl:-0.27s"></i><i style="--h:20.0px;--o:0.63;--d:0.67s;--dl:-0.41s"></i><i style="--h:21.8px;--o:0.69;--d:0.95s;--dl:-0.55s"></i><i style="--h:21.9px;--o:0.74;--d:0.79s;--dl:-0.69s"></i><i style="--h:28.7px;--o:0.79;--d:0.84s;--dl:-0.82s"></i><i style="--h:33.0px;--o:0.83;--d:0.94s;--dl:-0.06s"></i><i style="--h:32.6px;--o:0.87;--d:0.63s;--dl:-0.20s"></i><i style="--h:29.4px;--o:0.90;--d:0.94s;--dl:-0.33s"></i><i style="--h:37.2px;--o:0.93;--d:0.83s;--dl:-0.47s"></i><i style="--h:41.2px;--o:0.96;--d:0.81s;--dl:-0.61s"></i><i style="--h:39.3px;--o:0.98;--d:0.95s;--dl:-0.74s"></i><i style="--h:32.9px;--o:0.99;--d:0.65s;--dl:-0.88s"></i><i style="--h:40.7px;--o:1.00;--d:0.93s;--dl:-0.12s"></i><i style="--h:44.0px;--o:1.00;--d:0.86s;--dl:-0.26s"></i><i style="--h:41.0px;--o:1.00;--d:0.77s;--dl:-0.39s"></i><i style="--h:33.4px;--o:0.99;--d:0.96s;--dl:-0.53s"></i><i style="--h:39.0px;--o:0.98;--d:0.70s;--dl:-0.67s"></i><i style="--h:41.2px;--o:0.96;--d:0.91s;--dl:-0.80s"></i><i style="--h:37.4px;--o:0.93;--d:0.89s;--dl:-0.04s"></i><i style="--h:29.8px;--o:0.90;--d:0.73s;--dl:-0.18s"></i><i style="--h:32.4px;--o:0.87;--d:0.96s;--dl:-0.31s"></i><i style="--h:32.9px;--o:0.83;--d:0.74s;--dl:-0.45s"></i><i style="--h:28.9px;--o:0.79;--d:0.88s;--dl:-0.59s"></i><i style="--h:22.1px;--o:0.74;--d:0.91s;--dl:-0.73s"></i><i style="--h:21.6px;--o:0.69;--d:0.69s;--dl:-0.86s"></i><i style="--h:19.9px;--o:0.63;--d:0.96s;--dl:-0.10s"></i><i style="--h:15.5px;--o:0.57;--d:0.77s;--dl:-0.24s"></i><i style="--h:10.3px;--o:0.51;--d:0.85s;--dl:-0.37s"></i><i style="--h:6.0px;--o:0.42;--d:0.93s;--dl:-0.51s"></i></div>
+        <div class="wstat"><i class="livedot"></i>Dialogos is speaking</div>
+      </div>
+
+      <div class="controls rise d4">
+        <div class="ctl">
+          <button class="rbtn" type="button" aria-label="Mute microphone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+          </button>
+          <span>Mute</span>
+        </div>
+        <div class="ctl">
+          <button class="endbtn" type="button" aria-label="End voice conversation">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.2"/></svg>
+          </button>
+          <span>End</span>
+        </div>
+        <div class="ctl">
+          <button class="rbtn" type="button" aria-label="Type instead">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.6"/><path d="M6.5 10h.01M10.2 10h.01M13.9 10h.01M17.5 10h.01M8 14h8"/></svg>
+          </button>
+          <span>Type</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

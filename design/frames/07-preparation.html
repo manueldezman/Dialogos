@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:-160px;width:540px;height:470px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.06s}.d2{animation-delay:.14s}.d3{animation-delay:.22s}.d4{animation-delay:.3s}.d5{animation-delay:.38s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:54px;padding:0 20px;position:relative;z-index:2}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .eyebrow{font-family:var(--font-mono);font-size:10px;font-weight:var(--weight-medium);letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
+  .ab-title > .eyebrow{color:var(--color-accent)}
+  .ab-title .subs{position:relative;display:block;width:186px;height:12px;overflow:hidden}
+  .ab-title .subs span{position:absolute;left:0;right:0;top:0;text-align:center;white-space:nowrap;font-family:var(--font-mono);font-size:9px;line-height:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint);opacity:0}
+
+  .content{flex:1;min-height:0;display:flex;flex-direction:column;padding:4px 20px 0;position:relative;z-index:1}
+
+  .doc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .doc-head h1{font-family:var(--font-display);font-weight:var(--weight-light);font-size:38px;line-height:1;letter-spacing:var(--tracking-display);color:var(--color-ink)}
+  .doc-meta{margin-top:8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--color-muted)}
+
+  /* ---------- overall progress card ---------- */
+  .overall{
+    margin-top:16px;border-radius:var(--radius-lg);border:1px solid var(--color-line);
+    background:linear-gradient(160deg, color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)) 0%, var(--color-surface) 50%);
+    padding:24px 20px 20px;position:relative;overflow:hidden;
+  }
+  .overall-top{display:flex;align-items:center;justify-content:space-between}
+  .stagelabel{position:relative;display:block;width:96px;height:12px;overflow:hidden}
+  .stagelabel span{position:absolute;right:0;top:0;white-space:nowrap;font-family:var(--font-mono);font-size:9.5px;line-height:12px;font-weight:var(--weight-medium);letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint);opacity:0}
+  .big{position:relative;height:80px;margin-top:14px;overflow:hidden}
+  .big span{position:absolute;left:0;top:0;white-space:nowrap;font-family:var(--font-display);font-weight:var(--weight-light);font-size:88px;line-height:80px;letter-spacing:-.045em;color:var(--color-accent);opacity:0}
+  .hint{position:relative;height:20px;margin-top:10px;overflow:hidden}
+  .hint span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13.5px;line-height:20px;color:var(--color-muted);opacity:0}
+  .obar{position:relative;height:4px;margin-top:18px;border-radius:var(--radius-full);background:var(--color-line);overflow:hidden}
+  .ofill{display:block;height:100%;width:0;border-radius:inherit;background:var(--color-accent)}
+  .overall-foot{position:relative;height:13px;margin-top:13px;overflow:hidden}
+  .overall-foot span{position:absolute;top:0;white-space:nowrap;font-family:var(--font-mono);font-size:9.5px;line-height:13px;font-weight:var(--weight-medium);letter-spacing:.07em;text-transform:uppercase;opacity:0}
+  .overall-foot .fl{left:0;color:var(--color-muted)}
+  .overall-foot .fr{right:0;color:var(--color-faint)}
+
+  /* ---------- single morphing stage line ---------- */
+  .stageline{
+    margin-top:12px;border-radius:var(--radius-lg);border:1px solid var(--color-line);
+    background:var(--color-surface);padding:22px 18px;position:relative;overflow:hidden;
+  }
+  .stageline::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--color-accent)}
+  .sl-row{position:relative;height:36px;overflow:hidden}
+  .ph{position:absolute;inset:0;display:flex;align-items:center;gap:10px;opacity:0}
+  .step{font-family:var(--font-mono);font-size:10px;font-weight:var(--weight-medium);letter-spacing:.06em;color:var(--color-accent);width:19px;flex:none}
+  .sname{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:24px;line-height:1;letter-spacing:-.02em;color:var(--color-ink);white-space:nowrap;flex:none}
+  .sbar{flex:1;min-width:36px;height:4px;border-radius:var(--radius-full);background:var(--color-line);overflow:hidden;margin-left:2px}
+  .sfill{display:block;height:100%;width:0;border-radius:inherit;background:var(--color-accent)}
+  .sval{position:relative;width:38px;height:28px;flex:none;overflow:hidden}
+  .tk{position:absolute;right:0;top:50%;margin-top:-7px;line-height:14px;font-family:var(--font-mono);font-size:11px;font-weight:var(--weight-medium);letter-spacing:.04em;color:var(--color-accent);opacity:0;white-space:nowrap}
+  .ok{position:absolute;right:0;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--color-accent);color:var(--color-accent-ink);display:flex;align-items:center;justify-content:center;opacity:0}
+  .ok svg{width:13px;height:13px;display:block}
+
+  /* ---------- server + privacy ---------- */
+  .server{margin-top:auto;display:flex;align-items:center;gap:11px;padding:11px 14px;border-radius:var(--radius-md);border:1px solid var(--color-line);background:color-mix(in srgb, var(--color-surface) 62%, transparent)}
+  .server-ic{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--color-raised);color:var(--color-ink);border:1px solid var(--color-line)}
+  .server-ic svg{width:15px;height:15px}
+  .server-copy{flex:1;min-width:0}
+  .server-title{font-size:13px;font-weight:500;color:var(--color-ink);line-height:1.25}
+  .server-addr{margin-top:2px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.03em;color:var(--color-muted)}
+  .privacy{margin-top:12px;display:flex;gap:8px;align-items:flex-start;padding:0 2px}
+  .privacy svg{width:13px;height:13px;flex:none;margin-top:2px;color:var(--color-faint)}
+  .privacy p{font-size:11.5px;line-height:1.45;color:var(--color-faint)}
+
+  .footer{flex:none;position:relative;z-index:2;padding:8px 20px 30px;background:var(--color-ground)}
+  .footer-note{text-align:center;font-size:11.5px;line-height:1.4;color:var(--color-muted);margin-bottom:10px}
+  .footer-note b{color:var(--color-ink);font-weight:500}
+  .footer .btn{width:100%}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+
+  /* ---------- generated timeline: one 16s loop ---------- */
+@keyframes big0{
+  0%{opacity:0;visibility:visible;transform:translateY(14px);}
+  1%{opacity:1;visibility:visible;transform:translateY(0);}
+  6.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  7.187%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big1{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  7.175%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  7.187%{opacity:0;visibility:visible;transform:translateY(14px);}
+  8.188%{opacity:1;visibility:visible;transform:translateY(0);}
+  21.875%{opacity:1;visibility:visible;transform:translateY(0);}
+  22.625%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big2{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  27.487%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  27.5%{opacity:0;visibility:visible;transform:translateY(14px);}
+  28.5%{opacity:1;visibility:visible;transform:translateY(0);}
+  32.688%{opacity:1;visibility:visible;transform:translateY(0);}
+  33.438%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big3{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  33.425%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  33.438%{opacity:0;visibility:visible;transform:translateY(14px);}
+  34.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  38.625%{opacity:1;visibility:visible;transform:translateY(0);}
+  39.375%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big4{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  39.362%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  39.375%{opacity:0;visibility:visible;transform:translateY(14px);}
+  40.375%{opacity:1;visibility:visible;transform:translateY(0);}
+  44.562%{opacity:1;visibility:visible;transform:translateY(0);}
+  45.312%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big5{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  45.3%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  45.312%{opacity:0;visibility:visible;transform:translateY(14px);}
+  46.312%{opacity:1;visibility:visible;transform:translateY(0);}
+  50.5%{opacity:1;visibility:visible;transform:translateY(0);}
+  51.25%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big6{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  51.238%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  51.25%{opacity:0;visibility:visible;transform:translateY(14px);}
+  52.25%{opacity:1;visibility:visible;transform:translateY(0);}
+  56.75%{opacity:1;visibility:visible;transform:translateY(0);}
+  57.5%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big7{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  57.488%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  57.5%{opacity:0;visibility:visible;transform:translateY(14px);}
+  58.5%{opacity:1;visibility:visible;transform:translateY(0);}
+  64.375%{opacity:1;visibility:visible;transform:translateY(0);}
+  65.125%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big8{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  68.425%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  68.438%{opacity:0;visibility:visible;transform:translateY(14px);}
+  69.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  72.688%{opacity:1;visibility:visible;transform:translateY(0);}
+  73.438%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big9{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  73.425%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  73.438%{opacity:0;visibility:visible;transform:translateY(14px);}
+  74.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  76.75%{opacity:1;visibility:visible;transform:translateY(0);}
+  77.5%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big10{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  77.487%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  77.5%{opacity:0;visibility:visible;transform:translateY(14px);}
+  78.5%{opacity:1;visibility:visible;transform:translateY(0);}
+  80.812%{opacity:1;visibility:visible;transform:translateY(0);}
+  81.562%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big11{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  81.55%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  81.562%{opacity:0;visibility:visible;transform:translateY(14px);}
+  82.562%{opacity:1;visibility:visible;transform:translateY(0);}
+  85.375%{opacity:1;visibility:visible;transform:translateY(0);}
+  86.125%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes big12{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  86.112%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  86.125%{opacity:0;visibility:visible;transform:translateY(14px);}
+  87.125%{opacity:1;visibility:visible;transform:translateY(0);}
+  96.875%{opacity:1;visibility:visible;transform:translateY(0);}
+  97.625%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-14px);}
+}
+@keyframes sta1{
+  0%{opacity:0;visibility:visible;transform:translateY(10px);}
+  0.75%{opacity:1;visibility:visible;transform:translateY(0);}
+  5.625%{opacity:1;visibility:visible;transform:translateY(0);}
+  6.25%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes sta2{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  6.237%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  6.25%{opacity:0;visibility:visible;transform:translateY(10px);}
+  7%{opacity:1;visibility:visible;transform:translateY(0);}
+  11.125%{opacity:1;visibility:visible;transform:translateY(0);}
+  11.75%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb1{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  29.363%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  29.375%{opacity:0;visibility:visible;transform:translateY(10px);}
+  30.125%{opacity:1;visibility:visible;transform:translateY(0);}
+  34.375%{opacity:1;visibility:visible;transform:translateY(0);}
+  35%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb2{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  34.987%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  35%{opacity:0;visibility:visible;transform:translateY(10px);}
+  35.75%{opacity:1;visibility:visible;transform:translateY(0);}
+  40%{opacity:1;visibility:visible;transform:translateY(0);}
+  40.625%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb3{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  40.613%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  40.625%{opacity:0;visibility:visible;transform:translateY(10px);}
+  41.375%{opacity:1;visibility:visible;transform:translateY(0);}
+  45.625%{opacity:1;visibility:visible;transform:translateY(0);}
+  46.25%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb4{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  46.237%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  46.25%{opacity:0;visibility:visible;transform:translateY(10px);}
+  47%{opacity:1;visibility:visible;transform:translateY(0);}
+  51.25%{opacity:1;visibility:visible;transform:translateY(0);}
+  51.875%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb5{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  51.862%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  51.875%{opacity:0;visibility:visible;transform:translateY(10px);}
+  52.625%{opacity:1;visibility:visible;transform:translateY(0);}
+  56.875%{opacity:1;visibility:visible;transform:translateY(0);}
+  57.5%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stb6{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  57.488%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  57.5%{opacity:0;visibility:visible;transform:translateY(10px);}
+  58.25%{opacity:1;visibility:visible;transform:translateY(0);}
+  63.625%{opacity:1;visibility:visible;transform:translateY(0);}
+  64.25%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stc1{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  69.675%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  69.688%{opacity:0;visibility:visible;transform:translateY(10px);}
+  70.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  72.188%{opacity:1;visibility:visible;transform:translateY(0);}
+  72.812%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stc2{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  72.8%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  72.812%{opacity:0;visibility:visible;transform:translateY(10px);}
+  73.562%{opacity:1;visibility:visible;transform:translateY(0);}
+  75.312%{opacity:1;visibility:visible;transform:translateY(0);}
+  75.938%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stc3{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  75.925%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  75.938%{opacity:0;visibility:visible;transform:translateY(10px);}
+  76.688%{opacity:1;visibility:visible;transform:translateY(0);}
+  78.438%{opacity:1;visibility:visible;transform:translateY(0);}
+  79.062%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stc4{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  79.05%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  79.062%{opacity:0;visibility:visible;transform:translateY(10px);}
+  79.812%{opacity:1;visibility:visible;transform:translateY(0);}
+  81.562%{opacity:1;visibility:visible;transform:translateY(0);}
+  82.188%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes stc5{
+  0%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  82.175%{opacity:0;visibility:hidden;transform:translateY(10px);}
+  82.188%{opacity:0;visibility:visible;transform:translateY(10px);}
+  82.938%{opacity:1;visibility:visible;transform:translateY(0);}
+  85.5%{opacity:1;visibility:visible;transform:translateY(0);}
+  86.125%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes okA{
+  0%{opacity:0;visibility:hidden;transform:scale(.35);}
+  11.737%{opacity:0;visibility:hidden;transform:scale(.35);}
+  11.75%{opacity:0;visibility:visible;transform:scale(.35);}
+  12.75%{opacity:1;visibility:visible;transform:scale(1.16);}
+  13.75%{opacity:1;visibility:visible;transform:scale(1);}
+  22.5%{opacity:1;visibility:visible;transform:scale(1);}
+  23.875%{opacity:0;visibility:hidden;transform:scale(.86);}
+  100%{opacity:0;visibility:hidden;transform:scale(.86);}
+}
+@keyframes okC{
+  0%{opacity:0;visibility:hidden;transform:scale(.35);}
+  87.175%{opacity:0;visibility:hidden;transform:scale(.35);}
+  87.188%{opacity:0;visibility:visible;transform:scale(.35);}
+  88.188%{opacity:1;visibility:visible;transform:scale(1.16);}
+  89.188%{opacity:1;visibility:visible;transform:scale(1);}
+  97.5%{opacity:1;visibility:visible;transform:scale(1);}
+  98.875%{opacity:0;visibility:hidden;transform:scale(.86);}
+  100%{opacity:0;visibility:hidden;transform:scale(.86);}
+}
+@keyframes phA{
+  0%{opacity:1;visibility:visible;transform:translateY(0);}
+  21.875%{opacity:1;visibility:visible;transform:translateY(0);}
+  24.688%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes phB{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  24.988%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  25%{opacity:0;visibility:visible;transform:translateY(14px);}
+  28.125%{opacity:1;visibility:visible;transform:translateY(0);}
+  62.813%{opacity:1;visibility:visible;transform:translateY(0);}
+  65.625%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes phC{
+  0%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  65.612%{opacity:0;visibility:hidden;transform:translateY(14px);}
+  65.625%{opacity:0;visibility:visible;transform:translateY(14px);}
+  68.75%{opacity:1;visibility:visible;transform:translateY(0);}
+  96.875%{opacity:1;visibility:visible;transform:translateY(0);}
+  99.688%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+  100%{opacity:0;visibility:hidden;transform:translateY(-10px);}
+}
+@keyframes nmA{
+  0%{color:var(--color-ink);}
+  11.75%{color:var(--color-ink);}
+  13.25%{color:var(--color-muted);}
+  100%{color:var(--color-muted);}
+}
+@keyframes nmC{
+  0%{color:var(--color-ink);}
+  87.188%{color:var(--color-ink);}
+  88.75%{color:var(--color-muted);}
+  100%{color:var(--color-muted);}
+}
+@keyframes fillA{
+  0%{width:0;}
+  1.875%{width:0; animation-timing-function:cubic-bezier(.3,.4,.3,1);}
+  10.312%{width:100%;}
+  100%{width:100%;}
+}
+@keyframes fillB{
+  0%{width:0;}
+  28.75%{width:0; animation-timing-function:cubic-bezier(.25,.35,.3,1);}
+  62.5%{width:64%;}
+  100%{width:64%;}
+}
+@keyframes fillC{
+  0%{width:0;}
+  70%{width:0; animation-timing-function:cubic-bezier(.3,.4,.3,1);}
+  86.875%{width:100%;}
+  88.125%{width:100%;}
+}
+@keyframes overallFill{
+  0%{width:0;}
+  1.875%{width:0; animation-timing-function:cubic-bezier(.3,.4,.3,1);}
+  10.312%{width:15%;}
+  26.875%{width:15%; animation-timing-function:cubic-bezier(.25,.35,.3,1);}
+  62.5%{width:64%;}
+  70%{width:64%; animation-timing-function:cubic-bezier(.3,.4,.3,1);}
+  86.875%{width:100%;}
+  100%{width:100%;}
+}
+@keyframes gh-a{
+  0%{opacity:0;visibility:hidden;}
+  0.3%{opacity:0;visibility:hidden;}
+  0.312%{opacity:0;visibility:visible;}
+  2.812%{opacity:1;visibility:visible;}
+  22.5%{opacity:1;visibility:visible;}
+  24.688%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gh-b{
+  0%{opacity:0;visibility:hidden;}
+  24.988%{opacity:0;visibility:hidden;}
+  25%{opacity:0;visibility:visible;}
+  27.5%{opacity:1;visibility:visible;}
+  62.938%{opacity:1;visibility:visible;}
+  65.125%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gh-cr{
+  0%{opacity:0;visibility:hidden;}
+  65.612%{opacity:0;visibility:hidden;}
+  65.625%{opacity:0;visibility:visible;}
+  68.125%{opacity:1;visibility:visible;}
+  84.688%{opacity:1;visibility:visible;}
+  86.875%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gh-cd{
+  0%{opacity:0;visibility:hidden;}
+  87.175%{opacity:0;visibility:hidden;}
+  87.188%{opacity:0;visibility:visible;}
+  89.688%{opacity:1;visibility:visible;}
+  97.062%{opacity:1;visibility:visible;}
+  99.25%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gf-a{
+  0%{opacity:0;visibility:hidden;}
+  0.3%{opacity:0;visibility:hidden;}
+  0.312%{opacity:0;visibility:visible;}
+  2.812%{opacity:1;visibility:visible;}
+  22.5%{opacity:1;visibility:visible;}
+  24.688%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gf-b{
+  0%{opacity:0;visibility:hidden;}
+  24.988%{opacity:0;visibility:hidden;}
+  25%{opacity:0;visibility:visible;}
+  27.5%{opacity:1;visibility:visible;}
+  62.938%{opacity:1;visibility:visible;}
+  65.125%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gf-cr{
+  0%{opacity:0;visibility:hidden;}
+  65.612%{opacity:0;visibility:hidden;}
+  65.625%{opacity:0;visibility:visible;}
+  68.125%{opacity:1;visibility:visible;}
+  84.812%{opacity:1;visibility:visible;}
+  87%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gf-cd{
+  0%{opacity:0;visibility:hidden;}
+  87.3%{opacity:0;visibility:hidden;}
+  87.312%{opacity:0;visibility:visible;}
+  89.812%{opacity:1;visibility:visible;}
+  97.062%{opacity:1;visibility:visible;}
+  99.25%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ge-a{
+  0%{opacity:0;visibility:hidden;}
+  0.3%{opacity:0;visibility:hidden;}
+  0.312%{opacity:0;visibility:visible;}
+  2.812%{opacity:1;visibility:visible;}
+  22.5%{opacity:1;visibility:visible;}
+  24.688%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ge-b{
+  0%{opacity:0;visibility:hidden;}
+  24.988%{opacity:0;visibility:hidden;}
+  25%{opacity:0;visibility:visible;}
+  27.5%{opacity:1;visibility:visible;}
+  62.938%{opacity:1;visibility:visible;}
+  65.125%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ge-c{
+  0%{opacity:0;visibility:hidden;}
+  65.612%{opacity:0;visibility:hidden;}
+  65.625%{opacity:0;visibility:visible;}
+  68.125%{opacity:1;visibility:visible;}
+  97.062%{opacity:1;visibility:visible;}
+  99.25%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gs-a{
+  0%{opacity:0;visibility:hidden;}
+  0.3%{opacity:0;visibility:hidden;}
+  0.312%{opacity:0;visibility:visible;}
+  2.812%{opacity:1;visibility:visible;}
+  22.5%{opacity:1;visibility:visible;}
+  24.688%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gs-b{
+  0%{opacity:0;visibility:hidden;}
+  24.988%{opacity:0;visibility:hidden;}
+  25%{opacity:0;visibility:visible;}
+  27.5%{opacity:1;visibility:visible;}
+  62.938%{opacity:1;visibility:visible;}
+  65.125%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes gs-c{
+  0%{opacity:0;visibility:hidden;}
+  65.612%{opacity:0;visibility:hidden;}
+  65.625%{opacity:0;visibility:visible;}
+  68.125%{opacity:1;visibility:visible;}
+  97.062%{opacity:1;visibility:visible;}
+  99.25%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ga-a{
+  0%{opacity:0;visibility:hidden;}
+  0.3%{opacity:0;visibility:hidden;}
+  0.312%{opacity:0;visibility:visible;}
+  2.812%{opacity:1;visibility:visible;}
+  22.5%{opacity:1;visibility:visible;}
+  24.688%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ga-b{
+  0%{opacity:0;visibility:hidden;}
+  24.988%{opacity:0;visibility:hidden;}
+  25%{opacity:0;visibility:visible;}
+  27.5%{opacity:1;visibility:visible;}
+  62.938%{opacity:1;visibility:visible;}
+  65.125%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+@keyframes ga-c{
+  0%{opacity:0;visibility:hidden;}
+  65.612%{opacity:0;visibility:hidden;}
+  65.625%{opacity:0;visibility:visible;}
+  68.125%{opacity:1;visibility:visible;}
+  97.062%{opacity:1;visibility:visible;}
+  99.25%{opacity:0;visibility:hidden;}
+  100%{opacity:0;visibility:hidden;}
+}
+
+  .big-0{animation:big0 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-1{animation:big1 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-2{animation:big2 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-3{animation:big3 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-4{animation:big4 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-5{animation:big5 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-6{animation:big6 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-7{animation:big7 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-8{animation:big8 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-9{animation:big9 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-10{animation:big10 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-11{animation:big11 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .big-12{animation:big12 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-a1{animation:sta1 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-a2{animation:sta2 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b1{animation:stb1 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b2{animation:stb2 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b3{animation:stb3 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b4{animation:stb4 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b5{animation:stb5 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-b6{animation:stb6 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-c1{animation:stc1 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-c2{animation:stc2 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-c3{animation:stc3 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-c4{animation:stc4 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .st-c5{animation:stc5 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ok-a{animation:okA 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ok-c{animation:okC 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ph-a{animation:phA 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ph-b{animation:phB 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ph-c{animation:phC 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .nm-a{animation:nmA 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .nm-c{animation:nmC 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .fill-a{animation:fillA 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .fill-b{animation:fillB 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .fill-c{animation:fillC 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ofill{animation:overallFill 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gh-a{animation:gh-a 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gh-b{animation:gh-b 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gh-cr{animation:gh-cr 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gh-cd{animation:gh-cd 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gf-a{animation:gf-a 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gf-b{animation:gf-b 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gf-cr{animation:gf-cr 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gf-cd{animation:gf-cd 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ge-a{animation:ge-a 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ge-b{animation:ge-b 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ge-c{animation:ge-c 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gs-a{animation:gs-a 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gs-b{animation:gs-b 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .gs-c{animation:gs-c 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ga-a{animation:ga-a 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ga-b{animation:ga-b 16s cubic-bezier(.32,.72,0,1) infinite both}
+  .ga-c{animation:ga-c 16s cubic-bezier(.32,.72,0,1) infinite both}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="b9889l"></doop-use></div>
+
+    <header class="appbar rise">
+      <button class="ab-btn" type="button" aria-label="Back to library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      </button>
+      <div class="ab-title">
+        <span class="eyebrow">Preparation</span>
+        <span class="subs">
+          <span class="ga-a">Step 1 of 3 · Text</span>
+          <span class="ga-b">Step 2 of 3 · Audio</span>
+          <span class="ga-c">Step 3 of 3 · Timing</span>
+        </span>
+      </div>
+      <button class="ab-btn" type="button" aria-label="Preparation options">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+      </button>
+    </header>
+
+    <main class="content">
+      <div class="doc-head rise d1">
+        <div>
+          <h1>Deep Work</h1>
+          <p class="doc-meta">Cal Newport · 296 pages</p>
+        </div>
+        <doop-use component="Badge" id="5h9cnr" label="Preparing" tone="active"></doop-use>
+      </div>
+
+      <section class="overall rise d2" aria-label="Overall preparation progress">
+        <div class="overall-top">
+          <span class="eyebrow">Overall progress</span>
+          <span class="stagelabel">
+            <span class="gs-a">Stage 1 of 3</span>
+            <span class="gs-b">Stage 2 of 3</span>
+            <span class="gs-c">Stage 3 of 3</span>
+          </span>
+        </div>
+        <div class="big" aria-hidden="true"><span class="big-0">07%</span><span class="big-1">15%</span><span class="big-2">24%</span><span class="big-3">32%</span><span class="big-4">40%</span><span class="big-5">49%</span><span class="big-6">57%</span><span class="big-7">64%</span><span class="big-8">71%</span><span class="big-9">80%</span><span class="big-10">89%</span><span class="big-11">97%</span><span class="big-12">100%</span></div>
+        <div class="hint">
+          <span class="gh-a">Lifting text from the PDF</span>
+          <span class="gh-b">About 18 minutes left</span>
+          <span class="gh-cr">About a minute left</span>
+          <span class="gh-cd">Narration is ready to play</span>
+        </div>
+        <div class="obar" role="progressbar"><span class="ofill"></span></div>
+        <div class="overall-foot">
+          <span class="fl gf-a">296 pages parsed into Markdown</span>
+          <span class="fl gf-b">142 of 218 paragraphs voiced</span>
+          <span class="fl gf-cr">Matching words to audio</span>
+          <span class="fl gf-cd">218 of 218 paragraphs timed</span>
+          <span class="fr ge-a">On this phone</span>
+          <span class="fr ge-b">Pocket TTS</span>
+          <span class="fr ge-c">Deepgram</span>
+        </div>
+      </section>
+
+      <section class="stageline rise d3" aria-label="Current preparation stage">
+        <div class="sl-row">
+          <div class="ph ph-a">
+            <span class="step">01</span>
+            <span class="sname nm-a">Text extraction</span>
+            <span class="sbar"><span class="sfill fill-a"></span></span>
+            <span class="sval">
+              <span class="tk st-a1">44%</span><span class="tk st-a2">87%</span>
+              <span class="ok ok-a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.6 4.2 4.2L18.6 7.2"/></svg></span>
+            </span>
+          </div>
+          <div class="ph ph-b">
+            <span class="step">02</span>
+            <span class="sname">Audio generation</span>
+            <span class="sbar"><span class="sfill fill-b"></span></span>
+            <span class="sval">
+              <span class="tk st-b1">12%</span><span class="tk st-b2">23%</span><span class="tk st-b3">33%</span><span class="tk st-b4">44%</span><span class="tk st-b5">55%</span><span class="tk st-b6">64%</span>
+            </span>
+          </div>
+          <div class="ph ph-c">
+            <span class="step">03</span>
+            <span class="sname nm-c">Word timestamps</span>
+            <span class="sbar"><span class="sfill fill-c"></span></span>
+            <span class="sval">
+              <span class="tk st-c1">17%</span><span class="tk st-c2">35%</span><span class="tk st-c3">54%</span><span class="tk st-c4">72%</span><span class="tk st-c5">93%</span>
+              <span class="ok ok-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.6 4.2 4.2L18.6 7.2"/></svg></span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div class="server rise d4">
+        <div class="server-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+        </div>
+        <div class="server-copy">
+          <div class="server-title">Laptop TTS server</div>
+          <div class="server-addr">192.168.1.24:3000 · my-voice</div>
+        </div>
+        <doop-use component="Badge" id="izbtro" label="Connected" tone="ready"></doop-use>
+      </div>
+
+      <div class="privacy rise d5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+        <p>Paragraph text goes only to your laptop server. Finished audio and the PDF stay on this phone.</p>
+      </div>
+    </main>
+
+    <footer class="footer rise d5">
+      <p class="footer-note">Finished steps stay saved. <b>Pause any time and resume.</b></p>
+      <doop-use component="Button" id="aj512m" label="Pause preparation" tone="primary"></doop-use>
+      <div class="home-ind"></div>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:0;width:520px;height:520px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .85s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.06s}.d2{animation-delay:.16s}.d3{animation-delay:.26s}.d4{animation-delay:.34s}.d5{animation-delay:.42s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:2}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-accent);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+
+  .stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:2px 20px 0;position:relative;z-index:1}
+
+  .cover{
+    width:200px;height:268px;flex:none;position:relative;overflow:hidden;
+    background:var(--color-accent);color:var(--color-accent-ink);
+    border-radius:3px 7px 7px 3px;padding:17px 18px 15px;
+    display:flex;flex-direction:column;
+    box-shadow:0 36px 56px -26px color-mix(in srgb, var(--color-accent) 55%, transparent), 0 14px 24px -12px rgba(0,0,0,.6);
+  }
+  .cover::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:14px;pointer-events:none;
+    background:linear-gradient(90deg, color-mix(in srgb, var(--color-accent-ink) 22%, transparent), transparent);
+  }
+  .cover::after{
+    content:"";position:absolute;inset:7px;border:1px solid color-mix(in srgb, var(--color-accent-ink) 24%, transparent);
+    border-radius:2px 5px 5px 2px;pointer-events:none;
+  }
+  .cover > *{position:relative;z-index:1}
+  .cover-top{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.17em;text-transform:uppercase;padding-left:6px}
+  .cover-art{display:flex;justify-content:center;padding:16px 0 2px}
+  .cover-art svg{width:118px;height:60px;opacity:.8}
+  .cover-title{
+    margin-top:auto;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:31px;
+    line-height:.98;letter-spacing:-.03em;padding-left:6px;
+  }
+  .cover-foot{
+    display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding:9px 0 0 6px;
+    border-top:1px solid color-mix(in srgb, var(--color-accent-ink) 28%, transparent);
+    font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;
+  }
+
+  .narrating{margin-top:18px;width:350px;text-align:center}
+  .narrating .eyebrow{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-faint);margin-bottom:8px}
+  .narrating p{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:18px;line-height:1.48;letter-spacing:-.005em;color:var(--color-muted)}
+  .narrating .now{color:var(--color-accent);font-weight:500}
+
+  .wave-block{margin-top:16px;width:350px}
+  .wave-times{display:flex;justify-content:space-between;margin-top:6px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--color-muted)}
+  .wave-times .left{color:var(--color-accent)}
+
+  .transport{margin-top:14px;display:flex;align-items:center;gap:28px}
+  .round-btn{width:46px;height:46px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .round-btn svg{width:18px;height:18px}
+  .round-btn:hover{background:var(--color-raised)}
+
+  .utils{margin-top:auto;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .pill{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:var(--radius-full);background:var(--color-surface);border:1px solid var(--color-line);font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink);cursor:pointer;white-space:nowrap}
+  .pill svg{width:14px;height:14px}
+  .pill.ask{color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 38%, var(--color-line));background:color-mix(in srgb, var(--color-accent) 8%, var(--color-surface))}
+
+  .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="qmf4hv"></doop-use></div>
+
+    <header class="appbar rise">
+      <button class="ab-btn" type="button" aria-label="Minimize player">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="ab-title">
+        <span class="eyebrow">Now playing</span>
+        <span class="page">Book Four · Page 34</span>
+      </div>
+      <button class="ab-btn" type="button" aria-label="More options">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+      </button>
+    </header>
+
+    <main class="stage">
+      <div class="cover rise d1" aria-label="Cover of Meditations">
+        <div class="cover-top"><span>Marcus Aurelius</span><span>IV</span></div>
+        <div class="cover-art" aria-hidden="true">
+          <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M43 54a17 17 0 0 1 34 0Z" fill="currentColor" stroke="none"/>
+            <path d="M10 54h100"/>
+            <path d="M60 22V12" stroke-width="1.8"/>
+            <path d="M40 29l-6-7M80 29l6-7" stroke-width="1.8"/>
+            <path d="M29 40l-8-4M91 40l8-4"/>
+            <path d="M24 54h-9M105 54h-9" opacity=".55"/>
+          </svg>
+        </div>
+        <div class="cover-title">Meditations</div>
+        <div class="cover-foot"><span>The Fourth Book</span><span>212 pp.</span></div>
+      </div>
+
+      <section class="narrating rise d2" aria-label="Currently narrated sentence">
+        <span class="eyebrow">Narrating now</span>
+        <p>They seek for themselves private retiring places, as country villages, the sea-shore, mountains; yea thou thyself art wont to long much after such <span class="now">places.</span></p>
+      </section>
+
+      <section class="wave-block rise d3" aria-label="Chapter progress">
+        <doop-use component="Waveform" id="hcs4nz"></doop-use>
+        <div class="wave-times">
+          <span class="left">10:52</span>
+          <span>7:50 left in chapter</span>
+          <span>18:42</span>
+        </div>
+      </section>
+
+      <div class="transport rise d4">
+        <button class="round-btn" type="button" aria-label="Previous chapter">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5.5" width="2.2" height="13" rx="1.1"/><path d="M19 6.4v11.2a.7.7 0 0 1-1.09.59l-8.6-5.6a.7.7 0 0 1 0-1.18l8.6-5.6A.7.7 0 0 1 19 6.4Z"/></svg>
+        </button>
+        <doop-use component="PlayButton" id="jvxmhz" size="lg" state="pause"></doop-use>
+        <button class="round-btn" type="button" aria-label="Next chapter">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="16.8" y="5.5" width="2.2" height="13" rx="1.1"/><path d="M5 6.4v11.2a.7.7 0 0 0 1.09.59l8.6-5.6a.7.7 0 0 0 0-1.18l-8.6-5.6A.7.7 0 0 0 5 6.4Z"/></svg>
+        </button>
+      </div>
+
+      <div class="utils rise d5">
+        <button class="pill" type="button">1.25×</button>
+        <button class="pill" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h11M4 12h11M4 17.5h7"/></svg>
+          Sections
+        </button>
+        <button class="pill ask" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4 3v-4.4A7.5 7.5 0 0 1 4.5 4h8A7.5 7.5 0 0 1 20 11.5Z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></svg>
+          Ask the book
+        </button>
+      </div>
+    </main>
+
+    <div class="footer">
+      <doop-use component="TabBar" id="p9cath" active="player"></doop-use>
+      <div class="home-ind"></div>
+    </div>
+  </div>
+</body>
+</html>

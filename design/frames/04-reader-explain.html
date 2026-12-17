@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px;overflow:hidden}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .75s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.10s}.d2{animation-delay:.18s}.d3{animation-delay:.26s}.d4{animation-delay:.34s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:2}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-display);font-size:15px;letter-spacing:-.02em;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .ab-right{display:flex;align-items:center;gap:8px}
+  .ab-btn.saved{color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 35%, var(--color-line))}
+
+  /* blurred page strip behind the sheet */
+  .bg{position:relative;flex:none;height:229px;overflow:hidden;width:390px}
+  .bg .ambient{
+    position:absolute;left:50%;top:0;width:480px;height:420px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 8%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .bgpaper{
+    position:relative;width:340px;height:530px;margin:10px auto 0;background:var(--color-ink);
+    border-radius:4px;padding:24px 32px;
+    box-shadow:0 30px 60px -28px rgba(0,0,0,.85), 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  }
+  .paper-head{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:7.5px;letter-spacing:.17em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 58%, transparent)}
+  .kicker{margin-top:26px;font-family:var(--font-mono);font-size:8px;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb, var(--color-ground) 60%, transparent)}
+  .rule{width:34px;height:2px;background:var(--color-ground);margin-top:12px;opacity:.85}
+  .body-copy{margin-top:10px;font-family:var(--font-display);font-size:12.4px;line-height:1.66;color:color-mix(in srgb, var(--color-ground) 88%, transparent);letter-spacing:.002em}
+  .focus-off{filter:blur(1.7px);opacity:.34}
+
+  /* bottom sheet */
+  @keyframes sheetUp{from{opacity:0;transform:translateY(44px)}to{opacity:1;transform:translateY(0)}}
+  .sheetwrap{
+    position:absolute;left:0;right:0;top:330px;bottom:0;z-index:5;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)) 0, var(--color-surface) 170px);
+    border-radius:26px 26px 0 0;
+    border-top:1px solid color-mix(in srgb, var(--color-ink) 12%, var(--color-line));
+    box-shadow:0 -28px 64px -8px rgba(0,0,0,.78), 0 -1px 0 color-mix(in srgb, var(--color-ink) 7%, transparent);
+    padding:10px 22px 0;display:flex;flex-direction:column;
+    animation:sheetUp .85s cubic-bezier(.32,.72,0,1) both;
+  }
+  .grab{width:36px;height:4px;border-radius:var(--radius-full);background:color-mix(in srgb, var(--color-ink) 24%, transparent);margin:0 auto 13px;flex:none}
+
+  .shead{display:flex;align-items:center;gap:11px;flex:none}
+  .tile{
+    width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+    border:1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+    color:var(--color-accent);
+  }
+  .tile svg{width:19px;height:19px}
+  .stitle{flex:1;min-width:0}
+  .stitle .kicker{
+    display:block;margin:0;font-family:var(--font-mono);font-size:8.5px;font-weight:500;line-height:12px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent);
+  }
+  .stitle h2{
+    margin-top:2px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:23px;line-height:1.05;
+    letter-spacing:-.02em;color:var(--color-ink);white-space:nowrap;
+  }
+  .close{
+    width:34px;height:34px;border-radius:50%;flex:none;border:1px solid var(--color-line);background:var(--color-surface);
+    color:var(--color-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .close svg{width:14px;height:14px}
+
+  .qcard{
+    position:relative;margin-top:13px;padding:12px 15px 13px 17px;border-radius:15px;flex:none;
+    background:color-mix(in srgb, var(--color-raised) 52%, var(--color-surface));
+    border:1px solid var(--color-line);
+  }
+  .qcard::before{content:"";position:absolute;left:8px;top:13px;bottom:13px;width:2px;border-radius:2px;background:var(--color-accent)}
+  .qtop{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.11em;text-transform:uppercase}
+  .qlabel{color:var(--color-accent)}
+  .qsrc{color:var(--color-faint)}
+  .qtext{margin-top:6px;font-family:var(--font-display);font-size:13.6px;line-height:1.45;letter-spacing:.003em;color:var(--color-ink)}
+
+  .answer{margin-top:14px;flex:none}
+  .answer p{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:14.3px;line-height:1.52;letter-spacing:.002em;color:color-mix(in srgb, var(--color-ink) 92%, transparent)}
+  .answer p + p{margin-top:7px}
+
+  .sactions{
+    margin-top:auto;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:13px 0 18px;border-top:1px solid var(--color-line);
+  }
+  .chips{display:flex;align-items:center;gap:7px}
+  .chip{
+    height:35px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+    background:var(--color-surface);color:var(--color-muted);font-family:var(--font-ui);font-size:12.5px;font-weight:500;
+    letter-spacing:.005em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+  }
+  .chip svg{width:12px;height:12px;color:var(--color-faint)}
+  .askpill{
+    height:35px;padding:0 14px;border-radius:var(--radius-full);
+    border:1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-line));
+    background:color-mix(in srgb, var(--color-accent) 11%, var(--color-surface));color:var(--color-accent);
+    display:inline-flex;align-items:center;gap:6px;font-family:var(--font-ui);font-size:12.5px;font-weight:500;
+    cursor:pointer;white-space:nowrap;
+  }
+  .askpill svg{width:14px;height:14px}
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="gmz9py"></doop-use></div>
+
+    <header class="appbar">
+      <button class="ab-btn" type="button" aria-label="Text settings">Aa</button>
+      <div class="ab-title">
+        <span class="eyebrow">Meditations</span>
+        <span class="page">Page 35 of 212</span>
+      </div>
+      <div class="ab-right">
+        <button class="ab-btn saved" type="button" aria-label="Bookmarked">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-3.8-6 3.8v-16a1 1 0 0 1 1-1Z"/></svg>
+        </button>
+        <button class="ab-btn" type="button" aria-label="More">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="bg" aria-hidden="true">
+      <div class="ambient"></div>
+      <div class="bgpaper">
+        <div class="paper-head focus-off"><span>Marcus Aurelius</span><span>Meditations</span></div>
+        <div class="kicker focus-off">The Fourth Book · continued</div>
+        <div class="rule focus-off"></div>
+        <div class="body-copy focus-off">
+          <p>A man cannot any whither retire better than to his own soul; he especially who is beforehand provided of such things within, which whensoever he doth withdraw himself to look in, may presently afford unto him perfect ease and tranquillity.</p>
+        </div>
+      </div>
+    </div>
+
+    <section class="sheetwrap" aria-label="Explain answer">
+      <div class="grab"></div>
+
+      <header class="shead rise">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.6 12.5 8l4.4 1.5-4.4 1.5L11 15.4 9.5 11 5.1 9.5 9.5 8 11 3.6Z"/><path d="M18.2 15.2l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6.6-1.7Z"/></svg>
+        </div>
+        <div class="stitle">
+          <span class="kicker">Explain · silent</span>
+          <h2>The quiet you carry</h2>
+        </div>
+        <button class="close" type="button" aria-label="Close explanation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+
+      <div class="qcard rise d1">
+        <div class="qtop"><span class="qlabel">You highlighted</span><span class="qsrc">Meditations · p.35</span></div>
+        <p class="qtext">“By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness.”</p>
+      </div>
+
+      <div class="answer rise d2">
+        <p>For Marcus Aurelius, tranquillity is not a quiet room. It is the state of a mind that is not being pulled in several directions at once.</p>
+        <p>“A decent orderly disposition and carriage” means your judgments and your actions line up. You meet what happens without panic or complaint, so nothing inside is trying to escape.</p>
+        <p>That is why you can retire into yourself anywhere. The sea-shore is only a picture of the calm you are able to carry with you.</p>
+      </div>
+
+      <footer class="sactions rise d3">
+        <div class="chips">
+          <button class="chip" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            Simpler
+          </button>
+          <button class="chip" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Deeper
+          </button>
+        </div>
+        <button class="askpill" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3"/></svg>
+          Ask about this
+        </button>
+      </footer>
+    </section>
+  </div>
+</body>
+</html>

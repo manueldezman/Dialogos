@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.05s}.d2{animation-delay:.12s}.d3{animation-delay:.19s}.d4{animation-delay:.26s}.d5{animation-delay:.33s}
+
+  .head{flex:none;padding:4px 20px 0}
+  .head .eyebrow{display:block;font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
+  .head h1{margin-top:6px;font-family:var(--font-display);font-weight:var(--weight-light);font-size:38px;line-height:1;letter-spacing:var(--tracking-display);color:var(--color-ink)}
+
+  .content{flex:1;min-height:0;padding:12px 20px 0;display:flex;flex-direction:column;position:relative;z-index:1}
+  section + section{margin-top:16px}
+  .rows{margin-top:3px}
+  .rows .set-row{padding:12px 0}
+  section + section{margin-top:15px}
+
+  .trail-val{font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink);white-space:nowrap}
+  .trail-val.accent{color:var(--color-accent)}
+  .chev{width:14px;height:14px;color:var(--color-faint);flex:none}
+  .key-mask{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--radius-full);border:1px solid var(--color-line);background:var(--color-surface);font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--color-muted);white-space:nowrap}
+  .key-mask svg{width:12px;height:12px;color:var(--color-faint)}
+
+  .note{
+    margin-top:auto;margin-bottom:10px;display:flex;align-items:center;gap:9px;
+    padding:11px 14px;border-radius:var(--radius-md);
+    border:1px solid var(--color-line);background:color-mix(in srgb, var(--color-surface) 60%, transparent);
+  }
+  .note svg{width:15px;height:15px;flex:none;color:var(--color-accent)}
+  .note p{font-size:11.5px;line-height:1.45;color:var(--color-muted)}
+  .note b{color:var(--color-ink);font-weight:500}
+
+  .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="ls1g1v"></doop-use></div>
+
+    <header class="head rise">
+      <span class="eyebrow">Local preferences</span>
+      <h1>Settings</h1>
+    </header>
+
+    <main class="content">
+      <section class="rise d1">
+        <doop-use component="SectionLabel" id="w7m2fp" label="Narration"></doop-use>
+        <div class="rows">
+          <doop-use component="SettingRow" id="xdks7o" sub="How fast the cloned voice reads" title="Narration speed"><template slot="trail"><span class="trail-val accent">1.0×</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"></path></svg></template></doop-use>
+          <doop-use component="SettingRow" id="q51ql0" sub="Cloned from you by Pocket TTS" title="Narration voice"><template slot="trail"><span class="trail-val">My voice</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"></path></svg></template></doop-use>
+        </div>
+      </section>
+
+      <section class="rise d2">
+        <doop-use component="SectionLabel" id="7ui2nz" label="Voice conversations"></doop-use>
+        <div class="rows">
+          <doop-use component="SettingRow" id="up6imp" sub="Used when you ask the book by voice" title="Conversation voice"><template slot="trail"><span class="trail-val">Asteria</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"></path></svg></template></doop-use>
+          <doop-use component="SettingRow" id="l3xml4" sub="Timestamps and spoken answers" title="Deepgram API key"><template slot="trail"><span class="key-mask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.5" r="3.6"></circle><path d="m10.6 13 7.9-7.9M15.4 8.2l2.4 2.4M17.8 5.8 20 8"></path></svg>dg_••••3f9a</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"></path></svg></template></doop-use>
+        </div>
+      </section>
+
+      <section class="rise d3">
+        <doop-use component="SectionLabel" id="xl4mxn" label="Laptop TTS server"></doop-use>
+        <div class="rows">
+          <doop-use component="SettingRow" id="y87hzo" sub="192.168.1.24:3000 · http" title="Pocket TTS server"><template slot="trail"><doop-use component="ctfdntmc36" id="32cg70" label="Connected" tone="ready"></doop-use></template></doop-use>
+        </div>
+      </section>
+
+      <section class="rise d4">
+        <doop-use component="SectionLabel" id="ngga6f" label="Playback"></doop-use>
+        <div class="rows">
+          <doop-use component="SettingRow" id="8vnmvg" sub="Continue at the exact word after a break" title="Resume where you left off"><template slot="trail"><doop-use component="c6phluyt2t" id="mpp9j3" on="true"></doop-use></template></doop-use>
+        </div>
+      </section>
+
+      <div class="note rise d5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+        <p><b>Stored on this phone only.</b> No account, no sync. Keys are used only when you start a narration or a conversation.</p>
+      </div>
+    </main>
+
+    <div class="footer">
+      <doop-use component="TabBar" id="y13yxr" active="settings"></doop-use>
+      <div class="home-ind"></div>
+    </div>
+  </div>
+</body>
+</html>
