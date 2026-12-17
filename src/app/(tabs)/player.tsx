@@ -22,6 +22,7 @@ import { loadTranscript } from "@/audiobook/transcriptStore";
 import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
+import { AskSheet } from "@/components/AskSheet";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { Screen } from "@/components/Screen";
@@ -224,6 +225,7 @@ function NarrationPlayer({
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [companionError, setCompanionError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [askSheetOpen, setAskSheetOpen] = useState(false);
   const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
   const [companionOpen, setCompanionOpen] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -921,11 +923,11 @@ function NarrationPlayer({
               icon={<ChatIcon color={colors.accent} />}
               label="Ask the book"
               onPress={() => {
-                if (conversation.active) {
-                  conversation.stop();
-                } else {
+                if (!conversation.active) {
                   void conversation.start();
                 }
+
+                setAskSheetOpen(true);
               }}
             />
           )}
@@ -1027,6 +1029,18 @@ function NarrationPlayer({
           </View>
         ) : null}
       </ScrollView>
+
+      {askSheetOpen ? (
+        <AskSheet
+          conversation={conversation}
+          onEnd={() => {
+            conversation.stop();
+            setAskSheetOpen(false);
+          }}
+          onMinimize={() => setAskSheetOpen(false)}
+          quote={current?.meta?.text ?? null}
+        />
+      ) : null}
 
       {conversation.active ? (
         <AgentAudioWebView
