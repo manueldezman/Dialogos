@@ -224,6 +224,7 @@ export default function ReaderScreen() {
       audioParagraphCount: null,
       audioParagraphsReady: null,
       chapters: null,
+      companionDocumentId: null,
       errorMessage: null,
     },
     paragraphs,

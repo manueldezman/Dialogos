@@ -26,7 +26,7 @@ const DEEPGRAM_LISTEN_URL =
   "https://api.deepgram.com/v1/listen" +
   "?model=nova-3&language=en&smart_format=false&punctuate=false&filler_words=false";
 
-function hasWord(value: unknown): value is DeepgramWord {
+export function isDeepgramWord(value: unknown): value is DeepgramWord {
   if (!value || typeof value !== "object") {
     return false;
   }
@@ -95,7 +95,7 @@ export async function transcribeParagraph({
 
   const body = (await response.json()) as DeepgramResponse;
   const words =
-    body.results?.channels?.[0]?.alternatives?.[0]?.words?.filter(hasWord) ??
+    body.results?.channels?.[0]?.alternatives?.[0]?.words?.filter(isDeepgramWord) ??
     [];
 
   if (words.length === 0) {

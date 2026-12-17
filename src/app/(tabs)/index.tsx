@@ -52,6 +52,14 @@ function documentMeta(document: StoredDocument) {
     );
   }
 
+  if (document.kind === "audiobook" && document.chapters) {
+    parts.push(
+      `${document.chapters.length} ${
+        document.chapters.length === 1 ? "chapter" : "chapters"
+      }`,
+    );
+  }
+
   if (
     document.audioParagraphCount !== null &&
     document.audioParagraphsReady !== null &&
@@ -374,7 +382,13 @@ export default function LibraryScreen() {
           <View key={document.id} style={styles.documentCard}>
             <View style={styles.documentMain}>
               <View style={styles.cover}>
-                <Text style={styles.coverType}>PDF</Text>
+                <Text style={styles.coverType}>
+                  {document.kind === "pdf"
+                    ? "PDF"
+                    : document.kind === "epub"
+                      ? "EPUB"
+                      : "M4B"}
+                </Text>
                 <View style={styles.coverRule} />
                 <Text numberOfLines={3} style={styles.coverTitle}>
                   {document.title}

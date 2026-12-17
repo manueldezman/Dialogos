@@ -30,10 +30,13 @@ import {
   readSourcePdfBase64,
   SOURCE_AUDIOBOOK_NAME,
   SOURCE_EPUB_NAME,
+  sourceFile,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
 import { detectDocumentKind } from "@/documents/kinds";
 import { readAudiobookChapters } from "@/audiobook/mp4Chapters";
+import { transcribeAudiobook } from "@/audiobook/transcription";
+import { saveTranscript } from "@/audiobook/transcriptStore";
 import { importEpub } from "@/ebook/epub";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
@@ -84,18 +87,23 @@ export type ImportResult = "started" | "cancelled";
 
 const TTS_REQUEST_TIMEOUT_MS = 180000;
 const DEEPGRAM_REQUEST_TIMEOUT_MS = 120000;
+const TRANSCRIBE_TIMEOUT_MS = 1800000;
+const MAX_TRANSCRIBE_BYTES = 150 * 1024 * 1024;
 
 type DocumentsContextValue = {
   documents: StoredDocument[];
   activeJob: ActiveExtraction | null;
   activeAudioJob: ActiveAudioPreparation | null;
   isImporting: boolean;
+  isTranscribing: boolean;
   storageSizes: Record<string, number>;
   totalStorageBytes: number;
   importDocument: () => Promise<ImportResult>;
   retryDocument: (documentId: string) => Promise<void>;
   prepareDocumentAudio: (documentId: string) => Promise<void>;
   stopAudioPreparation: () => void;
+  transcribeDocument: (documentId: string) => Promise<void>;
+  attachCompanion: (audiobookId: string, companionId: string) => Promise<void>;
   deleteDocument: (documentId: string) => Promise<void>;
   openDocument: (documentId: string) => Promise<void>;
 };
@@ -131,6 +139,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   const [activeAudioJob, setActiveAudioJob] =
     useState<ActiveAudioPreparation | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [storageSizes, setStorageSizes] = useState<Record<string, number>>({});
   const [totalStorageBytes, setTotalStorageBytes] = useState(0);
   const [extractionMounted, setExtractionMounted] = useState(false);
@@ -140,6 +149,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   const audioJobRef = useRef<ActiveAudioPreparation | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
   const audioStopRef = useRef(false);
+  const transcribeAbortRef = useRef<AbortController | null>(null);
   const importingRef = useRef(false);
   const extractionRef = useRef<ExtractionWebViewHandle>(null);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -537,6 +547,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             title,
             start: 0,
           })),
+          companionDocumentId: null,
           errorMessage: null,
         };
 
@@ -577,6 +588,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           audioParagraphCount: null,
           audioParagraphsReady: null,
           chapters,
+          companionDocumentId: null,
           errorMessage: null,
         };
 
@@ -608,6 +620,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         audioParagraphCount: null,
         audioParagraphsReady: null,
         chapters: null,
+        companionDocumentId: null,
         errorMessage: null,
       };
 
@@ -1038,6 +1051,110 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const transcribeDocument = useCallback(
+    async (documentId: string) => {
+      if (transcribeAbortRef.current) {
+        throw new Error("Transcription is already running.");
+      }
+
+      const target = documentsRef.current.find(
+        (document) => document.id === documentId,
+      );
+
+      if (!target) {
+        throw new Error("This document is no longer in the library.");
+      }
+
+      if (target.kind !== "audiobook") {
+        throw new Error("Only audiobooks can be transcribed.");
+      }
+
+      const apiKey = preferences.deepgramApiKey.trim();
+
+      if (!apiKey) {
+        throw new Error("Add your Deepgram API key in Settings first.");
+      }
+
+      const file = sourceFile(documentId, SOURCE_AUDIOBOOK_NAME);
+
+      if (!file.exists || file.size <= 0) {
+        throw new Error("The saved audiobook is missing.");
+      }
+
+      if (file.size > MAX_TRANSCRIBE_BYTES) {
+        throw new Error(
+          `This audiobook is larger than ${Math.round(
+            MAX_TRANSCRIBE_BYTES / (1024 * 1024),
+          )} MB. Deepgram transcription needs a smaller file for now.`,
+        );
+      }
+
+      const controller = new AbortController();
+      transcribeAbortRef.current = controller;
+      const timeout = setTimeout(
+        () => controller.abort(),
+        TRANSCRIBE_TIMEOUT_MS,
+      );
+      setIsTranscribing(true);
+
+      try {
+        const transcript = await transcribeAudiobook({
+          apiKey,
+          file,
+          signal: controller.signal,
+        });
+        await saveTranscript(documentId, transcript);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          throw new Error(
+            "Deepgram did not answer in time. Try again with a shorter file.",
+          );
+        }
+
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+        transcribeAbortRef.current = null;
+        setIsTranscribing(false);
+        refreshStorage(documentsRef.current);
+      }
+    },
+    [preferences.deepgramApiKey, refreshStorage],
+  );
+
+  const attachCompanion = useCallback(
+    async (audiobookId: string, companionId: string) => {
+      const audiobook = documentsRef.current.find(
+        (document) => document.id === audiobookId,
+      );
+
+      if (!audiobook || audiobook.kind !== "audiobook") {
+        throw new Error("This document is not an audiobook.");
+      }
+
+      const companion = documentsRef.current.find(
+        (document) => document.id === companionId,
+      );
+
+      if (!companion || companion.kind === "audiobook") {
+        throw new Error("Select an ebook from the library.");
+      }
+
+      await commitDocuments(
+        documentsRef.current.map((document) =>
+          document.id === audiobookId
+            ? {
+                ...document,
+                companionDocumentId: companionId,
+                updatedAt: Date.now(),
+              }
+            : document,
+        ),
+      );
+    },
+    [commitDocuments],
+  );
+
   const deleteDocument = useCallback(
     async (documentId: string) => {
       if (
@@ -1065,9 +1182,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       void clearReadingProgress(documentId);
 
-      const next = documentsRef.current.filter(
-        (document) => document.id !== documentId,
-      );
+      const next = documentsRef.current
+        .filter((document) => document.id !== documentId)
+        .map((document) =>
+          document.companionDocumentId === documentId
+            ? { ...document, companionDocumentId: null }
+            : document,
+        );
       await commitDocuments(next);
       refreshStorage(documentsRef.current);
     },
@@ -1105,27 +1226,33 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       activeJob,
       activeAudioJob,
       isImporting,
+      isTranscribing,
       storageSizes,
       totalStorageBytes,
       importDocument,
       retryDocument,
       prepareDocumentAudio,
       stopAudioPreparation,
+      transcribeDocument,
+      attachCompanion,
       deleteDocument,
       openDocument,
     }),
     [
       activeAudioJob,
       activeJob,
+      attachCompanion,
       deleteDocument,
       documents,
       importDocument,
       isImporting,
+      isTranscribing,
       openDocument,
       prepareDocumentAudio,
       retryDocument,
       stopAudioPreparation,
       storageSizes,
+      transcribeDocument,
       totalStorageBytes,
     ],
   );

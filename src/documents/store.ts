@@ -102,6 +102,11 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     audioParagraphCount,
     audioParagraphsReady,
     chapters,
+    companionDocumentId:
+      typeof value.companionDocumentId === "string" &&
+      value.companionDocumentId.trim()
+        ? value.companionDocumentId
+        : null,
     errorMessage:
       typeof value.errorMessage === "string" && value.errorMessage.trim()
         ? value.errorMessage

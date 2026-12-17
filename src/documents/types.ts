@@ -32,6 +32,7 @@ export type StoredDocument = {
   audioParagraphCount: number | null;
   audioParagraphsReady: number | null;
   chapters: StoredChapter[] | null;
+  companionDocumentId: string | null;
   errorMessage: string | null;
 };
 

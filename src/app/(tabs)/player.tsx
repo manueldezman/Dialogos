@@ -4,6 +4,7 @@ import {
   useAudioPlaylistStatus,
 } from "expo-audio";
 import Constants, { AppOwnership } from "expo-constants";
+import { useRouter } from "expo-router";
 import {
   useCallback,
   useEffect,
@@ -26,6 +27,8 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
+import { loadTranscript } from "@/audiobook/transcriptStore";
+import type { AudiobookTranscript } from "@/audiobook/transcription";
 import {
   readMarkdown,
   SOURCE_AUDIOBOOK_NAME,
@@ -78,8 +81,19 @@ function NarrationPlayer({
   document: StoredDocument;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const { preferences } = usePreferences();
+  const { documents, transcribeDocument, attachCompanion } = useDocuments();
   const isAudiobook = document.kind === "audiobook";
+  const companion = document.companionDocumentId
+    ? documents.find((item) => item.id === document.companionDocumentId)
+    : undefined;
+  const companionCandidates = documents.filter(
+    (item) =>
+      item.id !== document.id &&
+      item.kind !== "audiobook" &&
+      item.status !== "extracting",
+  );
   const total = isAudiobook ? 1 : (document.audioParagraphCount ?? 0);
   const sources = useMemo(() => {
     if (isAudiobook) {
@@ -102,6 +116,13 @@ function NarrationPlayer({
   );
   const [loaded, setLoaded] = useState<LoadedParagraph | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
+  const [transcript, setTranscript] = useState<AudiobookTranscript | null>(
+    null,
+  );
+  const [transcriptBusy, setTranscriptBusy] = useState(false);
+  const [transcriptError, setTranscriptError] = useState<string | null>(null);
+  const [companionPickerOpen, setCompanionPickerOpen] = useState(false);
+  const [companionError, setCompanionError] = useState<string | null>(null);
   const [showSections, setShowSections] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const restoredRef = useRef(false);
@@ -170,6 +191,28 @@ function NarrationPlayer({
       .then((markdown) => {
         if (active) {
           setParagraphs(splitMarkdownIntoParagraphs(markdown));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [document.id, isAudiobook]);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!isAudiobook) {
+      return () => {
+        active = false;
+      };
+    }
+
+    loadTranscript(document.id)
+      .then((saved) => {
+        if (active) {
+          setTranscript(saved);
         }
       })
       .catch(() => undefined);
@@ -337,6 +380,25 @@ function NarrationPlayer({
 
     return active;
   })();
+  const transcriptWords = transcript?.words ?? [];
+  const activeTranscriptIndex = (() => {
+    let active = -1;
+
+    for (let position = 0; position < transcriptWords.length; position += 1) {
+      if (transcriptWords[position].start <= status.currentTime + 0.01) {
+        active = position;
+      } else {
+        break;
+      }
+    }
+
+    return active;
+  })();
+  const transcriptWindowStart = Math.max(0, activeTranscriptIndex - 16);
+  const transcriptWindowEnd = Math.min(
+    transcriptWords.length,
+    Math.max(activeTranscriptIndex + 34, 40),
+  );
   const duration = status.duration > 0 ? status.duration : 0;
   const progress = duration > 0 ? (status.currentTime / duration) * 100 : 0;
   const characterOffset = words
@@ -432,6 +494,39 @@ function NarrationPlayer({
     }
 
     playlist.skipTo(Math.min(Math.max(0, target - 1), Math.max(0, total - 1)));
+  }
+
+  async function handleAttachCompanion(companionId: string) {
+    setCompanionError(null);
+
+    try {
+      await attachCompanion(document.id, companionId);
+      setCompanionPickerOpen(false);
+    } catch (error) {
+      setCompanionError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Dialogos could not attach this ebook.",
+      );
+    }
+  }
+
+  async function handleTranscribe() {
+    setTranscriptBusy(true);
+    setTranscriptError(null);
+
+    try {
+      await transcribeDocument(document.id);
+      setTranscript(await loadTranscript(document.id));
+    } catch (error) {
+      setTranscriptError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Dialogos could not transcribe this audiobook.",
+      );
+    } finally {
+      setTranscriptBusy(false);
+    }
   }
 
   function togglePlayback() {
@@ -539,10 +634,37 @@ function NarrationPlayer({
               <Text style={styles.paragraph}>
                 {chapterEntries[currentChapterIndex]?.title ?? document.title}
               </Text>
-              <Text style={styles.loadingText}>
-                Original narration. Text and word highlighting need a
-                transcript.
-              </Text>
+              {transcriptWords.length > 0 ? (
+                <Text style={styles.paragraph}>
+                  {transcriptWords
+                    .slice(transcriptWindowStart, transcriptWindowEnd)
+                    .map((word, position) => {
+                      const absolute = transcriptWindowStart + position;
+
+                      return (
+                        <Text
+                          key={`${absolute}-${word.word}`}
+                          style={
+                            absolute === activeTranscriptIndex
+                              ? styles.activeWord
+                              : undefined
+                          }
+                        >
+                          {word.word}
+                          {position <
+                          transcriptWindowEnd - transcriptWindowStart - 1
+                            ? " "
+                            : ""}
+                        </Text>
+                      );
+                    })}
+                </Text>
+              ) : (
+                <Text style={styles.loadingText}>
+                  Original narration. Transcribe it to get text and word
+                  highlighting.
+                </Text>
+              )}
             </>
           ) : current?.error ? (
             <Text style={styles.errorText}>{current.error}</Text>
@@ -615,6 +737,31 @@ function NarrationPlayer({
           label={showSections ? "Hide contents" : "Table of contents"}
           onPress={() => setShowSections((visible) => !visible)}
         />
+        {isAudiobook && !transcript ? (
+          <ActionButton
+            label={transcriptBusy ? "Transcribing..." : "Transcribe"}
+            disabled={transcriptBusy}
+            onPress={() => void handleTranscribe()}
+          />
+        ) : null}
+        {isAudiobook ? (
+          companion ? (
+            <ActionButton
+              label="Open ebook"
+              onPress={() =>
+                router.push({
+                  pathname: "/reader",
+                  params: { documentId: companion.id },
+                })
+              }
+            />
+          ) : (
+            <ActionButton
+              label="Attach ebook"
+              onPress={() => setCompanionPickerOpen((open) => !open)}
+            />
+          )
+        ) : null}
         {isAudiobook ? null : (
           <ActionButton
             label={conversation.active ? "End conversation" : "Ask by voice"}
@@ -645,10 +792,25 @@ function NarrationPlayer({
         <Text style={styles.errorText}>{conversation.error}</Text>
       ) : null}
 
-      <Text style={styles.privacyNote}>
-        Voice conversations send your speech and relevant document passages to
-        Deepgram.
-      </Text>
+      {isAudiobook ? (
+        <Text style={styles.privacyNote}>
+          Transcription sends this audiobook to Deepgram and uses your key. The
+          transcript stays on this phone.
+        </Text>
+      ) : (
+        <Text style={styles.privacyNote}>
+          Voice conversations send your speech and relevant document passages to
+          Deepgram.
+        </Text>
+      )}
+
+      {transcriptBusy ? (
+        <Text style={styles.loadingText}>
+          Transcribing the audiobook with Deepgram
+        </Text>
+      ) : transcriptError ? (
+        <Text style={styles.errorText}>{transcriptError}</Text>
+      ) : null}
 
       {conversation.active ? (
         <AgentAudioWebView
@@ -656,6 +818,35 @@ function NarrationPlayer({
           onPcm={conversation.sendMicAudio}
           onMicError={conversation.reportMicError}
         />
+      ) : null}
+
+      {companionPickerOpen ? (
+        <View style={styles.sectionList}>
+          {companionCandidates.length === 0 ? (
+            <Text style={styles.loadingText}>
+              Import an ebook in the Library first.
+            </Text>
+          ) : (
+            companionCandidates.map((candidate) => (
+              <Pressable
+                key={candidate.id}
+                onPress={() => void handleAttachCompanion(candidate.id)}
+                style={styles.sectionRow}
+              >
+                <Text numberOfLines={2} style={styles.sectionTitle}>
+                  {candidate.title}
+                </Text>
+                <Text style={styles.sectionPage}>
+                  {candidate.kind.toUpperCase()}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+      ) : null}
+
+      {companionError ? (
+        <Text style={styles.errorText}>{companionError}</Text>
       ) : null}
 
       {showSections ? (
@@ -775,8 +966,10 @@ export default function PlayerScreen() {
               <Card key={document.id} style={styles.documentCard}>
                 <Text style={styles.documentTitle}>{document.title}</Text>
                 <Text style={styles.documentMeta}>
-                  {document.audioParagraphCount ?? 0} paragraphs,{" "}
-                  {formatBytes(storageSizes[document.id] ?? 0)} on this phone
+                  {document.kind === "audiobook"
+                    ? `${document.chapters?.length ?? 0} chapters`
+                    : `${document.audioParagraphCount ?? 0} paragraphs`}
+                  , {formatBytes(storageSizes[document.id] ?? 0)} on this phone
                 </Text>
                 <View style={styles.controls}>
                   <ActionButton

@@ -1,8 +1,8 @@
 # Dialogos
 
-Dialogos is an Android app that reads PDF documents and narrates them in a cloned voice. The Reader shows the original PDF, so the page layout, numbers, and symbols stay exactly as the document looks. Dialogos also extracts the text into Markdown for narration, search, and word synchronization. It uses a cloned voice from a laptop-hosted Pocket TTS server during document preparation. After preparation, narration plays from files stored on the phone.
+Dialogos is an Android app for reading and listening. It imports PDFs, EPUBs, and audiobooks such as M4A and M4B. The Reader shows the original PDF or the EPUB with its own styling. Dialogos extracts text into Markdown for narration, search, and word synchronization, and it narrates in a cloned voice from a laptop-hosted Pocket TTS server. After preparation, narration plays from files stored on the phone.
 
-All 7 batches of the MVP are complete. The app has its main screens, local preferences, PDF import, text-based and scanned PDF extraction, Markdown conversion for narration, a local document library, an on-device PDF reader, paragraph audio preparation with Pocket TTS, word timestamps, a Player with continuous playback, sections, progress restore, and lock-screen controls, voice conversations with document retrieval, storage checks, a TTS connection test, and privacy notices.
+All 7 batches of the MVP are complete, and the app now uses the Doop dark design system. It supports PDF, EPUB, and audiobook import, on-device reading, paragraph audio preparation with Pocket TTS, Deepgram word timestamps, a Player with continuous playback, chapters, progress restore, lock-screen controls, voice conversations, audiobook transcription, companion ebooks, and a silent Explain feature backed by an OpenAI-compatible endpoint.
 
 ## Current screens
 
@@ -10,10 +10,10 @@ The app has these screens:
 
 The bottom tabs hold the main destinations:
 
-- Library: Home screen for document import, search, status, storage use, and deletion.
-- Reader: PDF view of an imported document, rendered on the phone.
-- Player: Audiobook player with continuous paragraph playback, word highlighting, a table of contents, section navigation, progress restore, lock-screen controls, and voice conversations.
-- Settings: Local preferences for narration speed, narration voice, conversation voice, the laptop TTS server address, and the Deepgram API key.
+- Library: Home screen for PDF, EPUB, and audiobook import, search, status, storage use, and deletion.
+- Reader: PDF view or styled EPUB view, with text selection actions for Explain, Ask, Copy, and Share.
+- Player: Audiobook player with continuous paragraph playback, chapter markers, word highlighting, a table of contents, progress restore, lock-screen controls, audiobook transcription, companion ebooks, and voice conversations.
+- Settings: Local preferences for narration speed, voices, the laptop TTS server address, and the Deepgram and Explain API keys.
 
 Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work.
 
@@ -50,6 +50,16 @@ After extraction, Dialogos converts headings, paragraphs, and lists into Markdow
 
 The Reader renders the PDF with PDF.js inside a WebView. PDF.js is bundled with the app as a local asset, so reading a PDF does not need an internet connection. The extraction step still loads PDF.js and Tesseract.js from public CDNs.
 
+## EPUB import
+
+Dialogos imports EPUB files from the Library. It unzips the EPUB into the document folder, reads the package file for the title, chapter order, and stylesheets, and builds a styled reader page. The Reader shows the EPUB with its own CSS, fonts, and images. The same chapters are converted to Markdown for narration.
+
+## Audiobooks
+
+Dialogos imports M4A and M4B audiobooks. It parses the MP4 atoms on the phone to read the chapter markers, from the `chpl` box or the QuickTime chapter text track. The Player shows the chapters, jumps between them, and restores your position.
+
+You can transcribe an audiobook with Deepgram from the Player. The transcript is saved as `transcript.json` and drives a rolling word highlight during playback. You can also attach an existing ebook to an audiobook as its companion.
+
 ## Audio preparation
 
 Dialogos prepares audio after text extraction. It splits the Markdown into paragraphs and sends each paragraph to the Pocket TTS server at the address in Settings, using `POST /tts` with the `text` form field.
@@ -75,6 +85,12 @@ Reading progress is saved in AsyncStorage under `@dialogos/progress/<document id
 
 For background playback, Dialogos sets the audio mode to play in the background and keeps the playlist active for lock-screen controls. The controls show the document title, play and pause, seek, and previous and next paragraph.
 
+## Explain
+
+Select text in the Reader to open the selection card. Explain sends the passage and surrounding context to an OpenAI-compatible endpoint, by default OpenRouter at `https://openrouter.ai/api/v1`, and shows a silent written explanation. Simpler and Deeper ask for another level. Ask starts the voice conversation with the passage as context. Copy and Share use the exact selected text.
+
+Set the Explain server, model, and API key in Settings. A free OpenRouter model ID works, for example `deepseek/deepseek-chat:free`.
+
 ## Voice conversations
 
 The Player has an Ask by voice button. It pauses narration, opens a WebSocket to `wss://agent.deepgram.com/v1/agent/converse` with the Deepgram API key from Settings, sends a `Settings` message, and streams microphone audio as 16-bit PCM. The same button ends the conversation and resumes narration from the paused paragraph.
@@ -98,7 +114,9 @@ Dialogos dismisses the keyboard before it opens the Android PDF picker. Some And
 
 Document metadata stays in AsyncStorage under `@dialogos/documents`. Document files stay in the private app storage under `dialogos/documents/<document id>/`.
 
-- `source.pdf` stores the original PDF for the Reader.
+- `source.pdf`, `source.epub`, or `source.m4b` stores the imported original.
+- `epub/` stores the unpacked EPUB and its styled reader page.
+- `transcript.json` stores the Deepgram transcript of an audiobook.
 - `document.md` stores the extracted Markdown used for narration, search, and synchronization.
 - `audio/paragraph-0001.wav` stores the generated audio for each paragraph.
 - `audio/paragraph-0001.json` stores the paragraph text, audio size, matched word timestamps, and the Deepgram transcript.
@@ -113,6 +131,15 @@ The Library shows the storage used by each document and the total storage used b
 4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, and highlighting in the Player. Complete.
 5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls. Complete.
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation. Complete.
+7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
+
+## Post-MVP additions
+
+- Doop dark design system across every screen.
+- Reader text selection with Explain, Ask, Copy, and Share.
+- PDF outline chapters and M4B chapter markers.
+- EPUB import with the ebook's own styling.
+- Audiobook import, transcription, and companion ebooks.
 7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
 
 ## Privacy

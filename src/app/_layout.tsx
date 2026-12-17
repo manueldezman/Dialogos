@@ -1,17 +1,3 @@
-import {
-  DMSans_400Regular,
-  DMSans_500Medium,
-  DMSans_600SemiBold,
-} from "@expo-google-fonts/dm-sans";
-import {
-  JetBrainsMono_400Regular,
-  JetBrainsMono_500Medium,
-} from "@expo-google-fonts/jetbrains-mono";
-import {
-  SourceSerif4_300Light,
-  SourceSerif4_400Regular,
-  SourceSerif4_500Medium,
-} from "@expo-google-fonts/source-serif-4";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -26,14 +12,14 @@ import { colors } from "@/theme";
 export default function RootLayout() {
   useWindowRecovery();
   const [fontsLoaded] = useFonts({
-    SourceSerif4_300Light,
-    SourceSerif4_400Regular,
-    SourceSerif4_500Medium,
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMSans_600SemiBold,
-    JetBrainsMono_400Regular,
-    JetBrainsMono_500Medium,
+    SourceSerif4_300Light: require("../../assets/fonts/SourceSerif4_300Light.ttf"),
+    SourceSerif4_400Regular: require("../../assets/fonts/SourceSerif4_400Regular.ttf"),
+    SourceSerif4_500Medium: require("../../assets/fonts/SourceSerif4_500Medium.ttf"),
+    DMSans_400Regular: require("../../assets/fonts/DMSans_400Regular.ttf"),
+    DMSans_500Medium: require("../../assets/fonts/DMSans_500Medium.ttf"),
+    DMSans_600SemiBold: require("../../assets/fonts/DMSans_600SemiBold.ttf"),
+    JetBrainsMono_400Regular: require("../../assets/fonts/JetBrainsMono_400Regular.ttf"),
+    JetBrainsMono_500Medium: require("../../assets/fonts/JetBrainsMono_500Medium.ttf"),
   });
 
   if (!fontsLoaded) {
