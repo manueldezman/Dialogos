@@ -41,6 +41,7 @@ import { transcribeAudiobook } from "@/audiobook/transcription";
 import { saveTranscript } from "@/audiobook/transcriptStore";
 import { importEpub } from "@/ebook/epub";
 import { htmlToMarkdown } from "@/ebook/htmlToMarkdown";
+import { markPlainTextHeadings } from "@/ebook/textHeadings";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
@@ -70,7 +71,10 @@ import {
   normalizeTtsServerUrl,
   synthesizeParagraph,
 } from "@/preparation/ttsClient";
-import type { ActiveAudioPreparation } from "@/preparation/types";
+import type {
+  ActiveAudioPreparation,
+  PreparationStage,
+} from "@/preparation/types";
 import { matchWordsToTimestamps } from "@/preparation/wordMatching";
 import { usePreferences } from "@/context/PreferencesContext";
 import { colors } from "@/theme";
@@ -92,6 +96,7 @@ const TTS_REQUEST_TIMEOUT_MS = 180000;
 const DEEPGRAM_REQUEST_TIMEOUT_MS = 120000;
 const TRANSCRIBE_TIMEOUT_MS = 1800000;
 const MAX_TRANSCRIBE_BYTES = 150 * 1024 * 1024;
+const PREPARATION_BATCH_SIZE = 5;
 
 type DocumentsContextValue = {
   documents: StoredDocument[];
@@ -547,6 +552,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           markdownBytes,
           audioParagraphCount: null,
           audioParagraphsReady: null,
+          readyParagraphs: null,
           chapters: imported.chapterTitles.map((title) => ({
             title,
             start: 0,
@@ -568,7 +574,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           kind === "html" ? SOURCE_HTML_NAME : SOURCE_TEXT_NAME,
         );
         const raw = await source.text();
-        const markdown = kind === "html" ? htmlToMarkdown(raw) : raw;
+        const markdown =
+          kind === "html" ? htmlToMarkdown(raw) : markPlainTextHeadings(raw);
 
         if (!markdown.trim()) {
           throw new Error("Dialogos found no readable text in this file.");
@@ -593,6 +600,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           markdownBytes,
           audioParagraphCount: null,
           audioParagraphsReady: null,
+          readyParagraphs: null,
           chapters: null,
           companionDocumentId: null,
           errorMessage: null,
@@ -634,6 +642,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           markdownBytes: 0,
           audioParagraphCount: null,
           audioParagraphsReady: null,
+          readyParagraphs: null,
           chapters,
           companionDocumentId: null,
           errorMessage: null,
@@ -666,6 +675,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         markdownBytes: 0,
         audioParagraphCount: null,
         audioParagraphsReady: null,
+        readyParagraphs: null,
         chapters: null,
         companionDocumentId: null,
         errorMessage: null,
@@ -825,8 +835,25 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       const total = paragraphs.length;
       let audioReady = countSavedParagraphs(documentId, total);
       let timestampsReady = await countSavedTimestamps(documentId, total);
+      let playable = 0;
 
-      assertEnoughStorage(100 * 1024 * 1024);
+      for (let position = 1; position <= total; position += 1) {
+        const audioFile = paragraphAudioFile(documentId, position);
+
+        if (!audioFile.exists || audioFile.size <= 0) {
+          break;
+        }
+
+        const meta = await readParagraphMeta(documentId, position);
+
+        if (!meta?.words || meta.words.length === 0) {
+          break;
+        }
+
+        playable += 1;
+      }
+
+      const canMatch = Boolean(preferences.deepgramApiKey.trim());
 
       if (audioReady < total) {
         if (!serverUrl) {
@@ -834,11 +861,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             "Set the laptop TTS server address in Settings before you prepare audio.",
           );
         }
-      } else if (!preferences.deepgramApiKey.trim()) {
+      } else if (!canMatch) {
         throw new Error(
           "Add your Deepgram API key in Settings to match words.",
         );
       }
+
+      assertEnoughStorage(100 * 1024 * 1024);
 
       const job: ActiveAudioPreparation = {
         documentId,
@@ -882,6 +911,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       const setStatus = async (
         status: StoredDocument["status"],
         message: string | null,
+        readyForPlayback: number,
       ) => {
         try {
           await commitDocuments(
@@ -892,6 +922,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
                     status,
                     audioParagraphCount: total,
                     audioParagraphsReady: audioReady,
+                    readyParagraphs: readyForPlayback,
                     errorMessage: message,
                     updatedAt: Date.now(),
                   }
@@ -910,21 +941,17 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         refreshStorage(documentsRef.current);
       };
 
-      await setStatus("preparing_audio", null);
+      await setStatus("preparing_audio", null, playable);
 
       let failureMessage: string | null = null;
       let stopped = false;
+      const failedStage = { current: "audio" as PreparationStage };
 
-      for (const paragraph of paragraphs) {
-        if (audioStopRef.current) {
-          stopped = true;
-          break;
-        }
-
+      const runAudio = async (paragraph: { index: number; text: string }) => {
         const savedFile = paragraphAudioFile(documentId, paragraph.index);
 
         if (savedFile.exists && savedFile.size > 0) {
-          continue;
+          return;
         }
 
         const controller = new AbortController();
@@ -955,6 +982,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             message: `Saved audio for paragraph ${audioReady} of ${total}`,
           });
         } catch (error) {
+          failedStage.current = "audio";
+
           if (controller.signal.aborted) {
             if (audioStopRef.current) {
               stopped = true;
@@ -973,47 +1002,20 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
               "Audio preparation failed. Saved paragraphs are kept.",
             );
           }
-          break;
         } finally {
           clearTimeout(timeout);
           audioAbortRef.current = null;
         }
-      }
+      };
 
-      if (!stopped && !failureMessage && audioReady < total) {
-        failureMessage =
-          "Audio preparation stopped before every paragraph was saved.";
-      }
-
-      if (stopped || failureMessage) {
-        await setStatus(
-          "audio_failed",
-          stopped
-            ? "Preparation stopped. Saved audio is kept. Resume to continue."
-            : failureMessage,
-        );
-        finishJob();
-        return;
-      }
-
-      if (!preferences.deepgramApiKey.trim()) {
-        await setStatus("audio_ready", null);
-        finishJob();
-        return;
-      }
-
-      await setStatus("preparing_timestamps", null);
-
-      for (const paragraph of paragraphs) {
-        if (audioStopRef.current) {
-          stopped = true;
-          break;
-        }
-
+      const runTimestamps = async (paragraph: {
+        index: number;
+        text: string;
+      }) => {
         const meta = await readParagraphMeta(documentId, paragraph.index);
 
         if (meta?.words && meta.words.length > 0) {
-          continue;
+          return;
         }
 
         const controller = new AbortController();
@@ -1050,6 +1052,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             message: `Matched words for paragraph ${timestampsReady} of ${total}`,
           });
         } catch (error) {
+          failedStage.current = "timestamps";
+
           if (controller.signal.aborted) {
             if (audioStopRef.current) {
               stopped = true;
@@ -1069,22 +1073,139 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
               "Word matching failed. Saved timestamps are kept.",
             );
           }
-          break;
         } finally {
           clearTimeout(timeout);
           audioAbortRef.current = null;
+        }
+      };
+
+      if (!canMatch) {
+        for (const paragraph of paragraphs) {
+          if (audioStopRef.current) {
+            stopped = true;
+            break;
+          }
+
+          await runAudio(paragraph);
+
+          if (stopped || failureMessage) {
+            break;
+          }
+        }
+
+        if (stopped || failureMessage) {
+          await setStatus(
+            "audio_failed",
+            stopped
+              ? "Preparation stopped. Saved audio is kept. Resume to continue."
+              : failureMessage,
+            playable,
+          );
+        } else {
+          await setStatus("audio_ready", null, playable);
+        }
+
+        finishJob();
+        return;
+      }
+
+      for (
+        let batchStart = 0;
+        batchStart < total;
+        batchStart += PREPARATION_BATCH_SIZE
+      ) {
+        if (stopped || failureMessage) {
+          break;
+        }
+
+        const batch = paragraphs.slice(
+          batchStart,
+          batchStart + PREPARATION_BATCH_SIZE,
+        );
+        const batchEnd = batchStart + batch.length;
+
+        if (batchEnd <= playable) {
+          continue;
+        }
+
+        for (const paragraph of batch) {
+          if (audioStopRef.current) {
+            stopped = true;
+            break;
+          }
+
+          await runAudio(paragraph);
+
+          if (stopped || failureMessage) {
+            break;
+          }
+        }
+
+        if (stopped || failureMessage) {
+          break;
+        }
+
+        for (const paragraph of batch) {
+          if (audioStopRef.current) {
+            stopped = true;
+            break;
+          }
+
+          await runTimestamps(paragraph);
+
+          if (stopped || failureMessage) {
+            break;
+          }
+        }
+
+        if (stopped || failureMessage) {
+          break;
+        }
+
+        let batchReady = true;
+
+        for (const paragraph of batch) {
+          const audioFile = paragraphAudioFile(documentId, paragraph.index);
+          const meta = await readParagraphMeta(documentId, paragraph.index);
+
+          if (
+            !audioFile.exists ||
+            audioFile.size <= 0 ||
+            !meta?.words ||
+            meta.words.length === 0
+          ) {
+            batchReady = false;
+            break;
+          }
+        }
+
+        if (batchReady) {
+          playable = batchEnd;
+          await setStatus("preparing_audio", null, playable);
+          updateJob({
+            message: `Batch ready. ${playable} of ${total} paragraphs can play.`,
+          });
         }
       }
 
       if (stopped) {
         await setStatus(
-          "timestamps_failed",
-          "Preparation stopped. Saved timestamps are kept. Resume to continue.",
+          failedStage.current === "timestamps"
+            ? "timestamps_failed"
+            : "audio_failed",
+          "Preparation stopped. Saved work is kept. Resume to continue.",
+          playable,
         );
       } else if (failureMessage) {
-        await setStatus("timestamps_failed", failureMessage);
+        await setStatus(
+          failedStage.current === "timestamps"
+            ? "timestamps_failed"
+            : "audio_failed",
+          failureMessage,
+          playable,
+        );
       } else {
-        await setStatus("narration_ready", null);
+        await setStatus("narration_ready", null, total);
       }
 
       finishJob();

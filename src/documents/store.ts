@@ -91,6 +91,9 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     : null;
   const audioParagraphCount = optionalNumber(value.audioParagraphCount);
   const audioParagraphsReady = optionalNumber(value.audioParagraphsReady);
+  const readyParagraphs =
+    optionalNumber(value.readyParagraphs) ??
+    (status === "narration_ready" ? audioParagraphCount : null);
 
   return {
     id: value.id,
@@ -107,6 +110,7 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
     markdownBytes,
     audioParagraphCount,
     audioParagraphsReady,
+    readyParagraphs,
     chapters,
     companionDocumentId:
       typeof value.companionDocumentId === "string" &&

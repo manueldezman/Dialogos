@@ -277,6 +277,7 @@ export default function ReaderScreen() {
       markdownBytes: 0,
       audioParagraphCount: null,
       audioParagraphsReady: null,
+      readyParagraphs: null,
       chapters: null,
       companionDocumentId: null,
       errorMessage: null,

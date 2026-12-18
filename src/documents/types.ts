@@ -31,6 +31,7 @@ export type StoredDocument = {
   markdownBytes: number;
   audioParagraphCount: number | null;
   audioParagraphsReady: number | null;
+  readyParagraphs: number | null;
   chapters: StoredChapter[] | null;
   companionDocumentId: string | null;
   errorMessage: string | null;

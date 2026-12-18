@@ -196,7 +196,15 @@ function NarrationPlayer({
       item.kind !== "audiobook" &&
       item.status !== "extracting",
   );
-  const total = isAudiobook ? 1 : (document.audioParagraphCount ?? 0);
+  const documentParagraphCount = document.audioParagraphCount ?? 0;
+  const playableParagraphs = isAudiobook
+    ? 1
+    : Math.min(
+        document.readyParagraphs ?? documentParagraphCount,
+        documentParagraphCount,
+      );
+  const [initialPlayable] = useState(() => playableParagraphs);
+  const total = isAudiobook ? 1 : documentParagraphCount;
   const sources = useMemo(() => {
     if (isAudiobook) {
       return [{ uri: sourceFile(document.id, SOURCE_AUDIOBOOK_NAME).uri }];
@@ -204,17 +212,17 @@ function NarrationPlayer({
 
     const list: { uri: string }[] = [];
 
-    for (let position = 1; position <= total; position += 1) {
+    for (let position = 1; position <= initialPlayable; position += 1) {
       list.push({ uri: paragraphAudioFile(document.id, position).uri });
     }
 
     return list;
-  }, [document.id, isAudiobook, total]);
+  }, [document.id, initialPlayable, isAudiobook]);
   const playlist = useAudioPlaylist({ sources, updateInterval: 100 });
   const status = useAudioPlaylistStatus(playlist);
   const index = Math.min(
     Math.max(1, status.currentIndex + 1),
-    Math.max(1, total),
+    Math.max(1, playlist.trackCount),
   );
   const [loaded, setLoaded] = useState<LoadedParagraph | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
@@ -234,6 +242,8 @@ function NarrationPlayer({
   const latestRef = useRef({ index: 1, time: 0 });
   const lastSaveRef = useRef(0);
   const wasPlayingRef = useRef(false);
+  const knownTracksRef = useRef(initialPlayable);
+  const waitingRef = useRef(false);
   const paragraphScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const contentHeightRef = useRef(0);
   const viewportHeightRef = useRef(0);
@@ -346,7 +356,7 @@ function NarrationPlayer({
         if (progress) {
           const target = Math.min(
             Math.max(0, progress.paragraphIndex - 1),
-            Math.max(0, total - 1),
+            Math.max(0, initialPlayable - 1),
           );
           pendingSeekRef.current = progress.time > 0 ? progress.time : null;
           latestRef.current = {
@@ -365,7 +375,28 @@ function NarrationPlayer({
     return () => {
       active = false;
     };
-  }, [document.id, playlist, preferences.resumeWhereLeftOff, total]);
+  }, [document.id, initialPlayable, playlist, preferences.resumeWhereLeftOff]);
+
+  useEffect(() => {
+    if (isAudiobook || playableParagraphs <= knownTracksRef.current) {
+      return;
+    }
+
+    for (
+      let position = knownTracksRef.current + 1;
+      position <= playableParagraphs;
+      position += 1
+    ) {
+      playlist.add({ uri: paragraphAudioFile(document.id, position).uri });
+    }
+
+    knownTracksRef.current = playableParagraphs;
+
+    if (waitingRef.current) {
+      waitingRef.current = false;
+      playlist.play();
+    }
+  }, [document.id, isAudiobook, playlist, playableParagraphs]);
 
   useEffect(() => {
     const subscription = playlist.addListener(
@@ -403,6 +434,14 @@ function NarrationPlayer({
             time: next.currentTime,
             updatedAt: now,
           });
+
+          if (
+            !isAudiobook &&
+            next.currentIndex >= knownTracksRef.current - 1 &&
+            knownTracksRef.current < documentParagraphCount
+          ) {
+            waitingRef.current = true;
+          }
         }
 
         wasPlayingRef.current = next.playing;
@@ -410,7 +449,7 @@ function NarrationPlayer({
     );
 
     return () => subscription.remove();
-  }, [document.id, playlist]);
+  }, [document.id, documentParagraphCount, isAudiobook, playlist]);
 
   useEffect(() => {
     const documentId = document.id;
@@ -614,7 +653,9 @@ function NarrationPlayer({
       });
     }
 
-    playlist.skipTo(Math.min(Math.max(0, target - 1), Math.max(0, total - 1)));
+    playlist.skipTo(
+      Math.min(Math.max(0, target - 1), Math.max(0, playableParagraphs - 1)),
+    );
   }
 
   function seekToChapter(position: number) {
@@ -1094,7 +1135,10 @@ export default function PlayerScreen() {
   const { documents, storageSizes } = useDocuments();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const readyDocuments = documents.filter(
-    (document) => document.status === "narration_ready",
+    (document) =>
+      document.kind === "audiobook" ||
+      document.status === "narration_ready" ||
+      (document.readyParagraphs ?? 0) > 0,
   );
   const selected = readyDocuments.find(
     (document) => document.id === selectedId,
@@ -1138,7 +1182,9 @@ export default function PlayerScreen() {
             <Text style={styles.documentMeta}>
               {document.kind === "audiobook"
                 ? `${document.chapters?.length ?? 0} chapters`
-                : `${document.audioParagraphCount ?? 0} paragraphs`}
+                : `${document.readyParagraphs ?? 0} of ${
+                    document.audioParagraphCount ?? 0
+                  } paragraphs ready`}
               , {formatBytes(storageSizes[document.id] ?? 0)} on this phone
             </Text>
             <View style={styles.controls}>
