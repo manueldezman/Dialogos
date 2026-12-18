@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
-import { VoiceButton } from "@/components/VoiceButton";
+import { VoiceOrb } from "@/components/VoiceOrb";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -441,7 +441,7 @@ export default function ReaderScreen() {
           </Pressable>
         </View>
       </View>
-      <VoiceButton
+      <VoiceOrb
         active={conversation.active}
         onPress={() => {
           if (conversation.active) {
