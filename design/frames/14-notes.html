@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:-170px;width:560px;height:460px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.05s}.d2{animation-delay:.12s}.d3{animation-delay:.19s}.d4{animation-delay:.26s}
+
+  .topbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 20px 0;height:50px}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .newbtn{
+    display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:var(--radius-full);border:none;
+    background:var(--color-accent);color:var(--color-accent-ink);font-family:var(--font-ui);font-size:12.5px;font-weight:500;letter-spacing:-.005em;cursor:pointer;
+  }
+  .newbtn svg{width:14px;height:14px}
+
+  .head{flex:none;padding:8px 20px 0}
+  .head .eyebrow{display:block;font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
+  .head h1{margin-top:5px;font-family:var(--font-display);font-weight:var(--weight-light);font-size:40px;line-height:1;letter-spacing:var(--tracking-display);color:var(--color-ink)}
+  .head p{margin-top:8px;font-size:12.5px;line-height:1.45;color:var(--color-muted)}
+
+  .content{flex:1;min-height:0;padding:14px 20px 0;display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+
+  .ncard{
+    flex:none;border-radius:18px;border:1px solid var(--color-line);background:var(--color-surface);
+    padding:13px 14px 12px;display:flex;flex-direction:column;position:relative;
+  }
+  .ncard.latest{border-color:color-mix(in srgb, var(--color-accent) 32%, var(--color-line));background:linear-gradient(150deg, color-mix(in srgb, var(--color-accent) 7%, var(--color-surface)) 0%, var(--color-surface) 56%)}
+  .ntop{display:flex;align-items:baseline;gap:10px}
+  .ntop h2{flex:1;min-width:0;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:20px;line-height:1.12;letter-spacing:-.018em;color:var(--color-ink)}
+  .ntop .chev{width:14px;height:14px;flex:none;color:var(--color-faint);align-self:center}
+  .nmeta{display:flex;align-items:center;gap:8px;margin-top:5px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-muted)}
+  .nmeta .sep{width:3px;height:3px;border-radius:50%;background:var(--color-faint)}
+  .nmeta .when{margin-left:auto;color:var(--color-faint)}
+  .nquote{
+    margin-top:9px;padding-left:10px;border-left:2px solid color-mix(in srgb, var(--color-accent) 75%, transparent);
+    font-family:var(--font-display);font-size:12.6px;line-height:1.42;color:color-mix(in srgb, var(--color-ink) 80%, transparent);
+  }
+  .ndocs{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .doctag{
+    display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:var(--radius-full);
+    border:1px solid var(--color-line);background:color-mix(in srgb, var(--color-raised) 55%, transparent);
+    font-family:var(--font-mono);font-size:7.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--color-muted);
+  }
+  .doctag::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--color-accent);opacity:.85}
+
+  .footnote{margin-top:auto;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint);flex:none}
+  .footnote svg{width:11px;height:11px}
+
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="zoncb7"></doop-use></div>
+
+    <div class="topbar rise">
+      <button class="ab-btn" type="button" aria-label="Back to library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+      </button>
+      <button class="newbtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
+        New note
+      </button>
+    </div>
+
+    <header class="head rise d1">
+      <span class="eyebrow">Research notes</span>
+      <h1>Notes</h1>
+      <p>Points saved from your reading, gathered under one topic.</p>
+    </header>
+
+    <main class="content rise d2">
+      <article class="ncard latest" aria-label="Note: Attention and solitude">
+        <div class="ntop">
+          <h2>Attention &amp; solitude</h2>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </div>
+        <div class="nmeta">
+          <span>3 points</span><span class="sep"></span><span>2 documents</span>
+          <span class="when">Today</span>
+        </div>
+        <p class="nquote">“By tranquillity I understand a decent orderly disposition and carriage…”</p>
+        <div class="ndocs">
+          <span class="doctag">Meditations</span>
+          <span class="doctag">Deep Work</span>
+        </div>
+      </article>
+
+      <article class="ncard" aria-label="Note: The cave and the light">
+        <div class="ntop">
+          <h2>The cave and the light</h2>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </div>
+        <div class="nmeta">
+          <span>4 points</span><span class="sep"></span><span>2 documents</span>
+          <span class="when">Dec 12</span>
+        </div>
+        <p class="nquote">“The prison-house is the world of sight, the light of the fire is the sun…”</p>
+        <div class="ndocs">
+          <span class="doctag">The Republic</span>
+          <span class="doctag">Meditations</span>
+        </div>
+      </article>
+
+      <article class="ncard" aria-label="Note: Strategy and restraint">
+        <div class="ntop">
+          <h2>Strategy &amp; restraint</h2>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </div>
+        <div class="nmeta">
+          <span>2 points</span><span class="sep"></span><span>1 document</span>
+          <span class="when">Dec 8</span>
+        </div>
+        <p class="nquote">“To secure ourselves against defeat lies in our own hands…”</p>
+        <div class="ndocs">
+          <span class="doctag">The Art of War</span>
+        </div>
+      </article>
+
+      <article class="ncard" aria-label="Note: On time and mortality">
+        <div class="ntop">
+          <h2>On time &amp; mortality</h2>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </div>
+        <div class="nmeta">
+          <span>3 points</span><span class="sep"></span><span>2 documents</span>
+          <span class="when">Dec 3</span>
+        </div>
+        <p class="nquote">“It is not that we have a short time to live, but that we waste a lot of it.”</p>
+        <div class="ndocs">
+          <span class="doctag">On the Shortness of Life</span>
+          <span class="doctag">Meditations</span>
+        </div>
+      </article>
+    </main>
+
+    <div class="footnote rise d3">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+      Saved on this phone only
+    </div>
+    <div class="home-ind"></div>
+  </div>
+</body>
+</html>

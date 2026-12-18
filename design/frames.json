@@ -2,7 +2,7 @@
   "app": "Dialogos",
   "canvas": "https://doop.design/c/Tui4bwIhIG",
   "canvasId": "Tui4bwIhIG",
-  "generatedAt": "2026-12-17",
+  "generatedAt": "2026-12-18",
   "frameSize": "390x844",
   "frames": [
     {
@@ -19,7 +19,7 @@
       "html": "frames/01-library.html",
       "screenshot": "screens/01-library.png",
       "screenshotPx": "780x1688 (2x)",
-      "notes": "Library home: greeting, rotating headline, search, continue-listening card, recent documents."
+      "notes": "Library home: greeting, rotating headline, search, continue-listening card, recent documents, Notes entry."
     },
     {
       "file": "02-reader",
@@ -29,8 +29,8 @@
       "doopStatus": "Ready for review",
       "size": "390x844",
       "position": {
-        "x": 562,
-        "y": 0
+        "x": 549,
+        "y": 27
       },
       "html": "frames/02-reader.html",
       "screenshot": "screens/02-reader.png",
@@ -45,13 +45,13 @@
       "doopStatus": "Ready for review",
       "size": "390x844",
       "position": {
-        "x": 2450,
+        "x": 2460,
         "y": 0
       },
       "html": "frames/03-reader-selection.html",
       "screenshot": "screens/03-reader-selection.png",
       "screenshotPx": "780x1688 (2x)",
-      "notes": "Text selected on p.35: rest of page blurred/dimmed, bottom context card with Explain / Ask / Copy / Share."
+      "notes": "Text selected on p.35: rest of page blurred/dimmed, bottom card with Explain / Ask / Save to notes, plus Copy and Share."
     },
     {
       "file": "04-reader-explain",
@@ -61,7 +61,7 @@
       "doopStatus": "Ready for review",
       "size": "390x844",
       "position": {
-        "x": 2940,
+        "x": 2944,
         "y": 0
       },
       "html": "frames/04-reader-explain.html",
@@ -125,13 +125,141 @@
       "doopStatus": "Ready for review",
       "size": "390x844",
       "position": {
-        "x": 1960,
-        "y": 0
+        "x": 2194,
+        "y": 27
       },
       "html": "frames/08-settings.html",
       "screenshot": "screens/08-settings.png",
       "screenshotPx": "780x1688 (2x)",
       "notes": "Settings: Narration, Voice conversations, Laptop TTS server, Playback, privacy note."
+    },
+    {
+      "file": "09-import",
+      "name": "Import \u2014 Format detected",
+      "canvasFrameId": "xfaB5KZVpF",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=xfaB5KZVpF",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 3920,
+        "y": 0
+      },
+      "html": "frames/09-import.html",
+      "screenshot": "screens/09-import.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Import sheet over Library: file type detected, format rail, what each processor keeps, Add to library."
+    },
+    {
+      "file": "10-reader-epub",
+      "name": "Reader \u2014 EPUB",
+      "canvasFrameId": "ZFybE7pIJs",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=ZFybE7pIJs",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 4400,
+        "y": 0
+      },
+      "html": "frames/10-reader-epub.html",
+      "screenshot": "screens/10-reader-epub.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Normal reading of extracted EPUB content: chapter title, real Plato text, reading progress, Contents and VoiceOrb."
+    },
+    {
+      "file": "11-reader-contents",
+      "name": "Reader \u2014 Contents",
+      "canvasFrameId": "dfIgh8MvVA",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=dfIgh8MvVA",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 4880,
+        "y": 0
+      },
+      "html": "frames/11-reader-contents.html",
+      "screenshot": "screens/11-reader-contents.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Chapter sheet over the reader: EPUB navigation, 10 books, current chapter, jump targets."
+    },
+    {
+      "file": "12-player-audiobook",
+      "name": "Player \u2014 Audiobook",
+      "canvasFrameId": "bSa7wuK-zX",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=bSa7wuK-zX",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 5360,
+        "y": 0
+      },
+      "html": "frames/12-player-audiobook.html",
+      "screenshot": "screens/12-player-audiobook.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Original audiobook audio with synced companion text, live word highlight, waveform, transport, Chapters and VoiceOrb."
+    },
+    {
+      "file": "13-preparation-batches",
+      "name": "Preparation \u2014 Batches",
+      "canvasFrameId": "XqMYW41zkG",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=XqMYW41zkG",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 5840,
+        "y": 0
+      },
+      "html": "frames/13-preparation-batches.html",
+      "screenshot": "screens/13-preparation-batches.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Five-paragraph batches: Batch 1 ready, Batch 2 preparing 3/5, Batch 3 waiting, playback-wait rule."
+    },
+    {
+      "file": "14-notes",
+      "name": "Notes",
+      "canvasFrameId": "IXPUXzFMTC",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=IXPUXzFMTC",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 6320,
+        "y": 0
+      },
+      "html": "frames/14-notes.html",
+      "screenshot": "screens/14-notes.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Notes list: four research notes with point/document counts, latest quote, document tags, New note."
+    },
+    {
+      "file": "15-note-detail",
+      "name": "Note detail",
+      "canvasFrameId": "Pl9NBWHrld",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=Pl9NBWHrld",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 6800,
+        "y": 0
+      },
+      "html": "frames/15-note-detail.html",
+      "screenshot": "screens/15-note-detail.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "One note: sort by oldest/newest/document, saved points with source link, quote and separate personal comment."
+    },
+    {
+      "file": "16-save-note",
+      "name": "Save to notes",
+      "canvasFrameId": "S2BvMWAnzc",
+      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=S2BvMWAnzc",
+      "doopStatus": "Ready for review",
+      "size": "390x844",
+      "position": {
+        "x": 7280,
+        "y": 0
+      },
+      "html": "frames/16-save-note.html",
+      "screenshot": "screens/16-save-note.png",
+      "screenshotPx": "780x1688 (2x)",
+      "notes": "Save sheet from a selected passage: quote preview, choose or create a note, personal comment, Save to notes."
     }
   ]
 }

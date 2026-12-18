@@ -1,9 +1,9 @@
 # Dialogos — design handoff
 
-This folder is the complete, self-contained handoff of the Dialogos visual redesign from the Doop canvas **Tui4bwIhIG** ("adeleke's first canvas"). It was generated from the live canvas on 2026-12-17.
+This folder is the complete, self-contained handoff of the Dialogos visual redesign from the Doop canvas **Tui4bwIhIG** ("adeleke's first canvas"). It was generated from the live canvas on 2026-12-18.
 
 - **Canvas (for people):** https://doop.design/c/Tui4bwIhIG
-- **All 8 frames:** `dialogos-screens.pdf` (one frame per page, vector, selectable text)
+- **All 16 frames:** `dialogos-screens.pdf` (one frame per page, vector, selectable text)
 - **Canvas status:** every frame is `Ready for review` on Doop — reviewed, not yet human-signed-off. If the owner has flipped frames to `Approved`, that is the sign-off to build.
 
 ## For the coding agent: start here
@@ -15,7 +15,7 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 | `tokens.css`, `tokens.json`, `tokens.md` | Canvas design tokens (colors, fonts, weights, type scale, radii, spacing) | **The source of truth for the theme.** Replace the current light palette in `src/theme.ts` with these. `tokens.css` is drop-in CSS variables; `tokens.json` is structured. |
 | `components.md`, `components.json` | The 13 shared mock components (StatusBar, TabBar, Button, Badge, ProgressBar, PlayButton, SectionLabel, SearchField, Toggle, Waveform, DocRow, SettingRow, **VoiceOrb**) | Reference for look and props when building the React Native component library. |
 | `frames.json` | Frame ids, names, canvas URLs, status, file paths | Cross-reference between local files and the live canvas. |
-| `dialogos-screens.pdf` | All 8 frames in one PDF | Quick overview / attaching to an issue or PR. |
+| `dialogos-screens.pdf` | All 16 frames in one PDF | Quick overview / attaching to an issue or PR. |
 
 **Doop-only bits in `frames/*.html`:** `<doop-use component="Name" …>` tags are instances of the shared components (they are plain HTML/CSS in `components.json`), and `var(--token)` variables come from `tokens.css`. Everything else in the frames — layout, type, colors, copy, shadows, `@keyframes` — is real CSS you can lift directly. Icons are inline SVGs (stroke width 1.7–1.9, round caps/joins) and should become `react-native-svg` components or equivalent vector icons.
 
@@ -25,6 +25,7 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 2. Three font families replace the system font: **Source Serif 4** (display, answers, book text), **DM Sans** (UI), **JetBrains Mono** (eyebrows, counters, metadata). None are bundled yet; load via `expo-font` with font files or the matching `@expo-google-fonts/*` packages. Weights used: Source Serif 4 300/400/500, DM Sans 400/500/600, JetBrains Mono 400/500.
 3. New UI territory: Reader text selection with a context card, the silent **Explain** sheet, and the voice **Ask** sheet. The app already has voice conversations with document retrieval (see `README.md`); **Explain** (a one-shot, silent LLM answer grounded in the selected passage + surrounding pages) is new and needs an implementation decision.
 4. The Preparation screen's three-row stage list is replaced by **one morphing stage line**. Reader gains a **page-turn** transition and an **Ask / Explain** path from selected text. Player's Ask entry point is the `Ask the book` pill.
+5. New document features beyond PDF: format detection with a processor per format, a normal-reading EPUB view, chapter contents, an audiobook player that keeps the original audio and syncs companion text, five-paragraph preparation batches, and research Notes with source-linked saved points.
 
 **Screens are 390×844 Android logical px.** Status bar (44px) and home indicator in the frames are Doop mock components — use the real Android system bars / safe areas. Tab screens use 20px side gutters; bottom sheets use 22px.
 
@@ -37,7 +38,7 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 - **Type as hierarchy:** big, tight, light serif for titles and numbers; quiet mono uppercase eyebrows with wide tracking; DM Sans for controls and UI body.
 - **Shape:** pills (`999px`) for chips/buttons/transport circles; cards 16–24px radius; sheets 26px top radius. Soft deep shadows, no hard drop shadows on text.
 - **Motion:** everything enters with the same easing `cubic-bezier(.32,.72,0,1)` — short rise + fade; loops are slow and calm. Only the live audio matters (waveforms, pulsing dots, breathing play ring).
-- **Content:** real books, real Marcus Aurelius passages (George Long translation), real counts. No lorem ipsum, no emoji, no gradient text. Icons are 1.7–1.9px stroke SVGs.
+- **Content:** real books and real passages — Marcus Aurelius (George Long), Plato (Benjamin Jowett), Sun Tzu, Seneca, Cal Newport — and real counts. No lorem ipsum, no emoji, no gradient text. Icons are 1.7–1.9px stroke SVGs.
 
 ---
 
@@ -45,9 +46,9 @@ This folder is the complete, self-contained handoff of the Dialogos visual redes
 
 The same floating button component, `VoiceOrb`, sits on the **Reader** and **Player** screens. It is not a separate screen.
 
-- **Look:** 54px apricot ember orb in a 64px touch target (above the 48px minimum). Idle: four-bar waveform glyph + a slow breathing halo. Listening: stop square + two pulsing rings; the bubble above reports `● Live` + timer and the context line.
-- **Placement:** Reader — right edge, 12px inset, about 520px down (in the page's lower-right margin, clear of the listen bar). Player — left edge, 12px inset, 204px down (beside the cover, clear of transport). It is a `<doop-use component="VoiceOrb" state="idle">` instance in each frame, wrapped in `.voice-slot` (absolute positioning).
-- **Behaviour:** tap to start listening, tap again to stop. Press-and-hold drags it; on release it snaps to the nearest left/right edge at a 12px inset and the position is remembered across launches (per screen, so it never lands on that screen's controls). Vertical drag is clamped inside the safe band: below the app bar, above the TabBar and the listen bar (Reader) / transport + utility pills (Player). Never covers the TabBar, listen bar, transport controls or the selection card.
+- **Look:** 54px apricot ember orb in a 64px touch target (above the 48px minimum). Idle: **microphone glyph** + a slow breathing halo, so it reads as “tap to talk” rather than “audio is playing”. Listening: stop square + two pulsing rings; the bubble above reports `● Live` + timer and the context line.
+- **Placement:** it appears on all four reading/listening surfaces, always in a margin clear of that screen's controls. PDF Reader — right edge, 12px inset, 520px down (above the listen bar). Player — left edge, 12px inset, 204px down (beside the cover). EPUB Reader — right edge, 566px down (below the copy, above the reading-progress row). Audiobook Player — left edge, 154px down (beside the compact cover, above the transport). Each is a `<doop-use component="VoiceOrb" state="idle">` instance wrapped in `.voice-slot` (absolute positioning).
+- **Behaviour:** tap to start listening, tap again to stop. Press-and-hold drags it; on release it snaps to the nearest left/right edge at a 12px inset and the position is remembered across launches (per screen, so it never lands on that screen's controls). Vertical drag is clamped inside the safe band: below the app bar, above the TabBar and the listen bar (Reader) / transport + utility pills (Player, Audiobook Player) / reading-progress row (EPUB Reader). Never covers the TabBar, listen bar, transport controls, progress row or the selection card.
 - **Context:** Reader uses the highlighted passage when one is active (the selection card's Ask is the full-conversation path); otherwise the open page/paragraph. Player uses the current paragraph and book. The context travels with the session.
 - **Reset:** long-press the orb for **Reset position**. Resets to the default edge/height.
 - **States not drawn:** the orb's live context bubble, drag preview and reset menu are behaviour, not separate mocks; the full voice transcript is the **Reader — Ask** sheet.
@@ -103,13 +104,13 @@ Order follows the reading flow. Frame ids link to the live canvas (`https://doop
 
 ### 01 · Library — `01-library.png` · frame `nFlWW-9loW`
 
-- **Top line:** eyebrow "Good evening, Adeleke" (muted mono), right: "14 DOCS" + 36px round import button with plus.
+- **Top line:** eyebrow "Good evening, Adeleke" (muted mono), right: "14 DOCS" + 36px round **Notes** button (bookmark glyph) + 36px round import button with plus.
 - **Hero (42px light serif, tight):** "Your library," then a rotating second line in `muted`: "read aloud." → "in your voice." → "word by word." (12s loop in the mock, each line visible ~4.8s; see `frames/01-library.html` `.hero-rot` / `@keyframes rot`).
-- **Lead:** "Every PDF becomes an audiobook, narrated in a voice cloned from you."
+- **Lead:** "Every book, read aloud — in your voice or its own."
 - **SearchField:** "Search documents, authors, chapters" with magnifier and filter glyph.
 - **Continue listening card** (surface, 24px radius, faint accent radial wash top-left): header "Continue listening" (accent mono) / "5h 40m left"; accent book tile "Marcus Aurelius / Meditations"; title "Meditations" 30px serif; author muted; progress bar 15%; meta "1h 02m of 6h 42m" / "15%"; circular PlayButton md on the right.
-- **Recent documents** section label (mono eyebrow + hairline rule). DocRow list with 42×54 PDF cover tiles, serif title and mono meta, trailing control:
-  - The Art of War — "PDF · 68 pages · 2h 14m" — progress 40%
+- **Recent documents** section label (mono eyebrow + hairline rule). DocRow list with 42×54 cover tiles, serif title and mono meta (format · pages · duration), trailing control:
+  - The Art of War — "EPUB · 68 pp. · 2h 14m" — progress 40%
   - On the Shortness of Life — "PDF · 34 pages · 1h 08m" — progress 15%
   - Deep Work — "PDF · 296 pages · 7h 40m" — `Preparing` badge
 - **TabBar** Library active.
@@ -138,9 +139,10 @@ The state after long-pressing / selecting text on page 35.
   > "By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness."
 - **Bottom context card** replaces the listen bar (350px, surface, 20px radius, shadow, 11/14/12px padding):
   - Meta row: accent dot + "16 words selected" (mono 9px) + 18px clear `×`.
-  - Actions row (44px tall, radius 13px, 7px gaps): **Explain** (accent fill, accent-ink text, sparkle icon, flex 1), **Ask** (raised surface + line, waveform icon, flex 1), **Copy** (44px icon button), **Share** (44px icon button).
+  - Actions row (44px tall, radius 13px, 7px gaps): **Explain** (accent fill, accent-ink text, sparkle icon), **Ask** (raised surface + line, waveform icon), **Save to notes** (accent-tint surface, bookmark icon) — opens the Save to notes sheet (frame `16`).
+  - Secondary row (32px, 7px gap): **Copy quote** and **Share quote** as quiet outlined buttons.
 - Rationale: the action bar is a bottom card rather than a floating popup so it never covers the passage on a phone and sits in thumb reach. The blur is the "keep focus on the selection" treatment; the same treatment (fuller blur) is intended for exported quote/share cards.
-- App bar says "Page 35 of 212".
+- App bar says "Page 35 of 212". The paper is 340×482 so the taller card still clears the page and the TabBar.
 
 ### 04 · Reader — Explain — `04-reader-explain.png` · frame `NvrB2yH9Zd`
 
@@ -214,15 +216,119 @@ The spoken conversation. Same sheet geometry over the blurred page.
 - Section labels: mono eyebrow + hairline rule. Rows: title 14px 500 ink, sub 11.5px muted, trailing value mono 11px or chevron.
 - **TabBar** Settings active.
 
+
+### 09 · Import — Format detected — `09-import.png` · frame `xfaB5KZVpF`
+
+The import step that runs before a document enters the library. A bottom sheet (top at 232px) rises over the dimmed Library.
+
+- **Header:** accent document tile; eyebrow "Import"; title **"Ready to add"** (25px serif); 34px close.
+- **File card:** mini accent cover; "Meditations.epub" serif 19px; "2.4 MB · 212 pp." mono; accent dot + "EPUB detected".
+- **Format rail:** `PDF · EPUB · HTML · TXT · Audio`; EPUB is active (accent tint + dot). This is a detected state, not a picker.
+- **What happens next** (one processor per format):
+  - **Chapters from the book's contents** — 14 chapters keep their own names and order.
+  - **Reading order and styling kept** — spine order, original fonts and images preserved.
+  - **Read now, narrate later** — open it straight away, or prepare voice narration.
+- **Footer:** primary **Add to library**; "The file stays on this phone. PDF, HTML, TXT and audiobooks use their own readers and processors."
+- **Format rules behind the sheet:** PDF uses embedded text with OCR for scanned pages; EPUB reads its content, navigation and styles; HTML preserves headings; TXT extracts paragraphs and detects chapter headings; audiobook audio is kept as the original performance and is never sent to Pocket TTS.
+
+### 10 · Reader — EPUB — `10-reader-epub.png` · frame `ZFybE7pIJs`
+
+Normal on-screen reading of extracted content, with no narration started. The chrome is shared with the PDF Reader; the page itself follows the book's structure instead of a PDF canvas.
+
+- **App bar:** round Contents button (list glyph); centered "The Republic" / "Chapter 7 of 10"; Aa text settings and more.
+- **Chapter head:** mono "Book VII" + "64% read"; 38px light serif **"The Cave"**; "Plato · trans. Benjamin Jowett · EPUB"; short accent rule.
+- **Copy:** the opening of Republic Book VII (Jowett) in 15.6px Source Serif 4 at 1.64 leading, with an accent drop cap. The first two paragraphs fit without scrolling.
+- **Reading progress:** "64% of The Republic" / "Book VII of 10" + ProgressBar above the TabBar. This is reading progress, not audio progress.
+- **Voice orb:** the shared orb at the lower-right edge, clear of the copy and the progress row.
+- **TabBar** Reader active.
+- **Why it matters:** reading is a first-class path. The same extracted text that feeds narration also feeds this view, search and word sync; opening a book never requires preparing audio first.
+
+### 11 · Reader — Contents — `11-reader-contents.png` · frame `dfIgh8MvVA`
+
+Chapter navigation for the open document, presented as a sheet over the blurred reader (top at 224px).
+
+- **Header:** accent list tile; "Contents · 10 chapters" / **"The Republic"**; close.
+- **Source line:** accent dot + "Chapters from the EPUB's navigation"; right "Jump to".
+- **List:** 01–10, Book I–X, each with its start percentage. The current row (**Book VII**, 64%) is accent-tinted with an inset accent bar, the subtitle "The Cave" and a live dot; the rest are quiet rows with hairline separators.
+- **Footer note:** "Chapter headings drive navigation. EPUB contents and audiobook markers are used when present; TXT and HTML headings are detected when not."
+- **Rule:** chapters are for navigation only. Audio generation and timestamps stay paragraph-level, so a chapter list never blocks playback.
+- **Used by:** the EPUB Reader's Contents button and the audiobook Player's Chapters pill.
+
+### 12 · Player — Audiobook — `12-player-audiobook.png` · frame `bSa7wuK-zX`
+
+The separate audiobook path: the file's own performance, with text that follows it. This is not Pocket TTS narration.
+
+- **App bar:** minimize chevron; accent "Now playing" / "Audiobook · Original audio"; more.
+- **Compact cover:** 108×144 accent cover ("Plato / VII", sun-over-cave line art, "The Republic", "Book VII / Unabridged"); title "The Republic" 24px serif; meta "Plato · Book VII · 11h 18m".
+- **Synced text card:** accent dot + "Synced text"; right "Companion EPUB". One paragraph of the real Republic text; the current word **"enlightened"** is accent with a soft accent wash. The rest stays ink at 82%.
+- **Waveform & times:** "2:14:08" (accent) / "Book VII · 4:52 left" / "2:19:00".
+- **Transport:** previous chapter, large pause PlayButton, next chapter.
+- **Utility pills:** `1.0×`, `Chapters`, `Ask the book` (accent outline).
+- **Voice orb:** shared orb at the left edge beside the cover, clear of the transport and pills. **TabBar** Player active.
+- **Source rules:** Deepgram pre-recorded transcription supplies the transcript and word timestamps. With a companion document, the reader displays that document's text and aligns the recognised words to it; audiobook-only uses the transcript for display. Either way the audio stays the original file.
+
+### 13 · Preparation — Batches — `13-preparation-batches.png` · frame `XqMYW41zkG`
+
+The five-paragraph availability rule made visible. Paragraphs are still voiced and timed one at a time; playback is released in groups of five.
+
+- **Header:** "Preparing narration" / **"Deep Work"** (36px light serif); "Cal Newport · 296 pages · 218 paragraphs".
+- **Batch 1 · Paragraphs 1–5** (accent-tinted card, `Ready` badge): five check cells ¶1–5; "Audio voiced · word timings saved" / "5 of 5 ready"; primary **Start listening**.
+- **Batch 2 · Paragraphs 6–10** (`3 of 5` badge): ¶6–8 checked, ¶9 active with a soft pulsing ring, ¶10 waiting; ProgressBar 60; "Voicing ¶ 9 · timing ¶ 8" / "3 / 5 paragraphs"; note "Not playable yet. Held back until all five paragraphs are voiced and timed."
+- **Batch 3 · Paragraphs 11–15:** quiet waiting row.
+- **Rule note** pinned at the bottom: "Listen while the next five prepare. Playback starts on a ready batch and waits at its end only if the following five paragraphs are not finished yet."
+- **State model:** a batch becomes available only when all five paragraphs have audio and timestamps; the next batch is prepared during playback; at a batch boundary, playback waits for the next batch instead of entering an unprepared paragraph.
+
+### 14 · Notes — `14-notes.png` · frame `IXPUXzFMTC`
+
+Research notes collected across documents. Entry point: the Notes icon in the Library top bar.
+
+- **Header:** back button; **New note** accent pill with plus; eyebrow "Research notes"; h1 **"Notes"** (40px light serif); "Points saved from your reading, gathered under one topic."
+- **Note cards** (18px radius, hairline border; latest card has a faint accent wash):
+  - **Attention & solitude** — 3 points · 2 documents · Today; preview "By tranquillity I understand a decent orderly disposition and carriage…"; tags Meditations, Deep Work.
+  - **The cave and the light** — 4 points · 2 documents · Dec 12; preview from the Republic; tags The Republic, Meditations.
+  - **Strategy & restraint** — 2 points · 1 document · Dec 8; preview from The Art of War; tag The Art of War.
+  - **On time & mortality** — 3 points · 2 documents · Dec 3; preview from On the Shortness of Life; tags On the Shortness of Life, Meditations.
+- **Footer:** lock glyph + "Saved on this phone only".
+- Each card has a chevron into the note. The point count is the number of saved passages; documents are counted uniquely.
+
+### 15 · Note detail — `15-note-detail.png` · frame `Pl9NBWHrld`
+
+One note, with the source passage and the reader's own comment kept visibly separate.
+
+- **App bar:** back; "Note" / "Saved points"; overflow for rename, edit and delete note.
+- **Header:** **"Attention & solitude"** (33px light serif); "3 points · 2 documents · Updated today".
+- **Sort control:** **Oldest first** (active accent chip — the default order added), **Newest first**, **By document**.
+- **Saved point cards:**
+  1. Meditations · Book IV · p. 34 — quote "By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness."; **MY NOTE** "Tranquility is a discipline of ordering the mind, not a retreat from the world."
+  2. Deep Work · p. 112 — quote "Clarity about what matters provides clarity about what does not."; **MY NOTE** "Same move as Marcus: decide what deserves attention before the day decides for you."
+  3. Meditations · Book IV · p. 35 — quote "At what time soever thou wilt, it is in thy power to retire into thyself, and to be at rest, and free from all businesses."; **MY NOTE** "A retreat you can take anywhere — no country village required."
+- **Card actions:** an open-source arrow (jumps to the exact passage in the document) and a kebab for editing or deleting the point/comment. The quote has an accent left rule; the comment sits in its own raised block with a mono **MY NOTE** label.
+- **Footer:** "Tap a source to open the passage in its document".
+- **Rules:** source passage, document and location are stored with the point; the comment is a separate field; deleting a point or note never deletes the source document; source links survive app restarts and fall back gracefully if the document is gone.
+
+### 16 · Save to notes — `16-save-note.png` · frame `S2BvMWAnzc`
+
+The sheet opened by **Save to notes** on the Reader selection card. It appears over the dimmed, blurred selected page.
+
+- **Header:** accent bookmark tile; "Save passage" / **"Save to notes"**; close.
+- **Quote preview:** "16 words selected" / "Meditations · p. 35" + the selected sentence, with an accent left bar.
+- **Choose a note:** accent "New note" link; radio list of existing notes — **Attention & solitude** selected (3 points), The cave and the light (4 points), Strategy & restraint (2 points) — and a **Create a new note** row with a plus.
+- **Personal comment:** label "Personal comment" + "Kept separate from the quote"; filled example "Tranquility is a discipline of ordering the mind, not a retreat from the world." with an accent caret. The field is clearly a comment, not part of the quote.
+- **Footer:** primary **Save to notes**; "Saved with a link back to Meditations, page 35."
+- **Empty state:** if there are no notes yet, the same sheet asks for a note name first; after creation it returns to the comment field and saves the point.
+
 ---
 
 ## Cross-screen flows and state
 
 ```
-Library ──open doc──▶ Reader (PDF pages, listen bar)
+Library ──import +──▶ Import sheet (format detected) ──Add to library──▶ Library
+Library ──open PDF──▶ Reader (PDF pages, listen bar)
+Library ──open EPUB──▶ Reader — EPUB ──Contents──▶ Reader — Contents ──chapter──▶ Reader — EPUB
 Reader ──long-press text──▶ Selection (blurred page + bottom context card)
   Selection ──Explain──▶ Explain sheet (silent, one-shot)
   Selection ──Ask─────▶ Ask sheet (voice conversation, passage context)
+  Selection ──Save to notes──▶ Save to notes sheet ──▶ Notes
   Selection ──Copy / Share──▶ copy quote / share quote card (rest of page blurred; not mocked)
   Explain   ──"Ask about this"──▶ Ask sheet
   Explain   ──Simpler / Deeper──▶ regenerate answer at another level (not mocked)
@@ -230,12 +336,15 @@ Reader ──long-press text──▶ Selection (blurred page + bottom context c
   Ask       ──Type──▶ typed question in same thread (not mocked)
   Ask       ──End / Mute──▶ end / toggle mic
 Player ──"Ask the book"──▶ Ask sheet (whole-book context)
+Player ──Chapters──▶ Reader — Contents
 Voice orb (Reader / Player) ──tap──▶ quick voice session; tap again ──▶ end
 Voice orb ──drag──▶ snap to nearest edge; position remembered; long-press ──▶ Reset position
-Library ──Deep Work row──▶ Preparation ──done──▶ Player / Library
+Library ──Notes icon──▶ Notes ──open note──▶ Note detail ──source link──▶ document at passage
+Audiobook import ──▶ Player — Audiobook (original audio + synced companion text)
+Library ──Deep Work row──▶ Preparation ──Batch 1 ready──▶ Player (next five prepare while listening)
 ```
 
-**Explain vs Ask** is the key product distinction: Explain is silent, on-screen, one-shot, grounded in the highlighted passage + surrounding context; Ask is a spoken back-and-forth with the same material, with transcript shown for reading. Explain's primary color is the accent fill; Ask's sheet adds the live audio layer (waveform, pulsing dot, live spoken phrase in accent) and keeps the silent typing fallback. The floating **VoiceOrb** is the quick entry into a voice session from the Reader and Player without leaving the page.
+**Explain vs Ask** is the key product distinction: Explain is silent, on-screen, one-shot, grounded in the highlighted passage + surrounding context; Ask is a spoken back-and-forth with the same material, with transcript shown for reading. Explain's primary color is the accent fill; Ask's sheet adds the live audio layer (waveform, pulsing dot, live spoken phrase in accent) and keeps the silent typing fallback. The floating **VoiceOrb** is the quick entry into a voice session from the Reader and Player without leaving the page. Audiobooks take the separate original-audio path, and Notes collect passages across all of these documents.
 
 **Selection blur:** live selection uses gentle blur + dim (1.7px / 34%) so you keep a sense of where you are on the page; for share/quote cards the surroundings should be fully blurred while the quote stays sharp. A text share sends only the quote; blur applies to image/card exports.
 
@@ -268,6 +377,11 @@ Library ──Deep Work row──▶ Preparation ──done──▶ Player / Li
   - Gradients/glows: `expo-linear-gradient` or layered Views with accent RGBA alpha for the radial washes behind cards, sheets and the waveform glow.
 - **Status bar / home indicator** in the frames are mocks (44px "9:41" row and 4px pill). Use the real system status bar, safe-area insets (`react-native-safe-area-context`), and the existing tab layout; keep content 20px from the side edges and avoid placing interactive controls under system gesture areas.
 - **Reader architecture:** the Reader renders the real PDF with PDF.js inside a WebView (`src/pdf`, `react-native-webview`). The designed paper page (typography, page 34/35 copy) is a high-fidelity visual of the PDF page; the real screen should keep the WebView as the page surface and apply the new chrome (app bar, listen bar, TabBar) around it. The page-turn transition needs to wrap/pair the WebView pages: render the current page in a perspective container (`rotateY` 0→−180° with `backfaceVisibility: 'hidden'`), reveal the next page underneath while the turn runs, and commit the WebView page change at ~180°. Use RN `Animated` (built-in) or Reanimated; respect swipe direction (left edge turn back, right edge turn forward) and don't loop. Text selection on the real PDF is a separate piece: if PDF.js text-layer selection is available in the WebView, bridge the selected quote + rect up to native to show the context card; otherwise offer a native equivalent (select paragraph/text via long-press overlay).
+- **Format detection and processing:** detect the file type before extraction and route to a dedicated processor; do not use one extractor for every format. PDF uses embedded text and OCR for scanned pages; EPUB unzips and reads the package/navigation plus styles; HTML parses headings and structure; TXT extracts paragraphs and detects chapter headings; audiobook files keep their original audio. Normalise the result into one reading model (ordered blocks, headings, source locations) so the Reader, narration, search and sync all read the same content.
+- **Chapter model:** build the chapter list from the best available source — EPUB navigation, audiobook markers, then detected headings for HTML/TXT. Keep it separate from the paragraph list used for audio generation; chapters only navigate. The contents sheet and chapter jumps must work even while narration is unprepared.
+- **Audiobook path:** never send imported audiobook audio to Pocket TTS. Transcribe with Deepgram's pre-recorded API for a transcript plus word-level timestamps. If a companion document is attached, display that document's text and align recognised words to it; otherwise display the transcript. Store the alignment with the audiobook and use it to drive the live word highlight. Treat audiobook playback as a separate player mode from generated narration.
+- **Five-paragraph batches:** keep the paragraph as the generation/timestamp unit, but gate playback availability at five-paragraph boundaries. A batch becomes playable only after all five paragraphs have audio and timestamps; prepare the next batch while the current one plays; if playback reaches a boundary early, wait for the next batch rather than playing an unprepared paragraph. Surface batch state in Preparation and the boundary wait in the Player.
+- **Notes data model:** a note has a name and ordered points; a point stores the source passage, a document reference, an exact location and a separate personal comment. Persist the source reference so it survives restarts and can reopen the document at the passage. Deleting a point or note must not delete the document; handle a missing source without broken references. Sorting is order added (default), oldest/newest first, or grouped by document.
 - **Preparation:** the current screen has the three-row stage list; replace with the single morphing stage line + overall card. Map pipeline phases to the three stages (text extraction, Pocket TTS audio generation, Deepgram word timestamps), drive percentage from real progress where available and use step counts/phases otherwise. Keep Pause/Resume and error/retry behavior from the existing screen; success holds the done state ("Narration is ready to play" / 100%) instead of looping.
 - **Demo data vs real data:** every number, title and quote in the frames is sample content for review (Deep Work 296 pages/218 paragraphs, Meditations 212 pages/6h 42m/15%, 14 docs, 192.168.1.24:3000, dg_••••3f9a, 0:38 timer). Real screens must render library/prep/playback data from the app's stores. The Meditations p.34/35 text is the real George Long translation.
 - **Ask / Explain plumbing:** Ask should reuse the existing voice-conversation + document-retrieval path (already in the app), seeded with the selected passage when opened from selection and the whole book when opened from Player. Explain needs a new one-shot LLM call (selected quote + page context + book metadata → 3 short paragraphs in the app's editorial voice); keep it silent (no TTS playback) and offer Simpler/Deeper as re-prompts. Both are product/backend decisions beyond this package.
@@ -280,14 +394,16 @@ Library ──Deep Work row──▶ Preparation ──done──▶ Player / Li
 - Explain: loading/streaming state, error/no-key state, history, saving an explanation; Share sheet / exported quote card mock; copy confirmation toast.
 - Ask: typed-question UI, minimized "session live" bar on Reader, voice picker, permission-denied state, conversation history.
 - Voice orb: live context bubble, drag preview and Reset-position menu are specified in words only, not drawn as mocks; the orb is currently placed on Reader and Player only (not Selection/sheets, where it steps aside).
-- Reader: highlights/annotations, footnote/links, table of contents/search inside the PDF, landscape/tablet, pinch-zoom.
-- Library: empty state, import flow, search results, filters, delete confirmation, rename.
-- Player: chapters/sections drawer, speed picker, chapter-end, lock-screen controls (existing behavior).
-- Preparation: failed step, resume prompt, cancel confirmation, server offline.
+- Reader: highlights/annotations, footnote/links, search inside the document, the Aa text-settings sheet, landscape/tablet, pinch-zoom.
+- Library: empty state, unsupported-format and OCR-progress states, duplicate/cancel import, search results, filters, delete confirmation, rename.
+- Player: speed picker, chapter-end and batch-boundary waiting state, audiobook-only transcript variant, lock-screen controls (existing behavior).
+- Preparation: failed step, resume prompt, cancel confirmation, server offline, batch-boundary wait state.
 - Settings: sub-screens for speed/voice/key entry, delete-data flow.
+- Notes: empty state, new-note naming dialog, rename/delete confirmations, point edit/delete confirmations, search/filter, grouped-by-document layout (specified, not drawn), export.
+- Import/format handling: detection error, unsupported file, OCR in progress, very large audiobook transcription chunking (explicitly deferred in the addendum).
 - Global: light theme (none planned — the design is dark-only), onboarding, tablet layouts, error/offline states across screens.
 - Canvas prototype: interactions are **not wired** on Doop; the frames are static screens with demo loops. If a clickable prototype is wanted, wire Reader Selection → Explain/Ask and Explain "Ask about this" → Ask with Doop prototype attributes.
-- Product spec addendum: the new format-detection, extracted-text reader, chapter navigation, audiobook sync, five-paragraph audio batching and Notes requirements live in `docs/document_reader_spec_addendum.md` at the repo root. They are not designed as screens yet; the current 8 frames cover PDF-only Library/Reader/Player, voice conversations and Settings.
+- Product spec addendum: `docs/document_reader_spec_addendum.md` now has matching screens in frames 09–16. Still open from that document: very large audiobook transcription chunking (deliberately deferred), OCR progress/error handling, and the audiobook-only transcript variant (described, not drawn).
 
 ---
 

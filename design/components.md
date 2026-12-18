@@ -1,6 +1,6 @@
 # Shared mock components (Doop canvas "Components" page)
 
-These 12 components back the Dialogos frames. In `frames/*.html` they appear as `<doop-use component="Name" ...>` tags;
+These 13 components back the Dialogos frames. In `frames/*.html` they appear as `<doop-use component="Name" ...>` tags;
 the HTML/CSS below is what Doop renders for each. They are **web mocks** — rebuild them as React Native components.
 Where a description says "gold", it means the accent token (now apricot ember `#FF9A62`).
 
@@ -303,7 +303,7 @@ Bottom navigation with Library, Reader, Player and Settings; active sets the gol
 
 ## VoiceOrb
 
-Floating voice button shared by the Reader and Player. 54px apricot orb in a 64px touch target. state=idle shows a breathing waveform; state=listening shows a stop square with pulsing rings. Drag/snap positioning lives in the screen around it.
+Floating voice button shared by the Reader and Player. 54px apricot orb in a 64px touch target. state=idle shows a microphone (tap to talk); state=listening shows a stop square with pulsing rings (tap to end). Drag/snap positioning lives in the screen around it.
 
 | Prop | Type | Values / default |
 | --- | --- | --- |
@@ -315,14 +315,18 @@ Floating voice button shared by the Reader and Player. 54px apricot orb in a 64p
   <span class="vo-ring" aria-hidden="true" data-doop-part="lwam"></span>
   <span class="vo-ring r2" aria-hidden="true" data-doop-part="ejtl"></span>
   <span class="vo-face" data-doop-part="vrhb">
-    <span class="vo-wave" aria-hidden="true" data-doop-part="kbue"><i data-doop-part="mkbh"></i><i data-doop-part="vvuc"></i><i data-doop-part="szko"></i><i data-doop-part="novw"></i></span>
-    <span class="vo-stop" aria-hidden="true" data-doop-part="qbie"></span>
+    <svg class="vo-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-doop-part="vxzl">
+      <rect x="8.8" y="3" width="6.4" height="11.2" rx="3.2" fill="currentColor" stroke="none" data-doop-part="kepg"></rect>
+      <path d="M5.4 11.4a6.6 6.6 0 0 0 13.2 0" data-doop-part="xfan"></path>
+      <path d="M12 18v3" data-doop-part="qspz"></path>
+      <path d="M9.4 21h5.2" data-doop-part="sagq"></path>
+    </svg>
+    <span class="vo-stop" aria-hidden="true" data-doop-part="kbue"></span>
   </span>
 </button>
 ```
 
 ```css
-@keyframes voWave{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
 @keyframes voBreathe{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.12);opacity:.2}}
 @keyframes voPulse{0%{transform:scale(1);opacity:.55}70%{opacity:0}100%{transform:scale(1.7);opacity:0}}
 .vo {position:relative;width:64px;height:64px;padding:0;border:0;background:transparent;cursor:pointer;display:block;font-family:var(--font-ui)}
@@ -333,12 +337,8 @@ Floating voice button shared by the Reader and Player. 54px apricot orb in a 64p
 .vo[data-state="listening"] .vo-ring.r2 {animation-delay:1.05s}
 .vo-face {position:absolute;left:5px;top:5px;width:54px;height:54px;border-radius:50%;background:var(--color-accent);color:var(--color-accent-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 26px -10px color-mix(in srgb,var(--color-accent) 65%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--color-ink) 14%,transparent);z-index:2}
 .vo[data-state="listening"] .vo-face {box-shadow:0 0 0 7px color-mix(in srgb,var(--color-accent) 9%,transparent),0 14px 30px -8px color-mix(in srgb,var(--color-accent) 70%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--color-ink) 14%,transparent)}
-.vo-wave {display:flex;align-items:center;gap:2.5px;height:18px}
-.vo-wave i {display:block;width:2.5px;border-radius:2px;background:currentColor;height:7px;animation:voWave 1.05s ease-in-out infinite alternate}
-.vo-wave i:nth-child(2) {height:13px;animation-delay:-.3s}
-.vo-wave i:nth-child(3) {height:17px;animation-delay:-.6s}
-.vo-wave i:nth-child(4) {height:10px;animation-delay:-.15s}
+.vo-mic {width:21px;height:21px;display:block}
 .vo-stop {display:none;width:13px;height:13px;border-radius:2.5px;background:currentColor}
-.vo[data-state="listening"] .vo-wave {display:none}
+.vo[data-state="listening"] .vo-mic {display:none}
 .vo[data-state="listening"] .vo-stop {display:block}
 ```

@@ -28,7 +28,7 @@
 
   .topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .eyebrow{font-family:var(--font-mono);font-size:var(--text-micro);font-weight:var(--weight-medium);letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
-  .topright{display:flex;align-items:center;gap:10px}
+  .topright{display:flex;align-items:center;gap:8px}
   .docs{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--color-faint)}
   .import{width:36px;height:36px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
   .import svg{width:15px;height:15px}
@@ -103,7 +103,10 @@
         <span class="eyebrow">Good evening, Adeleke</span>
         <div class="topright">
           <span class="docs">14 DOCS</span>
-          <button class="import" type="button" aria-label="Import PDF">
+          <button class="import" type="button" aria-label="Research notes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4.2L5.5 20V5a1 1 0 0 1 1-1Z"/><path d="M9.5 8.5h5M9.5 12h3.5"/></svg>
+          </button>
+          <button class="import" type="button" aria-label="Import a document">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         </div>
@@ -117,7 +120,7 @@
           <span>word by word.</span>
         </span>
       </h1>
-      <p class="lead rise d2">Every PDF becomes an audiobook, narrated in a voice cloned from you.</p>
+      <p class="lead rise d2">Every book, read aloud — in your voice or its own.</p>
 
       <div class="search rise d2">
         <doop-use component="SearchField" id="odsh3z" placeholder="Search documents, authors, chapters"></doop-use>
@@ -152,7 +155,7 @@
         <doop-use component="SectionLabel" id="kmx5aw" label="Recent documents"></doop-use>
       </div>
       <div class="rows rise d4">
-        <doop-use component="DocRow" id="zdbd9t" meta="PDF · 68 pages · 2h 14m" title="The Art of War"><template slot="trail"><doop-use component="cyn09pj6b5" id="7msfke" value="40"></doop-use></template></doop-use>
+        <doop-use component="DocRow" id="zdbd9t" meta="EPUB · 68 pp. · 2h 14m" title="The Art of War"><template slot="trail"><doop-use component="cyn09pj6b5" id="7msfke" value="40"></doop-use></template></doop-use>
         <doop-use component="DocRow" id="l56uu8" meta="PDF · 34 pages · 1h 08m" title="On the Shortness of Life"><template slot="trail"><doop-use component="cyn09pj6b5" id="6rm2bj" value="15"></doop-use></template></doop-use>
         <doop-use component="DocRow" id="8erv6w" meta="PDF · 296 pages · 7h 40m" title="Deep Work"><template slot="trail"><doop-use component="ctfdntmc36" id="s2st2p" label="Preparing" tone="active"></doop-use></template></doop-use>
       </div>

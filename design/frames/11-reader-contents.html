@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .screen{position:relative;height:844px;width:390px;overflow:hidden;background:var(--color-ground)}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .75s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.10s}
+
+  /* reader chrome behind the sheet */
+  .bg{position:absolute;left:0;right:0;top:0;filter:blur(1.4px);opacity:.42;pointer-events:none}
+  .appbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:15px}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .reader{padding:6px 20px 0}
+  .chapter-top{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-accent)}
+  .chapter-top .pct{color:var(--color-faint)}
+  .chapter-title{margin-top:7px;font-family:var(--font-display);font-weight:var(--weight-light);font-size:38px;line-height:1.02;letter-spacing:-.025em}
+  .chapter-sub{margin-top:6px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--color-faint)}
+  .rule{width:36px;height:2px;background:var(--color-accent);margin-top:14px;opacity:.9}
+  .epub-copy{margin-top:15px;font-family:var(--font-display);font-size:15.6px;line-height:1.64;color:color-mix(in srgb, var(--color-ink) 90%, transparent)}
+  .epub-copy p:first-child::first-letter{float:left;font-family:var(--font-display);font-weight:500;font-size:46px;line-height:.8;padding:5px 8px 0 0;color:var(--color-accent)}
+  .scrim{position:absolute;inset:0;z-index:3;background:color-mix(in srgb, var(--color-ground) 62%, transparent)}
+
+  /* contents sheet */
+  @keyframes sheetUp{from{opacity:0;transform:translateY(44px)}to{opacity:1;transform:translateY(0)}}
+  .sheet{
+    position:absolute;left:0;right:0;top:224px;bottom:0;z-index:5;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)) 0, var(--color-surface) 180px);
+    border-radius:26px 26px 0 0;
+    border-top:1px solid color-mix(in srgb, var(--color-ink) 12%, var(--color-line));
+    box-shadow:0 -28px 64px -8px rgba(0,0,0,.78), 0 -1px 0 color-mix(in srgb, var(--color-ink) 7%, transparent);
+    padding:10px 22px 0;display:flex;flex-direction:column;
+    animation:sheetUp .85s cubic-bezier(.32,.72,0,1) both;
+  }
+  .grab{width:36px;height:4px;border-radius:var(--radius-full);background:color-mix(in srgb, var(--color-ink) 24%, transparent);margin:0 auto 13px;flex:none}
+
+  .shead{display:flex;align-items:center;gap:11px;flex:none}
+  .tile{
+    width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+    border:1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+    color:var(--color-accent);
+  }
+  .tile svg{width:19px;height:19px}
+  .stitle{flex:1;min-width:0}
+  .stitle .kicker{
+    display:block;margin:0;font-family:var(--font-mono);font-size:8.5px;font-weight:500;line-height:12px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent);
+  }
+  .stitle h2{
+    margin-top:2px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:25px;line-height:1.05;
+    letter-spacing:-.02em;color:var(--color-ink);white-space:nowrap;
+  }
+  .close{
+    width:34px;height:34px;border-radius:50%;flex:none;border:1px solid var(--color-line);background:var(--color-surface);
+    color:var(--color-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .close svg{width:14px;height:14px}
+
+  .toc-sub{margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex:none;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .toc-sub .from{display:inline-flex;align-items:center;gap:6px;color:var(--color-muted)}
+  .toc-sub .from::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent)}
+
+  .toc{margin-top:8px;display:flex;flex-direction:column;flex:none}
+  .row{
+    display:flex;align-items:center;gap:11px;height:44px;padding:0 8px;margin:0 -8px;border-radius:12px;position:relative;
+  }
+  .row + .row::before{content:"";position:absolute;left:8px;right:8px;top:0;height:1px;background:var(--color-line);opacity:.7}
+  .row .num{width:22px;flex:none;font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;color:var(--color-faint)}
+  .row .name{flex:1;min-width:0;font-family:var(--font-display);font-size:17px;line-height:1.15;letter-spacing:-.01em;color:var(--color-ink);white-space:nowrap}
+  .row .right{flex:none;font-family:var(--font-mono);font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--color-faint);display:flex;align-items:center;gap:6px}
+  .row.current{background:color-mix(in srgb, var(--color-accent) 11%, transparent);height:52px;margin-top:0;margin-bottom:0;box-shadow:inset 2px 0 0 var(--color-accent)}
+  .row.current::before,.row.current + .row::before{display:none}
+  .row.current .num{color:var(--color-accent)}
+  .row.current .name{color:var(--color-ink);font-weight:500}
+  .row.current .name small{display:block;margin-top:1px;font-family:var(--font-mono);font-size:8px;font-weight:400;letter-spacing:.11em;text-transform:uppercase;color:var(--color-accent)}
+  .row.current .right{color:var(--color-accent)}
+  .row.current .right::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent)}
+
+  .toc-foot{margin:auto 0 24px;flex:none;display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:14px;border:1px solid var(--color-line);background:color-mix(in srgb, var(--color-raised) 55%, var(--color-surface))}
+  .toc-foot svg{width:15px;height:15px;flex:none;color:var(--color-accent)}
+  .toc-foot p{font-size:11.5px;line-height:1.45;color:var(--color-muted)}
+  .toc-foot b{color:var(--color-ink);font-weight:500}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45;z-index:6}
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="bg" aria-hidden="true">
+      <doop-use component="StatusBar" id="8tcgql"></doop-use>
+      <div class="appbar">
+        <span class="ab-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 7h10M4.5 12h10M4.5 17h6"/></svg></span>
+        <div class="ab-title"><span class="eyebrow">The Republic</span><span class="page">Chapter 7 of 10</span></div>
+        <span class="ab-btn">Aa</span>
+      </div>
+      <div class="reader">
+        <div class="chapter-top"><span>Book VII</span><span class="pct">64% read</span></div>
+        <h1 class="chapter-title">The Cave</h1>
+        <div class="chapter-sub">Plato · trans. Benjamin Jowett · EPUB</div>
+        <div class="rule"></div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+
+    <section class="sheet rise" aria-label="Table of contents">
+      <div class="grab"></div>
+      <div class="shead">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4.5 7h10M4.5 12h10M4.5 17h6"/><circle cx="18" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <div class="stitle">
+          <span class="kicker">Contents · 10 chapters</span>
+          <h2>The Republic</h2>
+        </div>
+        <button class="close" type="button" aria-label="Close contents">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+
+      <div class="toc-sub">
+        <span class="from">Chapters from the EPUB's navigation</span>
+        <span>Jump to</span>
+      </div>
+
+      <nav class="toc" aria-label="Chapters">
+        <div class="row"><span class="num">01</span><span class="name">Book I</span><span class="right">2%</span></div>
+        <div class="row"><span class="num">02</span><span class="name">Book II</span><span class="right">12%</span></div>
+        <div class="row"><span class="num">03</span><span class="name">Book III</span><span class="right">22%</span></div>
+        <div class="row"><span class="num">04</span><span class="name">Book IV</span><span class="right">31%</span></div>
+        <div class="row"><span class="num">05</span><span class="name">Book V</span><span class="right">41%</span></div>
+        <div class="row"><span class="num">06</span><span class="name">Book VI</span><span class="right">51%</span></div>
+        <div class="row current" aria-current="true"><span class="num">07</span><span class="name">Book VII<small>The Cave</small></span><span class="right">64%</span></div>
+        <div class="row"><span class="num">08</span><span class="name">Book VIII</span><span class="right">74%</span></div>
+        <div class="row"><span class="num">09</span><span class="name">Book IX</span><span class="right">85%</span></div>
+        <div class="row"><span class="num">10</span><span class="name">Book X</span><span class="right">93%</span></div>
+      </nav>
+
+      <div class="toc-foot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.4 5.2 8.2 4.5 4.5 4.5v13c3.7 0 5.9.7 7.5 2 1.6-1.3 3.8-2 7.5-2v-13c-3.7 0-5.9.7-7.5 2Z"/><path d="M12 6.5v13"/></svg>
+        <p><b>Chapter headings drive navigation.</b> EPUB contents and audiobook markers are used when present; TXT and HTML headings are detected when not.</p>
+      </div>
+    </section>
+    <div class="home-ind"></div>
+  </div>
+</body>
+</html>

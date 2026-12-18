@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:-190px;width:560px;height:460px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;height:844px;width:390px;overflow:hidden}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.06s}.d2{animation-delay:.14s}.d3{animation-delay:.22s}.d4{animation-delay:.30s}
+
+  /* dimmed library behind the sheet */
+  .bg{position:absolute;inset:0;filter:blur(1.8px);opacity:.42;pointer-events:none}
+  .bg .content{padding:4px 20px 0}
+  .topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .eyebrow{font-family:var(--font-mono);font-size:var(--text-micro);font-weight:var(--weight-medium);letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
+  .docs{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--color-faint)}
+  .hero{font-family:var(--font-display);font-weight:var(--weight-light);font-size:var(--text-display);line-height:var(--leading-display);letter-spacing:var(--tracking-display);color:var(--color-ink)}
+  .hero span{display:block;color:var(--color-muted)}
+  .lead{margin-top:12px;font-size:13.5px;line-height:1.5;color:var(--color-muted);max-width:320px}
+  .scrim{position:absolute;inset:0;z-index:3;background:color-mix(in srgb, var(--color-ground) 66%, transparent)}
+
+  /* bottom sheet */
+  @keyframes sheetUp{from{opacity:0;transform:translateY(44px)}to{opacity:1;transform:translateY(0)}}
+  .sheet{
+    position:absolute;left:0;right:0;top:232px;bottom:0;z-index:5;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)) 0, var(--color-surface) 180px);
+    border-radius:26px 26px 0 0;
+    border-top:1px solid color-mix(in srgb, var(--color-ink) 12%, var(--color-line));
+    box-shadow:0 -28px 64px -8px rgba(0,0,0,.78), 0 -1px 0 color-mix(in srgb, var(--color-ink) 7%, transparent);
+    padding:10px 22px 0;display:flex;flex-direction:column;
+    animation:sheetUp .85s cubic-bezier(.32,.72,0,1) both;
+  }
+  .grab{width:36px;height:4px;border-radius:var(--radius-full);background:color-mix(in srgb, var(--color-ink) 24%, transparent);margin:0 auto 13px;flex:none}
+
+  .shead{display:flex;align-items:center;gap:11px;flex:none}
+  .tile{
+    width:40px;height:40px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+    border:1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
+    color:var(--color-accent);
+  }
+  .tile svg{width:19px;height:19px}
+  .stitle{flex:1;min-width:0}
+  .stitle .kicker{
+    display:block;margin:0;font-family:var(--font-mono);font-size:8.5px;font-weight:500;line-height:12px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent);
+  }
+  .stitle h2{
+    margin-top:2px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:25px;line-height:1.05;
+    letter-spacing:-.02em;color:var(--color-ink);white-space:nowrap;
+  }
+  .close{
+    width:34px;height:34px;border-radius:50%;flex:none;border:1px solid var(--color-line);background:var(--color-surface);
+    color:var(--color-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .close svg{width:14px;height:14px}
+
+  .filecard{
+    margin-top:14px;flex:none;display:flex;align-items:center;gap:12px;
+    padding:12px 13px;border-radius:16px;border:1px solid var(--color-line);
+    background:color-mix(in srgb, var(--color-raised) 55%, var(--color-surface));
+  }
+  .filecover{
+    width:40px;height:52px;flex:none;border-radius:4px 6px 6px 4px;background:var(--color-accent);color:var(--color-accent-ink);
+    display:flex;flex-direction:column;justify-content:space-between;padding:5px 5px 5px 7px;
+    box-shadow:0 10px 18px -12px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  }
+  .filecover .fc-top{font-family:var(--font-mono);font-size:4.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.72}
+  .filecover .fc-title{font-family:var(--font-display);font-weight:500;font-size:8px;line-height:1;letter-spacing:-.01em;white-space:nowrap}
+  .filecopy{flex:1;min-width:0}
+  .filecopy h3{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:19px;line-height:1.1;letter-spacing:-.015em;color:var(--color-ink);white-space:nowrap}
+  .filecopy p{margin-top:4px;font-family:var(--font-mono);font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--color-muted)}
+  .filecopy .detected{margin-top:2px;display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-accent)}
+  .filecopy .detected::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent)}
+
+  /* detected format rail */
+  .formats{margin-top:12px;display:flex;gap:6px;flex:none}
+  .fmt{
+    flex:1;height:26px;border-radius:var(--radius-full);border:1px solid var(--color-line);background:var(--color-surface);
+    display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:8px;font-weight:500;
+    letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint);position:relative;
+  }
+  .fmt.on{
+    color:var(--color-accent);border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+    background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  }
+  .fmt.on::before{content:"";position:absolute;left:6px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--color-accent)}
+
+  .process-label{margin-top:16px;display:flex;justify-content:space-between;align-items:center;flex:none}
+  .process-label span:first-child{font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:var(--color-muted)}
+  .process-label span:last-child{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.07em;color:var(--color-faint)}
+
+  .steps{margin-top:8px;flex:none;border-radius:16px;border:1px solid var(--color-line);background:color-mix(in srgb, var(--color-surface) 72%, transparent);overflow:hidden}
+  .step{display:flex;align-items:center;gap:11px;padding:11px 12px}
+  .step + .step{border-top:1px solid var(--color-line)}
+  .step-ic{
+    width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 12%, transparent);color:var(--color-accent);
+  }
+  .step-ic svg{width:14px;height:14px}
+  .step-copy{flex:1;min-width:0}
+  .step-copy h4{font-family:var(--font-ui);font-size:13px;font-weight:500;letter-spacing:-.005em;color:var(--color-ink);line-height:1.25}
+  .step-copy p{margin-top:2px;font-size:11.5px;line-height:1.35;color:var(--color-muted)}
+
+  .sheetfoot{margin-top:auto;flex:none;padding-bottom:26px}
+  .sheetfoot .cta{width:100%}
+  .sheetfoot .btn{width:100%}
+  .fine{margin-top:9px;text-align:center;font-size:11px;line-height:1.4;color:var(--color-faint)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45;z-index:6}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+
+    <!-- Library behind the sheet -->
+    <div class="bg" aria-hidden="true">
+      <doop-use component="StatusBar" id="uvviuv"></doop-use>
+      <div class="content">
+        <div class="topline">
+          <span class="eyebrow">Good evening, Adeleke</span>
+          <div class="topright"><span class="docs">14 DOCS</span></div>
+        </div>
+        <h1 class="hero">Your library, <span>read aloud.</span></h1>
+        <p class="lead">Every book becomes an audiobook, narrated in a voice cloned from you.</p>
+      </div>
+    </div>
+    <div class="scrim"></div>
+
+    <section class="sheet rise" aria-label="Import file">
+      <div class="grab"></div>
+      <div class="shead">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20V4a.5.5 0 0 1 .5-.5Z"/><path d="M14 3.5V8h4"/><path d="M12 11v6M9 14h6"/></svg>
+        </div>
+        <div class="stitle">
+          <span class="kicker">Import</span>
+          <h2>Ready to add</h2>
+        </div>
+        <button class="close" type="button" aria-label="Cancel import">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+
+      <div class="filecard">
+        <div class="filecover" aria-hidden="true">
+          <span class="fc-top">Marcus Aurelius</span>
+          <span class="fc-title">Meditations</span>
+        </div>
+        <div class="filecopy">
+          <h3>Meditations.epub</h3>
+          <p>2.4 MB · 212 pp.</p>
+          <div class="detected">EPUB detected</div>
+        </div>
+      </div>
+
+      <div class="formats" aria-label="Supported formats; EPUB detected">
+        <span class="fmt">PDF</span>
+        <span class="fmt on">EPUB</span>
+        <span class="fmt">HTML</span>
+        <span class="fmt">TXT</span>
+        <span class="fmt">Audio</span>
+      </div>
+
+      <div class="process-label">
+        <span>What happens next</span>
+        <span>Own processor per format</span>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h11M5 12h11M5 17.5h7"/></svg>
+          </span>
+          <div class="step-copy">
+            <h4>Chapters from the book's contents</h4>
+            <p>14 chapters keep their own names and order</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.4 5.2 8.2 4.5 4.5 4.5v13c3.7 0 5.9.7 7.5 2 1.6-1.3 3.8-2 7.5-2v-13c-3.7 0-5.9.7-7.5 2Z"/><path d="M12 6.5v13"/></svg>
+          </span>
+          <div class="step-copy">
+            <h4>Reading order and styling kept</h4>
+            <p>Spine order, original fonts and images preserved</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 12.5v-1a1 1 0 0 0-2 0v3a3.5 3.5 0 0 0 3.5 3.5h1.5a3 3 0 0 0 3-3v-3.5a1 1 0 0 0-2 0"/><path d="M14.5 13.5v1a1 1 0 0 0 2 0v-3A3.5 3.5 0 0 0 13 8h-1a3 3 0 0 0-3 3v3.5a1 1 0 0 0 2 0"/><path d="M9.5 5v2M14.5 5v2"/></svg>
+          </span>
+          <div class="step-copy">
+            <h4>Read now, narrate later</h4>
+            <p>Open it straight away, or prepare voice narration</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheetfoot">
+        <div class="cta"><doop-use component="Button" id="ihnq4l" label="Add to library" tone="primary"></doop-use></div>
+        <p class="fine">The file stays on this phone. PDF, HTML, TXT and audiobooks use their own readers and processors.</p>
+      </div>
+    </section>
+    <div class="home-ind"></div>
+  </div>
+</body>
+</html>

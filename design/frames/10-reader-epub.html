@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:40px;width:520px;height:520px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.06s}.d2{animation-delay:.14s}.d3{animation-delay:.22s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:6;background:var(--color-ground)}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-display);font-size:15px;letter-spacing:-.02em;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .page{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .ab-right{display:flex;align-items:center;gap:8px}
+
+  .reader{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 20px 0;position:relative;z-index:1}
+  .chapter-top{display:flex;align-items:center;justify-content:space-between}
+  .chapter-top .kicker{font-family:var(--font-mono);font-size:9.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--color-accent)}
+  .chapter-top .pct{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-faint)}
+  .chapter-title{margin-top:7px;font-family:var(--font-display);font-weight:var(--weight-light);font-size:38px;line-height:1.02;letter-spacing:-.025em;color:var(--color-ink)}
+  .chapter-sub{margin-top:6px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--color-faint)}
+  .rule{width:36px;height:2px;background:var(--color-accent);margin-top:14px;opacity:.9;flex:none}
+
+  .epub-copy{margin-top:15px;font-family:var(--font-display);font-size:15.6px;line-height:1.64;letter-spacing:.001em;color:color-mix(in srgb, var(--color-ink) 90%, transparent)}
+  .epub-copy p + p{margin-top:10px}
+  .epub-copy p:first-child::first-letter{
+    float:left;font-family:var(--font-display);font-weight:500;font-size:46px;line-height:.8;padding:5px 8px 0 0;color:var(--color-accent);
+  }
+  .epub-copy em{font-style:italic;color:var(--color-ink)}
+
+  .voice-slot{position:absolute;right:12px;top:566px;z-index:5;width:64px;height:64px}
+
+  .readfoot{margin-top:auto;margin-bottom:14px;width:350px;flex:none;align-self:center}
+  .readfoot-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-muted)}
+  .readfoot-row .pct{color:var(--color-accent)}
+
+  .footer{flex:none;position:relative;z-index:2;background:var(--color-ground)}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="ogvx6r"></doop-use></div>
+
+    <header class="appbar rise">
+      <button class="ab-btn" type="button" aria-label="Open contents">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4.5 7h10M4.5 12h10M4.5 17h6"/><circle cx="18" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <div class="ab-title">
+        <span class="eyebrow">The Republic</span>
+        <span class="page">Chapter 7 of 10</span>
+      </div>
+      <div class="ab-right">
+        <button class="ab-btn" type="button" aria-label="Text settings">Aa</button>
+        <button class="ab-btn" type="button" aria-label="More options">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="reader">
+      <div class="chapter-top rise d1">
+        <span class="kicker">Book VII</span>
+        <span class="pct">64% read</span>
+      </div>
+      <h1 class="chapter-title rise d1">The Cave</h1>
+      <div class="chapter-sub rise d2">Plato · trans. Benjamin Jowett · EPUB</div>
+      <div class="rule rise d2"></div>
+
+      <div class="epub-copy rise d2">
+        <p>And now, I said, let me show in a figure how far our nature is enlightened or unenlightened: — Behold! human beings living in an underground den, which has a mouth open towards the light and reaching all up the den; here they have been from their childhood, and have their legs and necks chained so that they cannot move, and can only see before them, being prevented by the chains from turning round their heads.</p>
+        <p>They see only their own shadows, or the shadows of one another, which the fire throws on the opposite wall of the cave.</p>
+      </div>
+
+      <div class="readfoot rise d3">
+        <div class="readfoot-row">
+          <span>64% of The Republic</span>
+          <span class="pct">Book VII of 10</span>
+        </div>
+        <doop-use component="ProgressBar" id="n4965t" value="60"></doop-use>
+      </div>
+    </main>
+
+    <div class="voice-slot rise d3"><doop-use component="VoiceOrb" id="fb6tgc" state="idle"></doop-use></div>
+
+    <div class="footer">
+      <doop-use component="TabBar" id="a2xdwt" active="reader"></doop-use>
+      <div class="home-ind"></div>
+    </div>
+  </div>
+</body>
+</html>
