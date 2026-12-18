@@ -94,6 +94,10 @@ export function matchWordsToTimestamps(
     }
   });
 
+  return interpolateMissingWords(words);
+}
+
+export function interpolateMissingWords(words: TimedWord[]): TimedWord[] {
   let index = 0;
 
   while (index < words.length) {

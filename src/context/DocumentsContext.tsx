@@ -36,9 +36,11 @@ import {
   writeAndConfirmMarkdown,
 } from "@/documents/files";
 import { detectDocumentKind, isSupportedDocument } from "@/documents/kinds";
+import { alignTranscriptToText } from "@/audiobook/alignment";
+import { saveAlignment } from "@/audiobook/alignmentStore";
 import { readAudiobookChapters } from "@/audiobook/mp4Chapters";
 import { transcribeAudiobook } from "@/audiobook/transcription";
-import { saveTranscript } from "@/audiobook/transcriptStore";
+import { loadTranscript, saveTranscript } from "@/audiobook/transcriptStore";
 import { importEpub } from "@/ebook/epub";
 import { htmlToMarkdown } from "@/ebook/htmlToMarkdown";
 import { markPlainTextHeadings } from "@/ebook/textHeadings";
@@ -1219,6 +1221,40 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const alignCompanionText = useCallback(async (audiobookId: string) => {
+    const audiobook = documentsRef.current.find(
+      (document) => document.id === audiobookId,
+    );
+    const companionId = audiobook?.companionDocumentId;
+
+    if (!companionId) {
+      return;
+    }
+
+    try {
+      const transcript = await loadTranscript(audiobookId);
+
+      if (!transcript) {
+        return;
+      }
+
+      const companionMarkdown = await readMarkdown(companionId);
+      const words = alignTranscriptToText(companionMarkdown, transcript.words);
+
+      if (words.length === 0) {
+        return;
+      }
+
+      await saveAlignment(audiobookId, {
+        companionDocumentId: companionId,
+        words,
+        createdAt: Date.now(),
+      });
+    } catch {
+      // Alignment is a convenience. The transcript stays available.
+    }
+  }, []);
+
   const transcribeDocument = useCallback(
     async (documentId: string) => {
       if (transcribeAbortRef.current) {
@@ -1272,6 +1308,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           signal: controller.signal,
         });
         await saveTranscript(documentId, transcript);
+        await alignCompanionText(documentId);
       } catch (error) {
         if (controller.signal.aborted) {
           throw new Error(
@@ -1287,7 +1324,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         refreshStorage(documentsRef.current);
       }
     },
-    [preferences.deepgramApiKey, refreshStorage],
+    [alignCompanionText, preferences.deepgramApiKey, refreshStorage],
   );
 
   const attachCompanion = useCallback(
@@ -1319,8 +1356,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             : document,
         ),
       );
+      await alignCompanionText(audiobookId);
     },
-    [commitDocuments],
+    [alignCompanionText, commitDocuments],
   );
 
   const deleteDocument = useCallback(

@@ -18,6 +18,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
+import { activeWordIndex } from "@/audiobook/alignment";
+import { loadAlignment, type SavedAlignment } from "@/audiobook/alignmentStore";
 import { loadTranscript } from "@/audiobook/transcriptStore";
 import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
@@ -230,6 +232,7 @@ function NarrationPlayer({
   const [transcript, setTranscript] = useState<AudiobookTranscript | null>(
     null,
   );
+  const [alignment, setAlignment] = useState<SavedAlignment | null>(null);
   const [transcriptBusy, setTranscriptBusy] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [companionError, setCompanionError] = useState<string | null>(null);
@@ -324,10 +327,11 @@ function NarrationPlayer({
       };
     }
 
-    loadTranscript(document.id)
-      .then((saved) => {
+    Promise.all([loadTranscript(document.id), loadAlignment(document.id)])
+      .then(([savedTranscript, savedAlignment]) => {
         if (active) {
-          setTranscript(saved);
+          setTranscript(savedTranscript);
+          setAlignment(savedAlignment);
         }
       })
       .catch(() => undefined);
@@ -518,7 +522,7 @@ function NarrationPlayer({
       : -1;
   const current = loaded?.index === index ? loaded : null;
   const words = current?.meta?.words ?? [];
-  const activeWordIndex = (() => {
+  const activeParagraphWordIndex = (() => {
     let active = -1;
 
     for (let position = 0; position < words.length; position += 1) {
@@ -531,37 +535,35 @@ function NarrationPlayer({
 
     return active;
   })();
-  const transcriptWords = transcript?.words ?? [];
-  const activeTranscriptIndex = (() => {
-    let active = -1;
-
-    for (let position = 0; position < transcriptWords.length; position += 1) {
-      if (transcriptWords[position].start <= status.currentTime + 0.01) {
-        active = position;
-      } else {
-        break;
-      }
-    }
-
-    return active;
-  })();
-  const transcriptWindowStart = Math.max(0, activeTranscriptIndex - 16);
-  const transcriptWindowEnd = Math.min(
-    transcriptWords.length,
-    Math.max(activeTranscriptIndex + 34, 40),
+  const readAlongWords: { text: string; start: number; end: number }[] =
+    alignment && alignment.words.length > 0
+      ? alignment.words
+      : (transcript?.words ?? []).map((word) => ({
+          text: word.word,
+          start: word.start,
+          end: word.end,
+        }));
+  const activeReadAlongIndex = activeWordIndex(
+    readAlongWords,
+    status.currentTime,
+  );
+  const readAlongStart = Math.max(0, activeReadAlongIndex - 16);
+  const readAlongEnd = Math.min(
+    readAlongWords.length,
+    Math.max(activeReadAlongIndex + 34, 40),
   );
   const narrationWords = isAudiobook
-    ? transcriptWords
-        .slice(transcriptWindowStart, transcriptWindowEnd)
-        .map((word) => ({ text: word.word }))
+    ? readAlongWords
+        .slice(readAlongStart, readAlongEnd)
+        .map((word) => ({ text: word.text }))
     : words.map((word) => ({ text: word.text }));
   const narrationActiveIndex = isAudiobook
-    ? activeTranscriptIndex - transcriptWindowStart
-    : activeWordIndex;
+    ? activeReadAlongIndex - readAlongStart
+    : activeParagraphWordIndex;
   const duration = status.duration > 0 ? status.duration : 0;
   const progress = duration > 0 ? (status.currentTime / duration) * 100 : 0;
   const characterOffset = words
-    .slice(0, Math.max(0, activeWordIndex))
+    .slice(0, Math.max(0, activeParagraphWordIndex))
     .reduce((sum, word) => sum + word.text.length + 1, 0);
   const totalCharacters = words.reduce(
     (sum, word) => sum + word.text.length + 1,
@@ -569,7 +571,7 @@ function NarrationPlayer({
   );
 
   useEffect(() => {
-    if (activeWordIndex < 0) {
+    if (activeParagraphWordIndex < 0) {
       return;
     }
 
@@ -586,7 +588,7 @@ function NarrationPlayer({
       y: Math.max(0, target),
       animated: true,
     });
-  }, [activeWordIndex, characterOffset, totalCharacters]);
+  }, [activeParagraphWordIndex, characterOffset, totalCharacters]);
 
   const sectionPosition = isAudiobook
     ? currentChapterIndex
