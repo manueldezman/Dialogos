@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { DocumentsProvider } from "@/context/DocumentsContext";
+import { NotesProvider } from "@/notes/NotesContext";
 import { PreferencesProvider } from "@/context/PreferencesContext";
 import { useWindowRecovery } from "@/hooks/useWindowRecovery";
 import { colors } from "@/theme";
@@ -33,15 +34,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <PreferencesProvider>
-        <DocumentsProvider>
-          <StatusBar style="light" />
-          <View style={styles.root}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="preparation" />
-            </Stack>
-          </View>
-        </DocumentsProvider>
+        <NotesProvider>
+          <DocumentsProvider>
+            <StatusBar style="light" />
+            <View style={styles.root}>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="preparation" />
+                <Stack.Screen name="notes" />
+                <Stack.Screen name="note/[id]" />
+              </Stack>
+            </View>
+          </DocumentsProvider>
+        </NotesProvider>
       </PreferencesProvider>
     </SafeAreaProvider>
   );

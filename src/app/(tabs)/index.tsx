@@ -7,7 +7,7 @@ import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { DocRow } from "@/components/DocRow";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { MoreIcon, PlusIcon } from "@/components/icons";
+import { BookmarkIcon, MoreIcon, PlusIcon } from "@/components/icons";
 import { PlayButton } from "@/components/PlayButton";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -335,6 +335,17 @@ export default function LibraryScreen() {
           <Text style={styles.docsCount}>
             {documents.length} {documents.length === 1 ? "DOC" : "DOCS"}
           </Text>
+          <Pressable
+            accessibilityLabel="Notes"
+            accessibilityRole="button"
+            onPress={() => router.push("/notes")}
+            style={({ pressed }) => [
+              styles.importButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <BookmarkIcon color={colors.ink} size={15} />
+          </Pressable>
           <Pressable
             accessibilityLabel="Import document"
             accessibilityRole="button"

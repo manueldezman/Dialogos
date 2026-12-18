@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
+import { SaveNoteSheet } from "@/components/SaveNoteSheet";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
@@ -134,6 +135,7 @@ function selectionParagraphIndex(
 export default function ReaderScreen() {
   const params = useLocalSearchParams<{
     documentId?: string | string[];
+    page?: string | string[];
   }>();
   const rawDocumentId = params.documentId;
   const documentId = Array.isArray(rawDocumentId)
@@ -165,6 +167,7 @@ export default function ReaderScreen() {
   } | null>(null);
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
   const [readerMenuOpen, setReaderMenuOpen] = useState(false);
+  const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const pdfRef = useRef<PdfViewerHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
@@ -232,10 +235,24 @@ export default function ReaderScreen() {
     };
   }, [documentId, readyToRead]);
 
+  const rawPage = params.page;
+  const targetPage = Number(Array.isArray(rawPage) ? rawPage[0] : rawPage);
   const currentLoaded = loaded?.documentId === documentId ? loaded : null;
   const loading = Boolean(readyToRead && documentId && !currentLoaded);
   const base64 = currentLoaded?.base64 ?? null;
   const loadError = currentLoaded?.error ?? null;
+
+  useEffect(() => {
+    if (!base64 || !Number.isFinite(targetPage) || targetPage <= 0) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      pdfRef.current?.goToPage(targetPage);
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [base64, targetPage]);
   const title = document?.title ?? "Reader";
   const subtitle = document
     ? readerSubtitle(document)
@@ -615,7 +632,7 @@ export default function ReaderScreen() {
               onPress={() => void handleExplain("normal")}
               style={[styles.selAction, styles.selPrimary]}
             >
-              <SparkleIcon color={colors.accentInk} size={15} />
+              <SparkleIcon color={colors.accentInk} size={14} />
               <Text style={styles.selPrimaryText}>Explain</Text>
             </Pressable>
             <Pressable
@@ -623,24 +640,34 @@ export default function ReaderScreen() {
               onPress={() => void handleAsk()}
               style={[styles.selAction, styles.selSecondary]}
             >
-              <WaveformIcon color={colors.ink} size={15} />
+              <WaveformIcon color={colors.ink} size={14} />
               <Text style={styles.selSecondaryText}>Ask</Text>
             </Pressable>
             <Pressable
-              accessibilityLabel="Copy quote"
+              accessibilityRole="button"
+              onPress={() => setSaveNoteOpen(true)}
+              style={[styles.selAction, styles.selNotes]}
+            >
+              <BookmarkIcon color={colors.accent} size={14} />
+              <Text style={styles.selNotesText}>Save to notes</Text>
+            </Pressable>
+          </View>
+          <View style={styles.selMore}>
+            <Pressable
               accessibilityRole="button"
               onPress={() => void Clipboard.setStringAsync(selection.text)}
-              style={styles.selIcon}
+              style={styles.selMoreButton}
             >
-              <CopyIcon color={colors.ink} />
+              <CopyIcon color={colors.muted} />
+              <Text style={styles.selMoreText}>Copy quote</Text>
             </Pressable>
             <Pressable
-              accessibilityLabel="Share quote"
               accessibilityRole="button"
               onPress={() => void Share.share({ message: selection.text })}
-              style={styles.selIcon}
+              style={styles.selMoreButton}
             >
-              <ShareIcon color={colors.ink} />
+              <ShareIcon color={colors.muted} />
+              <Text style={styles.selMoreText}>Share quote</Text>
             </Pressable>
           </View>
         </View>
@@ -838,6 +865,17 @@ export default function ReaderScreen() {
         title={title}
         visible={readerMenuOpen}
       />
+
+      {saveNoteOpen && selection && document ? (
+        <SaveNoteSheet
+          documentId={document.id}
+          documentTitle={document.title}
+          onClose={() => setSaveNoteOpen(false)}
+          page={selection.page || null}
+          paragraphIndex={selectionParagraphIndex(selection.text, paragraphs)}
+          passage={selection.text}
+        />
+      ) : null}
 
       {textSheetOpen ? (
         <View style={styles.sheet}>
@@ -1235,6 +1273,32 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiMedium,
     fontSize: 13,
     color: colors.ink,
+  },
+  selNotes: {
+    backgroundColor: colors.accentSoft,
+    borderColor: "rgba(255, 154, 98, 0.32)",
+    borderWidth: 1,
+  },
+  selNotesText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.accent,
+  },
+  selMore: {
+    flexDirection: "row",
+    gap: spacing.md,
+    paddingTop: 2,
+  },
+  selMoreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 2,
+  },
+  selMoreText: {
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.muted,
   },
   selIcon: {
     width: 44,
