@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
+import { VoiceButton } from "@/components/VoiceButton";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -440,6 +441,17 @@ export default function ReaderScreen() {
           </Pressable>
         </View>
       </View>
+      <VoiceButton
+        active={conversation.active}
+        onPress={() => {
+          if (conversation.active) {
+            closeAsk();
+          } else {
+            void handleAsk();
+          }
+        }}
+      />
+
       {isEpub && documentId ? (
         <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
       ) : isAudiobook ? (

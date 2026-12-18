@@ -23,6 +23,7 @@ import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
+import { VoiceButton } from "@/components/VoiceButton";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
 import { Screen } from "@/components/Screen";
@@ -1029,6 +1030,20 @@ function NarrationPlayer({
           </View>
         ) : null}
       </ScrollView>
+
+      <VoiceButton
+        active={conversation.active}
+        onPress={() => {
+          if (conversation.active) {
+            conversation.stop();
+            setAskSheetOpen(false);
+            return;
+          }
+
+          void conversation.start();
+          setAskSheetOpen(true);
+        }}
+      />
 
       {askSheetOpen ? (
         <AskSheet
