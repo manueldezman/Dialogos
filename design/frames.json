@@ -173,7 +173,7 @@
       "doopStatus": "Ready for review",
       "size": "390x844",
       "position": {
-        "x": 4880,
+        "x": 4894,
         "y": 0
       },
       "html": "frames/11-reader-contents.html",
@@ -198,23 +198,7 @@
       "notes": "Original audiobook audio with synced companion text, live word highlight, waveform, transport, Chapters and VoiceOrb."
     },
     {
-      "file": "13-preparation-batches",
-      "name": "Preparation \u2014 Batches",
-      "canvasFrameId": "XqMYW41zkG",
-      "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=XqMYW41zkG",
-      "doopStatus": "Ready for review",
-      "size": "390x844",
-      "position": {
-        "x": 5840,
-        "y": 0
-      },
-      "html": "frames/13-preparation-batches.html",
-      "screenshot": "screens/13-preparation-batches.png",
-      "screenshotPx": "780x1688 (2x)",
-      "notes": "Five-paragraph batches: Batch 1 ready, Batch 2 preparing 3/5, Batch 3 waiting, playback-wait rule."
-    },
-    {
-      "file": "14-notes",
+      "file": "13-notes",
       "name": "Notes",
       "canvasFrameId": "IXPUXzFMTC",
       "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=IXPUXzFMTC",
@@ -224,13 +208,13 @@
         "x": 6320,
         "y": 0
       },
-      "html": "frames/14-notes.html",
-      "screenshot": "screens/14-notes.png",
+      "html": "frames/13-notes.html",
+      "screenshot": "screens/13-notes.png",
       "screenshotPx": "780x1688 (2x)",
-      "notes": "Notes list: four research notes with point/document counts, latest quote, document tags, New note."
+      "notes": "Editorial notes index: featured latest note, quiet rows for the rest, point/document counts, New note."
     },
     {
-      "file": "15-note-detail",
+      "file": "14-note-detail",
       "name": "Note detail",
       "canvasFrameId": "Pl9NBWHrld",
       "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=Pl9NBWHrld",
@@ -240,13 +224,13 @@
         "x": 6800,
         "y": 0
       },
-      "html": "frames/15-note-detail.html",
-      "screenshot": "screens/15-note-detail.png",
+      "html": "frames/14-note-detail.html",
+      "screenshot": "screens/14-note-detail.png",
       "screenshotPx": "780x1688 (2x)",
-      "notes": "One note: sort by oldest/newest/document, saved points with source link, quote and separate personal comment."
+      "notes": "One note as a continuous list: sort tabs, source-linked quotes, separate ruled MY NOTE comments."
     },
     {
-      "file": "16-save-note",
+      "file": "15-save-note",
       "name": "Save to notes",
       "canvasFrameId": "S2BvMWAnzc",
       "canvasFrameUrl": "https://doop.design/c/Tui4bwIhIG?frame=S2BvMWAnzc",
@@ -256,10 +240,10 @@
         "x": 7280,
         "y": 0
       },
-      "html": "frames/16-save-note.html",
-      "screenshot": "screens/16-save-note.png",
+      "html": "frames/15-save-note.html",
+      "screenshot": "screens/15-save-note.png",
       "screenshotPx": "780x1688 (2x)",
-      "notes": "Save sheet from a selected passage: quote preview, choose or create a note, personal comment, Save to notes."
+      "notes": "Save sheet: selected passage on paper slip, note chips, separate personal comment, Save to notes."
     }
   ]
 }

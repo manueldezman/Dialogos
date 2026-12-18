@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:-180px;width:560px;height:480px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.05s}.d2{animation-delay:.12s}.d3{animation-delay:.19s}.d4{animation-delay:.26s}
+
+  .topbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 20px 0;height:50px}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .newbtn{
+    display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:var(--radius-full);border:none;
+    background:var(--color-accent);color:var(--color-accent-ink);font-family:var(--font-ui);font-size:12.5px;font-weight:600;letter-spacing:-.005em;cursor:pointer;
+  }
+  .newbtn svg{width:14px;height:14px}
+
+  .head{flex:none;padding:8px 20px 0}
+  .head-top{display:flex;align-items:center;justify-content:space-between}
+  .head .eyebrow{display:block;font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-muted)}
+  .head .count{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint)}
+  .head h1{margin-top:5px;font-family:var(--font-display);font-weight:var(--weight-light);font-size:40px;line-height:1;letter-spacing:var(--tracking-display);color:var(--color-ink)}
+  .head p{margin-top:8px;font-size:12.5px;line-height:1.45;color:var(--color-muted)}
+
+  .content{flex:1;min-height:0;padding:14px 20px 0;display:flex;flex-direction:column;position:relative;z-index:1}
+
+  /* ---------- featured latest note ---------- */
+  .featured{
+    position:relative;flex:none;border-radius:22px;padding:16px 17px 14px;cursor:pointer;overflow:hidden;
+    background:linear-gradient(155deg, color-mix(in srgb, var(--color-accent) 9%, var(--color-surface)) 0%, var(--color-surface) 58%);
+    border:1px solid color-mix(in srgb, var(--color-accent) 28%, var(--color-line));
+    box-shadow:0 22px 40px -30px rgba(0,0,0,.9);
+  }
+  .feat-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+  .feat-top .label{display:inline-flex;align-items:center;gap:6px;color:var(--color-accent)}
+  .feat-top .label::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--color-accent);box-shadow:0 0 10px color-mix(in srgb, var(--color-accent) 70%, transparent)}
+  .feat-top .when{color:var(--color-faint)}
+  .featured h2{margin-top:6px;font-family:var(--font-display);font-weight:var(--weight-regular);font-size:27px;line-height:1.08;letter-spacing:-.02em;color:var(--color-ink)}
+  .feat-quote{margin-top:10px;font-family:var(--font-display);font-size:16px;line-height:1.46;letter-spacing:.001em;color:color-mix(in srgb, var(--color-ink) 92%, transparent)}
+  .feat-quote .qm{color:var(--color-accent)}
+  .feat-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px}
+  .feat-meta{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-muted);display:flex;flex-direction:column;gap:4px}
+  .feat-meta .docs{color:var(--color-faint);font-size:8px}
+  .openbtn{
+    width:34px;height:34px;border-radius:50%;flex:none;border:1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-line));
+    background:color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));color:var(--color-accent);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .openbtn svg{width:15px;height:15px}
+
+  /* ---------- more notes: quiet rows ---------- */
+  .section{display:flex;align-items:center;gap:10px;margin-top:16px;flex:none}
+  .section span{font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:var(--color-muted);white-space:nowrap}
+  .section::after{content:"";flex:1;height:1px;background:var(--color-line)}
+
+  .more{flex:none;display:flex;flex-direction:column}
+  .nrow{
+    display:flex;align-items:center;gap:12px;padding:11px 0 10px;text-decoration:none;color:inherit;
+    border-bottom:1px solid var(--color-line);
+  }
+  .nrow:last-child{border-bottom:none}
+  .nrow-main{flex:1;min-width:0}
+  .nrow-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .nrow h3{font-family:var(--font-display);font-weight:var(--weight-regular);font-size:21px;line-height:1.12;letter-spacing:-.018em;color:var(--color-ink);white-space:nowrap}
+  .nrow .when{flex:none;font-family:var(--font-mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+  .nrow-quote{margin-top:4px;font-family:var(--font-display);font-size:12.6px;line-height:1.4;color:color-mix(in srgb, var(--color-ink) 72%, transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nrow-meta{margin-top:5px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-family:var(--font-mono);font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+  .nrow-meta .pts{color:var(--color-muted);white-space:nowrap}
+  .nrow-meta .docs{color:var(--color-faint);white-space:nowrap}
+  .nrow .chev{width:14px;height:14px;flex:none;color:var(--color-faint)}
+
+  .footnote{margin-top:auto;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint);flex:none}
+  .footnote svg{width:11px;height:11px}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="nzlawn"></doop-use></div>
+
+    <div class="topbar rise">
+      <button class="ab-btn" type="button" aria-label="Back to library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+      </button>
+      <button class="newbtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
+        New note
+      </button>
+    </div>
+
+    <header class="head rise d1">
+      <div class="head-top">
+        <span class="eyebrow">All notes</span>
+        <span class="count">4 notes · 12 points</span>
+      </div>
+      <h1>Notes</h1>
+      <p>Passages you kept, with your thoughts beside them.</p>
+    </header>
+
+    <main class="content">
+      <article class="featured rise d2" aria-label="Latest note: Attention and solitude">
+        <div class="feat-top">
+          <span class="label">Latest note</span>
+          <span class="when">Today</span>
+        </div>
+        <h2>Attention &amp; solitude</h2>
+        <p class="feat-quote"><span class="qm">“</span>By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness.”</p>
+        <div class="feat-foot">
+          <div class="feat-meta">
+            <span>3 points · 2 documents</span>
+            <span class="docs">Meditations · Deep Work</span>
+          </div>
+          <span class="openbtn" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </div>
+      </article>
+
+      <div class="section rise d3"><span>More notes</span></div>
+
+      <div class="more rise d3">
+        <a class="nrow" href="#note-cave">
+          <div class="nrow-main">
+            <div class="nrow-top">
+              <h3>The cave and the light</h3>
+              <span class="when">Dec 12</span>
+            </div>
+            <p class="nrow-quote">“The prison-house is the world of sight…”</p>
+            <div class="nrow-meta">
+              <span class="pts">4 points · 2 documents</span>
+              <span class="docs">The Republic · Meditations</span>
+            </div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </a>
+
+        <a class="nrow" href="#note-strategy">
+          <div class="nrow-main">
+            <div class="nrow-top">
+              <h3>Strategy &amp; restraint</h3>
+              <span class="when">Dec 8</span>
+            </div>
+            <p class="nrow-quote">“To secure ourselves against defeat…”</p>
+            <div class="nrow-meta">
+              <span class="pts">2 points · 1 document</span>
+              <span class="docs">The Art of War</span>
+            </div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </a>
+
+        <a class="nrow" href="#note-time">
+          <div class="nrow-main">
+            <div class="nrow-top">
+              <h3>On time &amp; mortality</h3>
+              <span class="when">Dec 3</span>
+            </div>
+            <p class="nrow-quote">“It is not that we have a short time to live…”</p>
+            <div class="nrow-meta">
+              <span class="pts">3 points · 2 documents</span>
+              <span class="docs">On the Shortness of Life · Meditations</span>
+            </div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+        </a>
+      </div>
+    </main>
+
+    <div class="footnote rise d4">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+      Saved on this phone only
+    </div>
+    <div class="home-ind"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="stylesheet" data-doop-webfonts href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&amp;display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:390px;height:844px;overflow:hidden}
+  body{
+    position:relative;background:var(--color-ground);color:var(--color-ink);
+    font-family:var(--font-ui);-webkit-font-smoothing:antialiased;
+  }
+  .ambient{
+    position:absolute;left:50%;top:-180px;width:560px;height:470px;transform:translateX(-50%);
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 72%);
+    pointer-events:none;
+  }
+  .screen{position:relative;display:flex;flex-direction:column;height:844px;width:390px}
+  .status{flex:none}
+
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .rise{animation:rise .8s cubic-bezier(.32,.72,0,1) both}
+  .d1{animation-delay:.06s}.d2{animation-delay:.13s}.d3{animation-delay:.2s}
+
+  .appbar{flex:none;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;position:relative;z-index:6}
+  .ab-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .ab-btn svg{width:16px;height:16px}
+  .ab-title{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .ab-title .eyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-ink);font-weight:500}
+  .ab-title .sub{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-faint)}
+
+  .head{flex:none;padding:4px 20px 0}
+  .head h1{font-family:var(--font-display);font-weight:var(--weight-light);font-size:34px;line-height:1.05;letter-spacing:-.025em;color:var(--color-ink)}
+  .head .meta{margin-top:7px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .head .meta .dot{width:3px;height:3px;border-radius:50%;background:var(--color-faint)}
+  .head .meta .when{color:var(--color-faint)}
+
+  .sortrow{flex:none;display:flex;align-items:stretch;gap:18px;margin:13px 20px 0;height:36px;border-bottom:1px solid var(--color-line)}
+  .sortlab{display:flex;align-items:center;font-family:var(--font-mono);font-size:8.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--color-faint);padding-bottom:2px}
+  .sortbtn{
+    position:relative;height:36px;padding:0 1px;border:none;background:none;cursor:pointer;
+    font-family:var(--font-ui);font-size:11.5px;font-weight:500;letter-spacing:.005em;color:var(--color-muted);
+    display:inline-flex;align-items:center;
+  }
+  .sortbtn.act{color:var(--color-accent)}
+  .sortbtn.act::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--color-accent)}
+
+  .points{flex:1;min-height:0;padding:0 20px;overflow:hidden}
+  .point{padding:14px 0 13px;border-bottom:1px solid var(--color-line)}
+  .point:last-child{border-bottom:none}
+
+  .pt-src{display:flex;align-items:center;gap:9px}
+  .tile{
+    width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+    border:1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-line));
+    font-family:var(--font-display);font-size:13.5px;font-weight:500;line-height:1;color:var(--color-accent);padding-bottom:1px;
+  }
+  .pt-doc{flex:1;min-width:0}
+  .pt-doc .doc{font-size:12.5px;font-weight:500;letter-spacing:-.005em;line-height:1.25;color:var(--color-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt-doc .loc{margin-top:2px;font-family:var(--font-mono);font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt-actions{display:flex;align-items:center;gap:4px;flex:none}
+  .src-btn{
+    width:30px;height:30px;border-radius:50%;border:1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
+    background:color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));color:var(--color-accent);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .src-btn svg{width:13px;height:13px}
+  .more-btn{width:28px;height:30px;border:none;background:none;color:var(--color-faint);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .more-btn svg{width:15px;height:15px}
+
+  .pt-quote{margin-top:9px;font-family:var(--font-display);font-size:16px;line-height:1.46;letter-spacing:.001em;color:color-mix(in srgb, var(--color-ink) 94%, transparent)}
+  .pt-quote .qm{color:var(--color-accent)}
+
+  .pt-comment{margin-top:9px;padding-left:11px;border-left:2px solid color-mix(in srgb, var(--color-accent) 46%, transparent)}
+  .cm-label{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:8px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--color-muted)}
+  .cm-label::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--color-accent)}
+  .cm-body{margin-top:3px;font-family:var(--font-ui);font-size:12.3px;line-height:1.48;letter-spacing:.001em;color:color-mix(in srgb, var(--color-ink) 84%, transparent)}
+
+  .footnote{flex:none;margin-top:auto;padding:10px 20px 18px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--color-faint)}
+  .footnote svg{width:11px;height:11px}
+  .home-ind{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:120px;height:4px;border-radius:var(--radius-full);background:var(--color-faint);opacity:.45}
+</style>
+</head>
+<body>
+  <div class="ambient"></div>
+  <div class="screen">
+    <div class="status"><doop-use component="StatusBar" id="x7r6mx"></doop-use></div>
+
+    <header class="appbar rise">
+      <button class="ab-btn" type="button" aria-label="Back to notes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+      </button>
+      <div class="ab-title">
+        <span class="eyebrow">Note</span>
+        <span class="sub">Saved points</span>
+      </div>
+      <button class="ab-btn" type="button" aria-label="Rename, edit or delete note">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+      </button>
+    </header>
+
+    <div class="head rise d1">
+      <h1>Attention &amp; solitude</h1>
+      <div class="meta">
+        <span>3 points</span><span class="dot"></span>
+        <span>2 documents</span><span class="dot"></span>
+        <span class="when">Updated today</span>
+      </div>
+    </div>
+
+    <div class="sortrow rise d1" role="tablist" aria-label="Sort saved points">
+      <span class="sortlab">Order</span>
+      <button class="sortbtn act" type="button" role="tab" aria-selected="true">Oldest first</button>
+      <button class="sortbtn" type="button" role="tab" aria-selected="false">Newest</button>
+      <button class="sortbtn" type="button" role="tab" aria-selected="false">By document</button>
+    </div>
+
+    <main class="points rise d2">
+      <article class="point">
+        <div class="pt-src">
+          <span class="tile" aria-hidden="true">M</span>
+          <div class="pt-doc">
+            <div class="doc">Meditations</div>
+            <div class="loc">Marcus Aurelius · Book IV · p. 34</div>
+          </div>
+          <div class="pt-actions">
+            <button class="src-btn" type="button" aria-label="Open Meditations at page 34">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </button>
+            <button class="more-btn" type="button" aria-label="Edit or delete this point">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="pt-quote"><span class="qm">“</span>By tranquillity I understand a decent orderly disposition and carriage, free from all confusion and tumultuousness.”</p>
+        <div class="pt-comment">
+          <div class="cm-label">My note</div>
+          <p class="cm-body">Tranquility is a discipline of ordering the mind, not a retreat from the world.</p>
+        </div>
+      </article>
+
+      <article class="point">
+        <div class="pt-src">
+          <span class="tile" aria-hidden="true">D</span>
+          <div class="pt-doc">
+            <div class="doc">Deep Work</div>
+            <div class="loc">Cal Newport · p. 112</div>
+          </div>
+          <div class="pt-actions">
+            <button class="src-btn" type="button" aria-label="Open Deep Work at page 112">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </button>
+            <button class="more-btn" type="button" aria-label="Edit or delete this point">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="pt-quote"><span class="qm">“</span>Clarity about what matters provides clarity about what does not.”</p>
+        <div class="pt-comment">
+          <div class="cm-label">My note</div>
+          <p class="cm-body">Same move as Marcus: decide what deserves attention before the day decides for you.</p>
+        </div>
+      </article>
+
+      <article class="point">
+        <div class="pt-src">
+          <span class="tile" aria-hidden="true">M</span>
+          <div class="pt-doc">
+            <div class="doc">Meditations</div>
+            <div class="loc">Marcus Aurelius · Book IV · p. 35</div>
+          </div>
+          <div class="pt-actions">
+            <button class="src-btn" type="button" aria-label="Open Meditations at page 35">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </button>
+            <button class="more-btn" type="button" aria-label="Edit or delete this point">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="pt-quote"><span class="qm">“</span>At what time soever thou wilt, it is in thy power to retire into thyself, and to be at rest, and free from all businesses.”</p>
+        <div class="pt-comment">
+          <div class="cm-label">My note</div>
+          <p class="cm-body">A retreat you can take anywhere — no country village required.</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="footnote rise d3">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      Open a source at the exact passage
+    </div>
+    <div class="home-ind"></div>
+  </div>
+</body>
+</html>
