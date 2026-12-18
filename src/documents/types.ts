@@ -1,4 +1,4 @@
-export type DocumentKind = "pdf" | "epub" | "audiobook";
+export type DocumentKind = "pdf" | "epub" | "html" | "text" | "audiobook";
 
 export type StoredChapter = {
   title: string;

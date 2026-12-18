@@ -7,7 +7,13 @@ import type {
 } from "@/documents/types";
 
 const STORAGE_KEY = "@dialogos/documents";
-const DOCUMENT_KINDS: DocumentKind[] = ["pdf", "epub", "audiobook"];
+const DOCUMENT_KINDS: DocumentKind[] = [
+  "pdf",
+  "epub",
+  "html",
+  "text",
+  "audiobook",
+];
 const DOCUMENT_STATUSES: DocumentStatus[] = [
   "extracting",
   "markdown_ready",

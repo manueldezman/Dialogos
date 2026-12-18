@@ -41,6 +41,14 @@ function kindLabel(kind: DocumentKind) {
     return "EPUB";
   }
 
+  if (kind === "html") {
+    return "HTML";
+  }
+
+  if (kind === "text") {
+    return "TXT";
+  }
+
   if (kind === "audiobook") {
     return "M4B";
   }

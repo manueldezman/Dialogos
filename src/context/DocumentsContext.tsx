@@ -30,17 +30,17 @@ import {
   readSourcePdfBase64,
   SOURCE_AUDIOBOOK_NAME,
   SOURCE_EPUB_NAME,
+  SOURCE_HTML_NAME,
+  SOURCE_TEXT_NAME,
   sourceFile,
   writeAndConfirmMarkdown,
 } from "@/documents/files";
-import {
-  detectDocumentKind,
-  isSupportedDocument,
-} from "@/documents/kinds";
+import { detectDocumentKind, isSupportedDocument } from "@/documents/kinds";
 import { readAudiobookChapters } from "@/audiobook/mp4Chapters";
 import { transcribeAudiobook } from "@/audiobook/transcription";
 import { saveTranscript } from "@/audiobook/transcriptStore";
 import { importEpub } from "@/ebook/epub";
+import { htmlToMarkdown } from "@/ebook/htmlToMarkdown";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
@@ -551,6 +551,49 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             title,
             start: 0,
           })),
+          companionDocumentId: null,
+          errorMessage: null,
+        };
+
+        await commitDocuments([document, ...documentsRef.current]);
+        refreshStorage(documentsRef.current);
+        createdDocumentId = null;
+        return "started";
+      }
+
+      if (kind === "html" || kind === "text") {
+        const source = await copyFileToDocument(
+          documentId,
+          asset.uri,
+          kind === "html" ? SOURCE_HTML_NAME : SOURCE_TEXT_NAME,
+        );
+        const raw = await source.text();
+        const markdown = kind === "html" ? htmlToMarkdown(raw) : raw;
+
+        if (!markdown.trim()) {
+          throw new Error("Dialogos found no readable text in this file.");
+        }
+
+        const markdownBytes = await writeAndConfirmMarkdown(
+          documentId,
+          markdown,
+        );
+        const document: StoredDocument = {
+          id: documentId,
+          kind,
+          title: chooseDocumentTitle(null, fileName),
+          fileName,
+          status: "markdown_ready",
+          createdAt: now,
+          updatedAt: now,
+          lastOpenedAt: null,
+          pageCount: null,
+          wordCount: countMarkdownWords(markdown),
+          ocrPageCount: null,
+          markdownBytes,
+          audioParagraphCount: null,
+          audioParagraphsReady: null,
+          chapters: null,
           companionDocumentId: null,
           errorMessage: null,
         };

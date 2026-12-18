@@ -36,7 +36,12 @@ import {
 import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
+import {
+  readMarkdown,
+  readSourcePdfBase64,
+  sourceFile,
+  SOURCE_HTML_NAME,
+} from "@/documents/files";
 import type { StoredDocument } from "@/documents/types";
 import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
 import { epubReaderFile } from "@/ebook/epub";
@@ -142,6 +147,8 @@ export default function ReaderScreen() {
     : undefined;
   const readyToRead = Boolean(document) && document?.status !== "extracting";
   const isEpub = document?.kind === "epub";
+  const isHtml = document?.kind === "html";
+  const isText = document?.kind === "text";
   const isAudiobook = document?.kind === "audiobook";
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
@@ -166,7 +173,14 @@ export default function ReaderScreen() {
   useEffect(() => {
     let active = true;
 
-    if (!documentId || !readyToRead || isEpub || isAudiobook) {
+    if (
+      !documentId ||
+      !readyToRead ||
+      isEpub ||
+      isHtml ||
+      isText ||
+      isAudiobook
+    ) {
       return () => {
         active = false;
       };
@@ -194,7 +208,7 @@ export default function ReaderScreen() {
     return () => {
       active = false;
     };
-  }, [documentId, isAudiobook, isEpub, readyToRead]);
+  }, [documentId, isAudiobook, isEpub, isHtml, isText, readyToRead]);
 
   useEffect(() => {
     let active = true;
@@ -413,7 +427,7 @@ export default function ReaderScreen() {
           </Text>
         </View>
         <View style={styles.abRight}>
-          {isEpub ? null : (
+          {document?.kind === "pdf" ? (
             <Pressable
               accessibilityLabel={
                 bookmarkPage !== null ? "Bookmarked" : "Bookmark this page"
@@ -430,7 +444,7 @@ export default function ReaderScreen() {
                 filled={bookmarkPage !== null}
               />
             </Pressable>
-          )}
+          ) : null}
           <Pressable
             accessibilityLabel="Reader options"
             accessibilityRole="button"
@@ -454,6 +468,22 @@ export default function ReaderScreen() {
 
       {isEpub && documentId ? (
         <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
+      ) : isHtml && documentId ? (
+        <EpubViewer
+          ref={epubRef}
+          uri={sourceFile(documentId, SOURCE_HTML_NAME).uri}
+        />
+      ) : isText ? (
+        <ScrollView
+          contentContainerStyle={styles.textContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {paragraphs.map((paragraph) => (
+            <Text key={paragraph.index} style={styles.textParagraph}>
+              {paragraph.text}
+            </Text>
+          ))}
+        </ScrollView>
       ) : isAudiobook ? (
         <View style={styles.messageContent}>
           <Card>
@@ -980,6 +1010,17 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 21,
     color: colors.muted,
+  },
+  textContent: {
+    paddingHorizontal: spacing.md2,
+    paddingBottom: spacing.xl,
+    gap: spacing.md,
+  },
+  textParagraph: {
+    fontFamily: fonts.display,
+    fontSize: 16,
+    lineHeight: 26,
+    color: colors.ink,
   },
   link: {
     marginTop: spacing.md,

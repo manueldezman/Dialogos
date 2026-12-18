@@ -32,6 +32,14 @@ function kindLabel(document: StoredDocument) {
     return "EPUB";
   }
 
+  if (document.kind === "html") {
+    return "HTML";
+  }
+
+  if (document.kind === "text") {
+    return "TXT";
+  }
+
   if (document.kind === "audiobook") {
     return "M4B";
   }

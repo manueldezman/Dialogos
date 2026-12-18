@@ -13,14 +13,12 @@ const DOCUMENTS_DIRECTORY = "documents";
 const SOURCE_PDF_NAME = "source.pdf";
 export const SOURCE_EPUB_NAME = "source.epub";
 export const SOURCE_AUDIOBOOK_NAME = "source.m4b";
+export const SOURCE_HTML_NAME = "source.html";
+export const SOURCE_TEXT_NAME = "source.txt";
 const MARKDOWN_NAME = "document.md";
 
 export function documentsDirectory() {
-  return new Directory(
-    Paths.document,
-    DIALOGOS_DIRECTORY,
-    DOCUMENTS_DIRECTORY,
-  );
+  return new Directory(Paths.document, DIALOGOS_DIRECTORY, DOCUMENTS_DIRECTORY);
 }
 
 export function availableStorageBytes() {
@@ -74,17 +72,10 @@ export function markdownFile(documentId: string) {
 }
 
 export function hasSourcePdf(documentId: string) {
-  return new File(
-    documentsDirectory(),
-    documentId,
-    SOURCE_PDF_NAME,
-  ).exists;
+  return new File(documentsDirectory(), documentId, SOURCE_PDF_NAME).exists;
 }
 
-export async function copyPdfToDocument(
-  documentId: string,
-  pickedUri: string,
-) {
+export async function copyPdfToDocument(documentId: string, pickedUri: string) {
   const destination = sourcePdfFile(documentId);
   const pickedFile = new File(pickedUri);
 
@@ -118,9 +109,7 @@ export async function copyFileToDocument(
   try {
     await pickedFile.copy(destination, { overwrite: true });
   } catch {
-    throw new Error(
-      "Dialogos cannot read the selected file. Select it again.",
-    );
+    throw new Error("Dialogos cannot read the selected file. Select it again.");
   }
 
   if (!destination.exists || destination.size <= 0) {
