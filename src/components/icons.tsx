@@ -295,3 +295,20 @@ export function CheckIcon({ color, size = 13 }: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function KeyboardIcon({ color, size = 18 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.7}>
+      <Rect x="3.5" y="7" width="17" height="10" rx="2" />
+      <Path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M7.5 14h9" />
+    </StrokeIcon>
+  );
+}
+
+export function CloseIcon({ color, size = 18 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.8}>
+      <Path d="m6 6 12 12M18 6 6 18" />
+    </StrokeIcon>
+  );
+}

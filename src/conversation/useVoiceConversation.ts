@@ -70,6 +70,7 @@ export type VoiceConversation = {
   start: () => Promise<void>;
   stop: () => void;
   toggleMute: () => void;
+  interrupt: () => void;
   sendText: (text: string) => void;
   sendMicAudio: (bytes: Uint8Array) => void;
   reportMicError: (message: string) => void;
@@ -138,6 +139,11 @@ export function useVoiceConversation(
     const next = !mutedRef.current;
     mutedRef.current = next;
     setMuted(next);
+  }, []);
+
+  const interrupt = useCallback(() => {
+    optionsRef.current.audioEngineRef.current?.stop();
+    agentSpeakingRef.current = false;
   }, []);
 
   const sendText = useCallback((text: string) => {
@@ -405,6 +411,7 @@ export function useVoiceConversation(
     start,
     stop,
     toggleMute,
+    interrupt,
     sendText,
     sendMicAudio,
     reportMicError: fail,

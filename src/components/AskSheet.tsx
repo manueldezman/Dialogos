@@ -1,6 +1,6 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,19 +8,17 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
-import { Waveform } from "@/components/Waveform";
-import {
-  ChevronDownIcon,
-  WaveformIcon,
-} from "@/components/icons";
+import { CloseIcon, KeyboardIcon } from "@/components/icons";
 import type { VoiceConversation } from "@/conversation/useVoiceConversation";
 import { useNow } from "@/hooks/useNow";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { colors, fonts, spacing } from "@/theme";
 
 type AskSheetProps = {
   quote: string | null;
   pageLabel?: string | null;
+  documentTitle?: string;
   conversation: VoiceConversation;
   onMinimize: () => void;
   onEnd: () => void;
@@ -34,9 +32,80 @@ function formatTimer(milliseconds: number) {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+function DotMatrix({ active }: { active: boolean }) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const dots = useMemo(() => {
+    const list: { x: number; y: number; radius: number; opacity: number }[] =
+      [];
+
+    for (let y = -9; y <= 9; y += 1) {
+      for (let x = -9; x <= 9; x += 1) {
+        const distance = Math.sqrt(x * x + y * y);
+
+        if (distance > 9.4) {
+          continue;
+        }
+
+        const falloff = 1 - distance / 9.4;
+        list.push({
+          x,
+          y,
+          radius: 0.1 + falloff * 0.26,
+          opacity: 0.22 + falloff * 0.72,
+        });
+      }
+    }
+
+    return list;
+  }, []);
+
+  useEffect(() => {
+    if (!active) {
+      scale.setValue(1);
+      return;
+    }
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, {
+          toValue: 1.07,
+          duration: 720,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 0.96,
+          duration: 720,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+
+    return () => loop.stop();
+  }, [active, scale]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Svg width={300} height={300} viewBox="-10 -10 20 20">
+        {dots.map((dot, index) => (
+          <Circle
+            key={index}
+            cx={dot.x}
+            cy={dot.y}
+            r={dot.radius}
+            fill={colors.accent}
+            opacity={dot.opacity}
+          />
+        ))}
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function AskSheet({
   quote,
   pageLabel,
+  documentTitle,
   conversation,
   onMinimize,
   onEnd,
@@ -47,6 +116,16 @@ export function AskSheet({
   const elapsed = conversation.startedAt
     ? Math.max(0, now - conversation.startedAt)
     : 0;
+  const userMessages = conversation.messages.filter(
+    (message) => message.role === "user",
+  );
+  const agentMessages = conversation.messages.filter(
+    (message) => message.role === "agent",
+  );
+  const lastUser = userMessages[userMessages.length - 1]?.text ?? quote ?? "";
+  const lastAgent = agentMessages[agentMessages.length - 1]?.text ?? "";
+  const speaking =
+    conversation.status === "listening" && conversation.phase === "speaking";
 
   function sendTyped() {
     const text = draft.trim();
@@ -61,248 +140,141 @@ export function AskSheet({
   }
 
   return (
-    <View style={styles.sheet}>
-      <LinearGradient
-        colors={["rgba(255, 154, 98, 0.06)", "rgba(255, 154, 98, 0)"]}
-        end={{ x: 0.5, y: 1 }}
-        pointerEvents="none"
-        start={{ x: 0.5, y: 0 }}
-        style={styles.wash}
-      />
-      <View style={styles.header}>
-        <View style={styles.tile}>
-          <WaveformIcon color={colors.accent} size={18} />
-        </View>
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow}>Ask · voice</Text>
-          <Text style={styles.title}>Talking it through</Text>
-        </View>
+    <View style={styles.overlay}>
+      <View style={styles.topRow}>
+        <Text style={styles.topLabel}>
+          Ask{documentTitle ? ` · ${documentTitle}` : ""}
+        </Text>
         <View style={styles.timer}>
           <View style={styles.timerDot} />
           <Text style={styles.timerText}>{formatTimer(elapsed)}</Text>
         </View>
-        <Pressable
-          accessibilityLabel="Minimize voice conversation"
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onMinimize}
-          style={styles.minimize}
-        >
-          <ChevronDownIcon color={colors.muted} size={15} />
-        </Pressable>
       </View>
 
-      {quote ? (
-        <View style={styles.quoteStrip}>
-          <Text numberOfLines={1} style={styles.quoteText}>
-            “{quote}”
-          </Text>
-          {pageLabel ? (
-            <Text style={styles.quotePage}>{pageLabel}</Text>
-          ) : null}
-        </View>
+      {lastUser ? (
+        <Text numberOfLines={4} style={styles.userQuote}>
+          “{lastUser}”
+        </Text>
       ) : null}
 
-      <ScrollView
-        contentContainerStyle={styles.messages}
-        showsVerticalScrollIndicator={false}
-        style={styles.messageScroll}
-      >
-        {conversation.messages.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Start speaking. Your question and the reply appear here.
+      <View style={styles.visualizer}>
+        <DotMatrix active={speaking} />
+      </View>
+
+      <View style={styles.bottom}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          style={styles.agentScroll}
+        >
+          <Text style={styles.agentText}>
+            {lastAgent ||
+              (conversation.status === "connecting"
+                ? "Connecting to Dialogos"
+                : conversation.status === "error"
+                  ? (conversation.error ?? "The voice conversation failed.")
+                  : "Listening for your question")}
           </Text>
-        ) : (
-          conversation.messages.map((message, index) =>
-            message.role === "user" ? (
-              <View key={index} style={styles.userBubble}>
-                <Text style={styles.userText}>{message.text}</Text>
-              </View>
-            ) : (
-              <View key={index} style={styles.agentMessage}>
-                <View style={styles.agentLabel}>
-                  <View style={styles.miniWave}>
-                    {[10, 16, 12, 6].map((height, bar) => (
-                      <View
-                        key={bar}
-                        style={[
-                          styles.miniBar,
-                          { height, opacity: 0.6 + bar * 0.1 },
-                        ]}
-                      />
-                    ))}
-                  </View>
-                  <Text style={styles.agentName}>Dialogos</Text>
-                </View>
-                <Text style={styles.agentText}>{message.text}</Text>
-              </View>
-            ),
-          )
-        )}
-      </ScrollView>
+        </ScrollView>
 
-      {conversation.status === "listening" ? (
-        <View style={styles.live}>
-          <View style={styles.liveWave}>
-            <Waveform percent={100} />
-          </View>
-          <Text style={styles.liveText}>
-            {conversation.phase === "speaking"
-              ? "Dialogos is speaking"
-              : conversation.phase === "thinking"
-                ? "Dialogos is thinking"
-                : "Listening for your question"}
-          </Text>
-        </View>
-      ) : conversation.status === "connecting" ? (
-        <Text style={styles.liveText}>Connecting to the voice agent</Text>
-      ) : conversation.status === "error" && conversation.error ? (
-        <Text style={styles.errorText}>{conversation.error}</Text>
-      ) : null}
-
-      {typeOpen ? (
-        <View style={styles.typeRow}>
-          <TextInput
-            autoFocus
-            onChangeText={setDraft}
-            onSubmitEditing={sendTyped}
-            placeholder="Type your question"
-            placeholderTextColor={colors.faint}
-            returnKeyType="send"
-            selectionColor={colors.accent}
-            style={styles.typeInput}
-            value={draft}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={sendTyped}
-            style={styles.sendButton}
-          >
-            <Text style={styles.sendText}>Send</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <View style={styles.controls}>
-        <View style={styles.control}>
-          <Pressable
-            accessibilityLabel={
-              conversation.muted ? "Unmute microphone" : "Mute microphone"
-            }
-            accessibilityRole="button"
-            onPress={conversation.toggleMute}
-            style={[
-              styles.roundControl,
-              conversation.muted ? styles.roundControlOn : null,
-            ]}
-          >
-            <WaveformIcon
-              color={conversation.muted ? colors.accentInk : colors.ink}
-              size={18}
+        {typeOpen ? (
+          <View style={styles.typeRow}>
+            <TextInput
+              autoFocus
+              onChangeText={setDraft}
+              onSubmitEditing={sendTyped}
+              placeholder="Type your question"
+              placeholderTextColor={colors.faint}
+              returnKeyType="send"
+              selectionColor={colors.accent}
+              style={styles.typeInput}
+              value={draft}
             />
-          </Pressable>
-          <Text style={styles.controlLabel}>
-            {conversation.muted ? "Unmute" : "Mute"}
-          </Text>
-        </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={sendTyped}
+              style={styles.sendButton}
+            >
+              <Text style={styles.sendText}>Send</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-        <View style={styles.control}>
-          <Pressable
-            accessibilityLabel="End voice conversation"
-            accessibilityRole="button"
-            onPress={onEnd}
-            style={styles.endControl}
-          >
-            <View style={styles.stopSquare} />
-          </Pressable>
-          <Text style={styles.controlLabel}>End</Text>
-        </View>
-
-        <View style={styles.control}>
+        <View style={styles.controls}>
           <Pressable
             accessibilityLabel="Type instead"
             accessibilityRole="button"
             onPress={() => setTypeOpen((open) => !open)}
-            style={styles.roundControl}
+            style={styles.circleButton}
           >
-            <Text style={styles.typeGlyph}>Aa</Text>
+            <KeyboardIcon color={colors.ink} />
           </Pressable>
-          <Text style={styles.controlLabel}>Type</Text>
+
+          <Pressable
+            accessibilityLabel="Interrupt"
+            accessibilityRole="button"
+            onPress={conversation.interrupt}
+            style={styles.interruptPill}
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((dot) => (
+              <View key={dot} style={styles.pillDot} />
+            ))}
+          </Pressable>
+
+          <Pressable
+            accessibilityLabel="End voice conversation"
+            accessibilityRole="button"
+            onPress={onEnd}
+            style={styles.circleButton}
+          >
+            <CloseIcon color={colors.ink} />
+          </Pressable>
         </View>
+
+        <Text style={styles.interruptLabel}>Tap to interrupt</Text>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={onMinimize}
+          style={styles.minimizeRow}
+        >
+          <Text style={styles.minimizeText}>
+            Minimize{pageLabel ? ` · ${pageLabel}` : ""}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: "82%",
-    gap: spacing.sm2,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    backgroundColor: colors.surface,
-    paddingTop: spacing.md2,
-    paddingHorizontal: spacing.md2,
-    paddingBottom: spacing.lg,
-    overflow: "hidden",
-    shadowColor: "#000000",
-    shadowOpacity: 0.5,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: -10 },
-    elevation: 16,
-  },
-  wash: {
+  overlay: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    height: 150,
+    bottom: 0,
+    zIndex: 30,
+    backgroundColor: colors.background,
+    paddingTop: spacing.md2,
+    paddingHorizontal: spacing.md2,
+    paddingBottom: spacing.md,
   },
-  header: {
+  topRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    justifyContent: "space-between",
   },
-  tile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.accentSoft,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  eyebrow: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 9,
+  topLabel: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
     letterSpacing: 1.2,
     textTransform: "uppercase",
-    color: colors.accent,
-  },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 23,
-    lineHeight: 27,
-    color: colors.ink,
+    color: colors.muted,
   },
   timer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 24,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: colors.raised,
   },
   timerDot: {
     width: 5,
@@ -311,121 +283,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   timerText: {
-    fontFamily: fonts.mono,
-    fontSize: 10,
-    color: colors.accent,
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.ink,
   },
-  minimize: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  userQuote: {
+    marginTop: spacing.lg,
+    fontFamily: fonts.displayItalic,
+    fontSize: 21,
+    lineHeight: 28,
+    color: colors.muted,
+  },
+  visualizer: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.raised,
   },
-  quoteStrip: {
-    flexDirection: "row",
-    alignItems: "center",
+  bottom: {
     gap: spacing.sm,
-    borderLeftColor: colors.accent,
-    borderLeftWidth: 2,
-    borderRadius: 8,
-    backgroundColor: colors.raised,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
   },
-  quoteText: {
-    flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 12.5,
-    fontStyle: "italic",
-    color: colors.muted,
-  },
-  quotePage: {
-    fontFamily: fonts.mono,
-    fontSize: 9,
-    color: colors.faint,
-  },
-  messageScroll: {
-    maxHeight: 210,
-  },
-  messages: {
-    gap: 10,
-    paddingVertical: 2,
-  },
-  emptyText: {
-    fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-  userBubble: {
-    alignSelf: "flex-end",
-    maxWidth: "85%",
-    borderRadius: 16,
-    borderBottomRightRadius: 5,
-    backgroundColor: colors.raised,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  userText: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.ink,
-  },
-  agentMessage: {
-    alignSelf: "flex-start",
-    maxWidth: "92%",
-    gap: 4,
-  },
-  agentLabel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  miniWave: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    height: 18,
-  },
-  miniBar: {
-    width: 2,
-    borderRadius: 2,
-    backgroundColor: colors.accent,
-  },
-  agentName: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 8.5,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: colors.accent,
+  agentScroll: {
+    maxHeight: 170,
   },
   agentText: {
-    fontFamily: fonts.display,
-    fontSize: 14.5,
-    lineHeight: 22,
+    fontFamily: fonts.uiSemibold,
+    fontSize: 27,
+    lineHeight: 34,
+    letterSpacing: -0.6,
     color: colors.ink,
-  },
-  live: {
-    gap: 5,
-  },
-  liveWave: {
-    height: 40,
-  },
-  liveText: {
-    fontFamily: fonts.mono,
-    fontSize: 10,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  errorText: {
-    fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: colors.danger,
   },
   typeRow: {
     flexDirection: "row",
@@ -435,7 +320,7 @@ const styles = StyleSheet.create({
   typeInput: {
     flex: 1,
     height: 42,
-    borderRadius: radii.sm,
+    borderRadius: 10,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.raised,
@@ -457,58 +342,52 @@ const styles = StyleSheet.create({
     color: colors.accentInk,
   },
   controls: {
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
     flexDirection: "row",
-    justifyContent: "center",
-    gap: 24,
-  },
-  control: {
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  roundControl: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  circleButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.raised,
-    borderColor: colors.line,
-    borderWidth: 1,
   },
-  roundControlOn: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  endControl: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+  interruptPill: {
+    flex: 1,
+    maxWidth: 236,
+    height: 56,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
+    borderRadius: 999,
     backgroundColor: colors.accent,
-    shadowColor: colors.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
   },
-  stopSquare: {
-    width: 14,
-    height: 14,
+  pillDot: {
+    width: 6,
+    height: 6,
     borderRadius: 3,
     backgroundColor: colors.accentInk,
   },
-  typeGlyph: {
-    fontFamily: fonts.display,
-    fontSize: 16,
-    color: colors.ink,
+  interruptLabel: {
+    textAlign: "center",
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    color: colors.muted,
   },
-  controlLabel: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 8.5,
+  minimizeRow: {
+    alignItems: "center",
+    paddingTop: 2,
+  },
+  minimizeText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
     letterSpacing: 1,
     textTransform: "uppercase",
-    color: colors.muted,
+    color: colors.faint,
   },
 });
