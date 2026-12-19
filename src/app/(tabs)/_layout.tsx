@@ -2,12 +2,10 @@ import { Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import {
-  LibraryIcon,
-  NotesIcon,
-  PlayerIcon,
-  ReaderIcon,
-} from "@/components/icons";
-import { colors, fonts } from "@/theme";
+  DialogosTabBar,
+  type DialogosTabBarProps,
+} from "@/components/DialogosTabBar";
+import { colors } from "@/theme";
 
 export default function TabsLayout() {
   return (
@@ -18,69 +16,15 @@ export default function TabsLayout() {
           sceneStyle: {
             backgroundColor: colors.background,
           },
-          tabBarActiveTintColor: colors.accent,
-          tabBarInactiveTintColor: colors.faint,
-          tabBarStyle: {
-            backgroundColor: colors.ground,
-            borderTopColor: colors.line,
-            borderTopWidth: 1,
-            paddingTop: 10,
-            height: 76,
-          },
-          tabBarLabelStyle: {
-            fontFamily: fonts.uiMedium,
-            fontSize: 11,
-            letterSpacing: 0.1,
-          },
-          tabBarItemStyle: {
-            paddingBottom: 12,
-          },
         }}
+        tabBar={(props) => (
+          <DialogosTabBar {...(props as unknown as DialogosTabBarProps)} />
+        )}
       >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: "Library",
-            tabBarIcon: ({ color }) => (
-              <LibraryIcon
-                color={typeof color === "string" ? color : colors.faint}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="reader"
-          options={{
-            title: "Reader",
-            tabBarIcon: ({ color }) => (
-              <ReaderIcon
-                color={typeof color === "string" ? color : colors.faint}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="player"
-          options={{
-            title: "Player",
-            tabBarIcon: ({ color }) => (
-              <PlayerIcon
-                color={typeof color === "string" ? color : colors.faint}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="notes"
-          options={{
-            title: "Notes",
-            tabBarIcon: ({ color }) => (
-              <NotesIcon
-                color={typeof color === "string" ? color : colors.faint}
-              />
-            ),
-          }}
-        />
+        <Tabs.Screen name="index" options={{ title: "Library" }} />
+        <Tabs.Screen name="reader" options={{ title: "Reader" }} />
+        <Tabs.Screen name="player" options={{ title: "Player" }} />
+        <Tabs.Screen name="notes" options={{ title: "Notes" }} />
       </Tabs>
     </View>
   );
