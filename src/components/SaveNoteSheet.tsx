@@ -8,10 +8,9 @@ import {
   View,
 } from "react-native";
 
-import { ActionButton } from "@/components/ActionButton";
-import { BookmarkIcon } from "@/components/icons";
+import { CheckIcon } from "@/components/icons";
 import { useNotes } from "@/notes/NotesContext";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { colors, fonts, spacing } from "@/theme";
 
 type SaveNoteSheetProps = {
   passage: string;
@@ -41,9 +40,10 @@ export function SaveNoteSheet({
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const wordCount = passage.split(/\s+/).filter(Boolean).length;
   const canSave =
-    !saving && (creating ? newTitle.trim().length > 0 : Boolean(selectedNoteId));
+    !saving &&
+    (creating ? newTitle.trim().length > 0 : Boolean(selectedNoteId));
 
   async function handleSave() {
     if (!canSave) {
@@ -75,228 +75,284 @@ export function SaveNoteSheet({
   }
 
   return (
-    <View style={styles.sheet}>
-      <View style={styles.header}>
-        <View style={styles.tile}>
-          <BookmarkIcon color={colors.accent} size={17} />
+    <View style={styles.overlay}>
+      <View style={styles.topArea}>
+        <View style={styles.topRow}>
+          <Text style={styles.topMeta}>
+            {documentTitle.toUpperCase()}
+            {page ? ` · P.${page}` : ""}
+          </Text>
+          <Pressable
+            accessibilityLabel="Close save to notes"
+            accessibilityRole="button"
+            hitSlop={10}
+            onPress={onClose}
+          >
+            <Text style={styles.close}>×</Text>
+          </Pressable>
         </View>
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>Save passage</Text>
-          <Text style={styles.title}>Save to notes</Text>
-        </View>
-        <Pressable
-          accessibilityLabel="Close save to notes"
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={onClose}
-        >
-          <Text style={styles.close}>×</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.quoteCard}>
-        <Text numberOfLines={4} style={styles.quoteText}>
-          “{passage}”
+        <Text numberOfLines={6} style={styles.topPassage}>
+          {passage}
         </Text>
       </View>
 
-      <Text style={styles.label}>Note</Text>
       <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
+        contentContainerStyle={styles.sheet}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.sheetScroll}
       >
-        {notes.map((note) => (
+        <Text style={styles.eyebrow}>Save passage</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Save to notes</Text>
           <Pressable
+            accessibilityLabel="Close save to notes"
             accessibilityRole="button"
-            accessibilityState={{
-              selected: !creating && selectedNoteId === note.id,
-            }}
-            key={note.id}
-            onPress={() => {
-              setCreating(false);
-              setSelectedNoteId(note.id);
-            }}
-            style={[
-              styles.chip,
-              !creating && selectedNoteId === note.id
-                ? styles.chipOn
-                : null,
-            ]}
+            hitSlop={10}
+            onPress={onClose}
           >
-            <Text
-              style={[
-                styles.chipText,
-                !creating && selectedNoteId === note.id
-                  ? styles.chipTextOn
-                  : null,
-              ]}
-            >
-              {note.title}
-            </Text>
+            <Text style={styles.close}>×</Text>
           </Pressable>
-        ))}
+        </View>
+
+        <View style={styles.quoteCard}>
+          <View style={styles.quoteHead}>
+            <Text style={styles.quoteMeta}>{wordCount} words selected</Text>
+            <Text style={styles.quoteMeta}>
+              {documentTitle.toUpperCase()}
+              {page ? ` · P.${page}` : ""}
+            </Text>
+          </View>
+          <Text style={styles.quoteText}>“{passage}”</Text>
+        </View>
+
+        <Text style={styles.listLabel}>Add to note</Text>
+
+        {notes.map((note) => {
+          const selected = !creating && selectedNoteId === note.id;
+
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              key={note.id}
+              onPress={() => {
+                setCreating(false);
+                setSelectedNoteId(note.id);
+              }}
+              style={styles.noteRow}
+            >
+              <Text style={styles.noteTitle}>{note.title}</Text>
+              <View style={[styles.radio, selected ? styles.radioOn : null]}>
+                {selected ? (
+                  <CheckIcon color={colors.accentInk} size={10} />
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        })}
+
         <Pressable
           accessibilityRole="button"
           onPress={() => setCreating(true)}
-          style={[styles.chip, creating ? styles.chipOn : styles.chipDashed]}
+          style={styles.noteRow}
         >
-          <Text
-            style={[styles.chipText, creating ? styles.chipTextOn : null]}
-          >
+          <Text style={[styles.noteTitle, styles.newNoteTitle]}>
             + New note
+          </Text>
+          <View style={[styles.radio, creating ? styles.radioOn : null]}>
+            {creating ? <CheckIcon color={colors.accentInk} size={10} /> : null}
+          </View>
+        </Pressable>
+
+        {creating ? (
+          <TextInput
+            onChangeText={setNewTitle}
+            placeholder="Note name"
+            placeholderTextColor={colors.faint}
+            selectionColor={colors.accent}
+            style={styles.nameInput}
+            value={newTitle}
+          />
+        ) : null}
+
+        <View style={styles.commentBox}>
+          <Text style={styles.commentLabel}>
+            Personal comment · kept separate from the quote
+          </Text>
+          <TextInput
+            multiline
+            onChangeText={setComment}
+            placeholder="What do you want to remember about this passage?"
+            placeholderTextColor={colors.muted}
+            selectionColor={colors.accent}
+            style={styles.commentInput}
+            textAlignVertical="top"
+            value={comment}
+          />
+        </View>
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={!canSave}
+          onPress={() => void handleSave()}
+          style={({ pressed }) => [
+            styles.saveButton,
+            pressed && styles.pressed,
+            !canSave && styles.saveDisabled,
+          ]}
+        >
+          <Text style={styles.saveText}>
+            {saving ? "Saving..." : "Save to notes"}
           </Text>
         </Pressable>
       </ScrollView>
-
-      {creating ? (
-        <TextInput
-          onChangeText={setNewTitle}
-          placeholder="Note name"
-          placeholderTextColor={colors.faint}
-          selectionColor={colors.accent}
-          style={styles.input}
-          value={newTitle}
-        />
-      ) : null}
-
-      <Text style={styles.label}>Your comment</Text>
-      <TextInput
-        multiline
-        onChangeText={setComment}
-        placeholder="What do you want to remember about this passage?"
-        placeholderTextColor={colors.faint}
-        selectionColor={colors.accent}
-        style={[styles.input, styles.commentInput]}
-        textAlignVertical="top"
-        value={comment}
-      />
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <ActionButton
-        disabled={!canSave}
-        label={saving ? "Saving..." : "Save to notes"}
-        variant="primary"
-        onPress={() => void handleSave()}
-      />
-      <Text style={styles.foot}>
-        Saved with a link back to {documentTitle}
-        {page ? `, page ${page}` : ""}.
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
+  overlay: {
     position: "absolute",
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    gap: spacing.sm2,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    backgroundColor: colors.surface,
-    padding: spacing.md2,
-    paddingBottom: spacing.xl,
-    shadowColor: "#000000",
-    shadowOpacity: 0.5,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: -10 },
-    elevation: 16,
+    backgroundColor: colors.background,
+    zIndex: 20,
   },
-  header: {
+  topArea: {
+    paddingHorizontal: spacing.md2,
+    paddingTop: spacing.md2,
+    gap: spacing.md,
+    flex: 1,
+  },
+  topRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    justifyContent: "space-between",
   },
-  tile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.accentSoft,
-  },
-  heading: {
-    flex: 1,
-    gap: 2,
-  },
-  eyebrow: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 9,
+  topMeta: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
     letterSpacing: 1.2,
     textTransform: "uppercase",
-    color: colors.accent,
+    color: colors.muted,
   },
-  title: {
+  topPassage: {
     fontFamily: fonts.display,
-    fontSize: 23,
-    lineHeight: 27,
-    color: colors.ink,
+    fontSize: 19,
+    lineHeight: 28,
+    color: colors.muted,
+    opacity: 0.45,
   },
   close: {
     fontFamily: fonts.ui,
-    fontSize: 24,
-    lineHeight: 26,
-    color: colors.muted,
-  },
-  quoteCard: {
-    borderLeftColor: colors.accent,
-    borderLeftWidth: 2,
-    borderRadius: 12,
-    backgroundColor: colors.raised,
-    padding: spacing.sm2,
-  },
-  quoteText: {
-    fontFamily: fonts.display,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 26,
+    lineHeight: 28,
     color: colors.ink,
   },
-  label: {
-    marginTop: spacing.xs,
-    fontFamily: fonts.monoMedium,
-    fontSize: 9,
-    letterSpacing: 1.1,
+  sheetScroll: {
+    flexGrow: 0,
+    maxHeight: "72%",
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  sheet: {
+    paddingHorizontal: spacing.md2,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+    gap: spacing.sm,
+  },
+  eyebrow: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
     color: colors.muted,
   },
-  chips: {
-    gap: 6,
-    paddingRight: spacing.md,
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  chip: {
-    height: 32,
-    justifyContent: "center",
-    borderRadius: 999,
+  title: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 33,
+    color: colors.ink,
+  },
+  quoteCard: {
+    marginTop: spacing.xs,
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 3,
     borderColor: colors.line,
     borderWidth: 1,
-    backgroundColor: colors.raised,
-    paddingHorizontal: 12,
+    padding: spacing.sm2,
+    gap: spacing.xs,
   },
-  chipDashed: {
-    borderStyle: "dashed",
+  quoteHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
   },
-  chipOn: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  chipText: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
+  quoteMeta: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 9,
+    letterSpacing: 1,
+    textTransform: "uppercase",
     color: colors.muted,
   },
-  chipTextOn: {
-    color: colors.accent,
+  quoteText: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 26,
+    color: colors.ink,
   },
-  input: {
+  listLabel: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  noteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingVertical: 13,
+  },
+  noteTitle: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 21,
+    lineHeight: 25,
+    color: colors.ink,
+  },
+  newNoteTitle: {
+    color: colors.muted,
+  },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  radioOn: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  nameInput: {
     height: 44,
-    borderRadius: radii.sm,
     borderColor: colors.line,
     borderWidth: 1,
     backgroundColor: colors.raised,
@@ -305,21 +361,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.ink,
   },
+  commentBox: {
+    marginTop: spacing.sm,
+    borderColor: colors.line,
+    borderWidth: 1,
+    padding: spacing.sm2,
+  },
+  commentLabel: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 9,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
   commentInput: {
-    height: 84,
-    paddingTop: 10,
-    paddingBottom: 10,
+    marginTop: spacing.xs,
+    minHeight: 54,
+    fontFamily: fonts.ui,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.ink,
+    padding: 0,
   },
   error: {
     fontFamily: fonts.ui,
     fontSize: 12,
     color: colors.danger,
   },
-  foot: {
-    textAlign: "center",
-    fontFamily: fonts.ui,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.faint,
+  saveButton: {
+    marginTop: spacing.sm,
+    height: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+    backgroundColor: colors.ink,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  saveDisabled: {
+    opacity: 0.4,
+  },
+  saveText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 15,
+    color: colors.ground,
   },
 });

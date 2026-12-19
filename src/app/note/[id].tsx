@@ -10,15 +10,15 @@ import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/notes/NotesContext";
 import type { NotePoint } from "@/notes/types";
 import { noteSummary } from "@/notes/types";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { colors, fonts, spacing } from "@/theme";
 
 type SortMode = "added" | "oldest" | "newest" | "document";
 
 const SORT_LABELS: Record<SortMode, string> = {
-  added: "Added",
-  oldest: "Oldest",
-  newest: "Newest",
-  document: "By document",
+  added: "Order added",
+  oldest: "Oldest first",
+  newest: "Newest first",
+  document: "Group by document",
 };
 
 function sortedPoints(points: NotePoint[], mode: SortMode) {
@@ -46,7 +46,7 @@ export default function NoteDetailScreen() {
     useNotes();
   const note = notes.find((item) => item.id === noteId);
   const [sortMode, setSortMode] = useState<SortMode>("added");
-  const [noteMenuOpen, setNoteMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [deletingOpen, setDeletingOpen] = useState(false);
   const [editingPoint, setEditingPoint] = useState<NotePoint | null>(null);
@@ -55,23 +55,23 @@ export default function NoteDetailScreen() {
   if (!note) {
     return (
       <SafeAreaView edges={["top"]} style={styles.safeArea}>
-        <View style={styles.topbar}>
+        <View style={styles.topBar}>
           <Pressable
             accessibilityLabel="Back to notes"
             accessibilityRole="button"
             onPress={() => router.back()}
-            style={styles.abButton}
+            style={styles.side}
           >
-            <ChevronLeftIcon color={colors.ink} />
+            <ChevronLeftIcon color={colors.ink} size={18} />
           </Pressable>
+          <Text style={styles.topBarTitle}>Note</Text>
+          <View style={styles.side} />
         </View>
         <View style={styles.content}>
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Note not found</Text>
-            <Text style={styles.emptyText}>
-              This note may have been deleted. Go back to the notes list.
-            </Text>
-          </View>
+          <Text style={styles.emptyTitle}>Note not found</Text>
+          <Text style={styles.emptyText}>
+            This note may have been deleted. Go back to the notes list.
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -80,6 +80,10 @@ export default function NoteDetailScreen() {
   const points = sortedPoints(note.points, sortMode);
   const noteMenuItems: AppMenuItem[] = [
     { label: "Rename note", onPress: () => setRenaming(true) },
+    ...(Object.keys(SORT_LABELS) as SortMode[]).map((mode) => ({
+      label: `Sort: ${SORT_LABELS[mode]}`,
+      onPress: () => setSortMode(mode),
+    })),
     {
       label: "Delete note",
       tone: "danger",
@@ -110,25 +114,27 @@ export default function NoteDetailScreen() {
         },
       ]
     : [];
+  const firstPoint = points[0];
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
-      <View style={styles.topbar}>
+      <View style={styles.topBar}>
         <Pressable
           accessibilityLabel="Back to notes"
           accessibilityRole="button"
           onPress={() => router.back()}
-          style={styles.abButton}
+          style={styles.side}
         >
-          <ChevronLeftIcon color={colors.ink} />
+          <ChevronLeftIcon color={colors.ink} size={18} />
         </Pressable>
+        <Text style={styles.topBarTitle}>Note · Saved points</Text>
         <Pressable
           accessibilityLabel="Note options"
           accessibilityRole="button"
-          onPress={() => setNoteMenuOpen(true)}
-          style={styles.abButton}
+          onPress={() => setMenuOpen(true)}
+          style={[styles.side, styles.sideRight]}
         >
-          <MoreIcon color={colors.ink} />
+          <MoreIcon color={colors.ink} size={18} />
         </Pressable>
       </View>
 
@@ -136,36 +142,12 @@ export default function NoteDetailScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.eyebrow}>Note</Text>
-        <Text style={styles.h1}>{note.title}</Text>
+        <Text style={styles.title}>{note.title}</Text>
         <Text style={styles.meta}>{noteSummary(note)}</Text>
-
-        <View style={styles.sortRow}>
-          {(Object.keys(SORT_LABELS) as SortMode[]).map((mode) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: mode === sortMode }}
-              key={mode}
-              onPress={() => setSortMode(mode)}
-              style={[
-                styles.sortChip,
-                mode === sortMode ? styles.sortChipOn : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.sortText,
-                  mode === sortMode ? styles.sortTextOn : null,
-                ]}
-              >
-                {SORT_LABELS[mode]}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <View style={styles.rule} />
 
         {points.length === 0 ? (
-          <View style={styles.emptyCard}>
+          <View style={styles.emptyBlock}>
             <Text style={styles.emptyTitle}>No saved points</Text>
             <Text style={styles.emptyText}>
               Select text in the Reader and use Save to notes.
@@ -178,57 +160,79 @@ export default function NoteDetailScreen() {
             );
 
             return (
-              <View key={point.id} style={styles.pointCard}>
+              <View key={point.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  onLongPress={() => setPointMenu(point)}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/reader",
+                      params: {
+                        documentId: point.documentId,
+                        page: point.page ? String(point.page) : undefined,
+                      },
+                    })
+                  }
+                  style={styles.pointHead}
+                >
+                  <Text numberOfLines={1} style={styles.pointSource}>
+                    {point.documentTitle || "Source document"}
+                    {point.page ? ` · p.${point.page}` : ""}
+                    {sourceExists ? "" : " · deleted"}
+                  </Text>
+                  <Text style={styles.pointArrow}>↗</Text>
+                </Pressable>
+
                 <Text style={styles.pointQuote}>“{point.passage}”</Text>
+
                 {point.comment ? (
-                  <Text style={styles.pointComment}>{point.comment}</Text>
+                  <View style={styles.commentBlock}>
+                    <Text style={styles.commentLabel}>My note</Text>
+                    <Text style={styles.commentText}>{point.comment}</Text>
+                  </View>
                 ) : null}
-                <View style={styles.pointFoot}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/reader",
-                        params: {
-                          documentId: point.documentId,
-                          page: point.page ? String(point.page) : undefined,
-                        },
-                      })
-                    }
-                    style={styles.sourceLink}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.sourceText,
-                        sourceExists ? null : styles.sourceMissing,
-                      ]}
-                    >
-                      {point.documentTitle || "Source document"}
-                      {point.page ? ` · page ${point.page}` : ""}
-                      {sourceExists ? "" : " · deleted"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityLabel="Point options"
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={() => setPointMenu(point)}
-                  >
-                    <MoreIcon color={colors.faint} size={16} />
-                  </Pressable>
-                </View>
+
+                <View style={styles.rule} />
               </View>
             );
           })
         )}
       </ScrollView>
 
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/")}
+          style={styles.key}
+        >
+          <Text style={styles.keyText}>+ Add point</Text>
+        </Pressable>
+        <View style={styles.keyDivider} />
+        <Pressable
+          accessibilityRole="button"
+          disabled={!firstPoint}
+          onPress={() =>
+            firstPoint
+              ? router.push({
+                  pathname: "/reader",
+                  params: {
+                    documentId: firstPoint.documentId,
+                    page: firstPoint.page ? String(firstPoint.page) : undefined,
+                  },
+                })
+              : undefined
+          }
+          style={[styles.key, !firstPoint && styles.keyDisabled]}
+        >
+          <Text style={styles.keyText}>↗ Open source</Text>
+        </Pressable>
+      </View>
+
       <AppMenu
         items={noteMenuItems}
-        onClose={() => setNoteMenuOpen(false)}
+        onClose={() => setMenuOpen(false)}
         title={note.title}
-        visible={noteMenuOpen}
+        visible={menuOpen}
       />
 
       {deletingOpen ? (
@@ -297,132 +301,136 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  topbar: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    height: 48,
     paddingHorizontal: spacing.md2,
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.xs,
   },
-  abButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
+  side: {
+    width: 52,
   },
-  content: {
-    paddingHorizontal: spacing.md2,
-    paddingBottom: spacing.xl,
+  sideRight: {
+    alignItems: "flex-end",
   },
-  eyebrow: {
-    fontFamily: fonts.monoMedium,
+  topBarTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontFamily: fonts.uiMedium,
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: "uppercase",
     color: colors.muted,
   },
-  h1: {
-    marginTop: 8,
-    fontFamily: fonts.displayLight,
-    fontSize: 38,
-    lineHeight: 40,
-    letterSpacing: -1.14,
+  content: {
+    paddingHorizontal: spacing.md2,
+    paddingBottom: spacing.xl,
+  },
+  title: {
+    marginTop: spacing.md,
+    fontFamily: fonts.display,
+    fontSize: 40,
+    lineHeight: 42,
+    letterSpacing: -1,
     color: colors.ink,
   },
   meta: {
-    marginTop: 8,
-    fontFamily: fonts.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  sortRow: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  sortChip: {
-    height: 32,
-    justifyContent: "center",
-    borderRadius: 999,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.raised,
-    paddingHorizontal: 12,
-  },
-  sortChipOn: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  sortText: {
-    fontFamily: fonts.mono,
+    marginTop: 10,
+    fontFamily: fonts.uiMedium,
     fontSize: 10,
+    letterSpacing: 1.2,
     textTransform: "uppercase",
     color: colors.muted,
   },
-  sortTextOn: {
-    color: colors.accent,
+  rule: {
+    marginTop: spacing.md,
+    height: 1,
+    backgroundColor: colors.line,
   },
-  pointCard: {
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderLeftColor: colors.accent,
-    borderLeftWidth: 2,
-  },
-  pointQuote: {
-    fontFamily: fonts.display,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.ink,
-  },
-  pointComment: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  pointFoot: {
+  pointHead: {
+    marginTop: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  sourceLink: {
+  pointSource: {
     flex: 1,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.muted,
   },
-  sourceText: {
-    fontFamily: fonts.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.3,
+  pointArrow: {
+    fontFamily: fonts.ui,
+    fontSize: 16,
+    color: colors.muted,
+  },
+  pointQuote: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.displayItalic,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.ink,
+  },
+  commentBlock: {
+    marginTop: spacing.sm2,
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 2,
+    paddingLeft: spacing.sm2,
+    gap: 3,
+  },
+  commentLabel: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 9,
+    letterSpacing: 1.2,
     textTransform: "uppercase",
     color: colors.accent,
   },
-  sourceMissing: {
-    color: colors.danger,
+  commentText: {
+    fontFamily: fonts.ui,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.ink,
   },
-  emptyCard: {
-    marginTop: spacing.md,
+  footer: {
+    flexDirection: "row",
+    height: 56,
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    backgroundColor: colors.background,
+  },
+  key: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  keyDisabled: {
+    opacity: 0.4,
+  },
+  keyDivider: {
+    width: 1,
+    marginVertical: 8,
+    backgroundColor: colors.line,
+  },
+  keyText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.ink,
+  },
+  emptyBlock: {
+    marginTop: spacing.lg,
     gap: spacing.xs,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.md2,
   },
   emptyTitle: {
+    marginTop: spacing.md,
     fontFamily: fonts.display,
-    fontSize: 19,
+    fontSize: 22,
     color: colors.ink,
   },
   emptyText: {

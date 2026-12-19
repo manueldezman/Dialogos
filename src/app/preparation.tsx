@@ -242,11 +242,7 @@ export default function PreparationScreen() {
   const activeDocument = activeDocumentId
     ? documents.find((document) => document.id === activeDocumentId)
     : undefined;
-  const stageNumber = activeAudioJob
-    ? activeAudioJob.stage === "audio"
-      ? 2
-      : 3
-    : 1;
+
   const overallPercent = activeAudioJob
     ? activeAudioJob.percent
     : (activeJob?.percent ?? 0);
