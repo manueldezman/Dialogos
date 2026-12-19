@@ -15,17 +15,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
-import { AppMenu } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
 import { SaveNoteSheet } from "@/components/SaveNoteSheet";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Card } from "@/components/Card";
-import { PlayButton } from "@/components/PlayButton";
-import { ProgressBar } from "@/components/ProgressBar";
 import {
   BookmarkIcon,
+  ChevronLeftIcon,
   CopyIcon,
-  MoreIcon,
+  PlayIcon,
+  SectionsIcon,
   ShareIcon,
   SparkleIcon,
   WaveformIcon,
@@ -37,13 +36,7 @@ import {
 import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import {
-  readMarkdown,
-  readSourcePdfBase64,
-  sourceFile,
-  SOURCE_HTML_NAME,
-} from "@/documents/files";
-import type { StoredDocument } from "@/documents/types";
+import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
 import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
 import { epubReaderFile } from "@/ebook/epub";
 import { explainPassage, type ExplainLevel } from "@/explain/explainClient";
@@ -80,26 +73,6 @@ const CLOSED_EXPLAIN: ExplainState = {
   answer: null,
   error: null,
 };
-
-function readerSubtitle(document: StoredDocument) {
-  const parts: string[] = [];
-
-  if (document.pageCount !== null) {
-    parts.push(
-      `${document.pageCount} ${document.pageCount === 1 ? "page" : "pages"}`,
-    );
-  }
-
-  if (document.ocrPageCount) {
-    parts.push(
-      `OCR on ${document.ocrPageCount} ${
-        document.ocrPageCount === 1 ? "page" : "pages"
-      }`,
-    );
-  }
-
-  return parts.length > 0 ? parts.join(" · ") : "Original document";
-}
 
 function surroundingContext(
   selectionText: string,
@@ -166,8 +139,9 @@ export default function ReaderScreen() {
     totalPages: number;
   } | null>(null);
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
-  const [readerMenuOpen, setReaderMenuOpen] = useState(false);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
+  const [epubStyledView, setEpubStyledView] = useState(false);
+  const [paragraphLimit, setParagraphLimit] = useState(200);
   const pdfRef = useRef<PdfViewerHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
@@ -254,9 +228,6 @@ export default function ReaderScreen() {
     return () => clearTimeout(timer);
   }, [base64, targetPage]);
   const title = document?.title ?? "Reader";
-  const subtitle = document
-    ? readerSubtitle(document)
-    : "Read the document and ask about any part of it.";
 
   const handleListeningChange = useCallback(() => undefined, []);
 
@@ -339,10 +310,6 @@ export default function ReaderScreen() {
     );
   }
 
-  function showReaderOptions() {
-    setReaderMenuOpen(true);
-  }
-
   function handleSelection(next: PdfSelection) {
     setSelection(next);
     setExplain(CLOSED_EXPLAIN);
@@ -421,58 +388,225 @@ export default function ReaderScreen() {
       }))
     : outline;
 
+  const isPdfSurface = document?.kind === "pdf";
+  const canListen =
+    document?.kind === "audiobook" || (document?.readyParagraphs ?? 0) > 0;
+  const showBookPage =
+    readyToRead &&
+    (isText || isHtml || (isEpub && !epubStyledView)) &&
+    !isAudiobook;
+  const visibleParagraphs = paragraphs.slice(0, paragraphLimit);
+
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
-      <View style={styles.appBar}>
+      <View style={styles.topBar}>
         <Pressable
-          accessibilityLabel="Text settings"
+          accessibilityLabel="Back to library"
           accessibilityRole="button"
-          onPress={() => setTextSheetOpen((open) => !open)}
-          style={styles.abButton}
+          onPress={() => router.push("/")}
+          style={styles.topBarButton}
         >
-          <Text style={styles.aaText}>Aa</Text>
+          <ChevronLeftIcon color={colors.ink} size={18} />
         </Pressable>
-        <View style={styles.abTitle}>
-          <Text numberOfLines={1} style={styles.abEyebrow}>
-            {title}
-          </Text>
-          <Text numberOfLines={1} style={styles.abPage}>
-            {isEpub
-              ? `${document?.chapters?.length ?? 0} chapters`
-              : currentPage
-                ? `Page ${currentPage.page} of ${currentPage.totalPages}`
-                : subtitle}
-          </Text>
-        </View>
-        <View style={styles.abRight}>
-          {document?.kind === "pdf" ? (
-            <Pressable
-              accessibilityLabel={
-                bookmarkPage !== null ? "Bookmarked" : "Bookmark this page"
-              }
-              accessibilityRole="button"
-              onPress={() => void toggleBookmark()}
-              style={[
-                styles.abButton,
-                bookmarkPage !== null ? styles.abButtonSaved : null,
-              ]}
-            >
-              <BookmarkIcon
-                color={bookmarkPage !== null ? colors.accent : colors.ink}
-                filled={bookmarkPage !== null}
-              />
-            </Pressable>
-          ) : null}
+        <Text numberOfLines={1} style={styles.topBarTitle}>
+          {title}
+        </Text>
+        {isPdfSurface ? (
           <Pressable
-            accessibilityLabel="Reader options"
+            accessibilityLabel={
+              bookmarkPage !== null ? "Bookmarked" : "Bookmark this page"
+            }
             accessibilityRole="button"
-            onPress={showReaderOptions}
-            style={styles.abButton}
+            onPress={() => void toggleBookmark()}
+            style={styles.topBarButton}
           >
-            <MoreIcon color={colors.ink} />
+            <BookmarkIcon
+              color={bookmarkPage !== null ? colors.accent : colors.ink}
+              filled={bookmarkPage !== null}
+              size={18}
+            />
           </Pressable>
-        </View>
+        ) : (
+          <View style={styles.topBarButton} />
+        )}
       </View>
+
+      <View style={[styles.pageArea, showBookPage && styles.pageAreaPaper]}>
+        {showBookPage ? (
+          <ScrollView
+            contentContainerStyle={styles.bookPage}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.ribbon}>
+              <View style={styles.ribbonNotch} />
+            </View>
+            <Text style={styles.runningHead}>{title}</Text>
+            {paragraphs.length === 0 ? (
+              <Text style={styles.bookBody}>Loading the text</Text>
+            ) : (
+              visibleParagraphs.map((paragraph) =>
+                paragraph.headingLevel ? (
+                  <Text key={paragraph.index} style={styles.bookChapter}>
+                    {paragraph.text}
+                  </Text>
+                ) : (
+                  <Text key={paragraph.index} style={styles.bookBody}>
+                    {paragraph.text}
+                  </Text>
+                ),
+              )
+            )}
+            {paragraphs.length > paragraphLimit ? (
+              <View style={styles.bookMore}>
+                <ActionButton
+                  label="Show more"
+                  onPress={() => setParagraphLimit((current) => current + 200)}
+                />
+              </View>
+            ) : null}
+            <View style={styles.pageMarker}>
+              <Text style={styles.pageMarkerText}>
+                {isEpub ? "e" : isHtml ? "h" : "t"}
+              </Text>
+            </View>
+          </ScrollView>
+        ) : isEpub && documentId ? (
+          <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
+        ) : isAudiobook ? (
+          <View style={styles.messageContent}>
+            <Card>
+              <Text style={styles.cardTitle}>Audiobook</Text>
+              <Text style={styles.cardText}>
+                This document is an audiobook. Open the Player tab to listen
+                with its chapter markers.
+              </Text>
+              <Link href="/player" style={styles.link}>
+                Go to Player
+              </Link>
+            </Card>
+          </View>
+        ) : readyToRead && !loading && !loadError && base64 ? (
+          <PdfViewer
+            ref={pdfRef}
+            base64={base64}
+            onOutline={setOutline}
+            onPage={(page, totalPages) => setCurrentPage({ page, totalPages })}
+            onSelection={handleSelection}
+          />
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.messageContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {!documentId ? (
+              <Card>
+                <Text style={styles.cardTitle}>No document open</Text>
+                <Text style={styles.cardText}>
+                  Open a document from the Library to read it.
+                </Text>
+                <Link href="/" style={styles.link}>
+                  Go to Library
+                </Link>
+              </Card>
+            ) : null}
+
+            {documentId && !document ? (
+              <Card>
+                <Text style={styles.cardTitle}>Document not found</Text>
+                <Text style={styles.cardText}>
+                  This document is no longer in the Library. It may have been
+                  deleted.
+                </Text>
+                <Link href="/" style={styles.link}>
+                  Go to Library
+                </Link>
+              </Card>
+            ) : null}
+
+            {document?.status === "extracting" ? (
+              <Card>
+                <Text style={styles.cardTitle}>Extraction in progress</Text>
+                <Text style={styles.cardText}>
+                  This document is still being processed. Open Preparation to
+                  see the current stage.
+                </Text>
+                <Link href="/preparation" style={styles.link}>
+                  Go to Preparation
+                </Link>
+              </Card>
+            ) : null}
+
+            {readyToRead && loading ? (
+              <Card style={styles.loadingCard}>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={styles.loadingText}>Loading document</Text>
+              </Card>
+            ) : null}
+
+            {readyToRead && !loading && loadError ? (
+              <Card>
+                <Text style={styles.cardTitle}>Could not open document</Text>
+                <Text style={styles.cardText}>{loadError}</Text>
+                <Link href="/" style={styles.link}>
+                  Go to Library
+                </Link>
+              </Card>
+            ) : null}
+          </ScrollView>
+        )}
+      </View>
+
+      <View style={styles.progressRow}>
+        <Text style={styles.progressLabel}>
+          {isPdfSurface
+            ? currentPage
+              ? `Page ${currentPage.page} of ${currentPage.totalPages}`
+              : "Page"
+            : `${paragraphs.length} paragraphs`}
+        </Text>
+        <Text style={styles.progressLabel}>
+          {isPdfSurface
+            ? currentPage
+              ? `${Math.round(
+                  (currentPage.page / Math.max(1, currentPage.totalPages)) *
+                    100,
+                )}%`
+              : ""
+            : audioTotal > 0
+              ? `${audioPercent}% · ${audioReady} of ${audioTotal}`
+              : ""}
+        </Text>
+      </View>
+
+      <View style={styles.keyRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setOutlineOpen(true)}
+          style={({ pressed }) => [styles.key, pressed && styles.pressed]}
+        >
+          <SectionsIcon color={colors.ink} size={14} />
+          <Text style={styles.keyLabel}>Contents</Text>
+        </Pressable>
+        <View style={styles.keyDivider} />
+        <Pressable
+          accessibilityRole="button"
+          disabled={!canListen}
+          onPress={() => router.push("/player")}
+          style={({ pressed }) => [
+            styles.key,
+            !canListen && styles.keyDisabled,
+            pressed && canListen && styles.pressed,
+          ]}
+        >
+          <PlayIcon color={canListen ? colors.ink : colors.faint} size={14} />
+          <Text
+            style={[styles.keyLabel, !canListen && styles.keyLabelDisabled]}
+          >
+            Listen
+          </Text>
+        </Pressable>
+      </View>
+
       <VoiceOrb
         active={conversation.active}
         onPress={() => {
@@ -483,131 +617,6 @@ export default function ReaderScreen() {
           }
         }}
       />
-
-      {isEpub && documentId ? (
-        <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
-      ) : isHtml && documentId ? (
-        <EpubViewer
-          ref={epubRef}
-          uri={sourceFile(documentId, SOURCE_HTML_NAME).uri}
-        />
-      ) : isText ? (
-        <ScrollView
-          contentContainerStyle={styles.textContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {paragraphs.map((paragraph) => (
-            <Text key={paragraph.index} style={styles.textParagraph}>
-              {paragraph.text}
-            </Text>
-          ))}
-        </ScrollView>
-      ) : isAudiobook ? (
-        <View style={styles.messageContent}>
-          <Card>
-            <Text style={styles.cardTitle}>Audiobook</Text>
-            <Text style={styles.cardText}>
-              This document is an audiobook. Open the Player tab to listen with
-              its chapter markers.
-            </Text>
-            <Link href="/player" style={styles.link}>
-              Go to Player
-            </Link>
-          </Card>
-        </View>
-      ) : readyToRead && !loading && !loadError && base64 ? (
-        <PdfViewer
-          ref={pdfRef}
-          base64={base64}
-          onOutline={setOutline}
-          onPage={(page, totalPages) => setCurrentPage({ page, totalPages })}
-          onSelection={handleSelection}
-        />
-      ) : (
-        <ScrollView
-          contentContainerStyle={styles.messageContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {!documentId ? (
-            <Card>
-              <Text style={styles.cardTitle}>No document open</Text>
-              <Text style={styles.cardText}>
-                Open a document from the Library to read it.
-              </Text>
-              <Link href="/" style={styles.link}>
-                Go to Library
-              </Link>
-            </Card>
-          ) : null}
-
-          {documentId && !document ? (
-            <Card>
-              <Text style={styles.cardTitle}>Document not found</Text>
-              <Text style={styles.cardText}>
-                This document is no longer in the Library. It may have been
-                deleted.
-              </Text>
-              <Link href="/" style={styles.link}>
-                Go to Library
-              </Link>
-            </Card>
-          ) : null}
-
-          {document?.status === "extracting" ? (
-            <Card>
-              <Text style={styles.cardTitle}>Extraction in progress</Text>
-              <Text style={styles.cardText}>
-                This document is still being processed. Open Preparation to see
-                the current stage.
-              </Text>
-              <Link href="/preparation" style={styles.link}>
-                Go to Preparation
-              </Link>
-            </Card>
-          ) : null}
-
-          {readyToRead && loading ? (
-            <Card style={styles.loadingCard}>
-              <ActivityIndicator color={colors.accent} />
-              <Text style={styles.loadingText}>Loading document</Text>
-            </Card>
-          ) : null}
-
-          {readyToRead && !loading && loadError ? (
-            <Card>
-              <Text style={styles.cardTitle}>Could not open document</Text>
-              <Text style={styles.cardText}>{loadError}</Text>
-              <Link href="/" style={styles.link}>
-                Go to Library
-              </Link>
-            </Card>
-          ) : null}
-        </ScrollView>
-      )}
-
-      {readyToRead &&
-      document &&
-      !selection &&
-      !explain.open &&
-      !askOpen &&
-      !outlineOpen &&
-      !textSheetOpen ? (
-        <View style={styles.listenBar}>
-          <PlayButton size="sm" onPress={() => router.push("/player")} />
-          <View style={styles.listenInfo}>
-            <Text style={styles.listenTitle}>Listen to this document</Text>
-            <View style={styles.listenMetaRow}>
-              <Text style={styles.listenMeta}>
-                {audioReady} of {audioTotal} paragraphs
-              </Text>
-              <Text style={[styles.listenMeta, styles.listenPercent]}>
-                {audioPercent}%
-              </Text>
-            </View>
-            <ProgressBar percent={audioPercent} />
-          </View>
-        </View>
-      ) : null}
 
       {selection ? (
         <View style={styles.selectionCard}>
@@ -807,6 +816,34 @@ export default function ReaderScreen() {
             </Pressable>
           </View>
 
+          <View style={styles.outlineExtra}>
+            {bookmarkPage !== null && !isEpub ? (
+              <ActionButton
+                label={`Go to bookmark, page ${bookmarkPage}`}
+                onPress={() => {
+                  pdfRef.current?.goToPage(bookmarkPage);
+                  setOutlineOpen(false);
+                }}
+              />
+            ) : null}
+            {isEpub ? (
+              <ActionButton
+                label={
+                  epubStyledView
+                    ? "Show as text page"
+                    : "Show original book styling"
+                }
+                onPress={() => setEpubStyledView((current) => !current)}
+              />
+            ) : null}
+            {isEpub && epubStyledView ? (
+              <ActionButton
+                label="Text size"
+                onPress={() => setTextSheetOpen(true)}
+              />
+            ) : null}
+          </View>
+
           {contents.length === 0 ? (
             <Text style={styles.cardText}>
               This document has no table of contents. Section headings still
@@ -822,7 +859,15 @@ export default function ReaderScreen() {
                   key={`${item.page}-${position}-${item.title}`}
                   onPress={() => {
                     if (isEpub) {
-                      epubRef.current?.goToChapter(item.page - 1);
+                      if (epubStyledView) {
+                        epubRef.current?.goToChapter(item.page - 1);
+                      } else {
+                        setEpubStyledView(true);
+                        setTimeout(
+                          () => epubRef.current?.goToChapter(item.page - 1),
+                          500,
+                        );
+                      }
                     } else {
                       pdfRef.current?.goToPage(item.page);
                     }
@@ -848,24 +893,6 @@ export default function ReaderScreen() {
           )}
         </View>
       ) : null}
-
-      <AppMenu
-        items={[
-          { label: "Table of contents", onPress: () => setOutlineOpen(true) },
-          ...(bookmarkPage !== null && !isEpub
-            ? [
-                {
-                  label: `Go to bookmark, page ${bookmarkPage}`,
-                  onPress: () => pdfRef.current?.goToPage(bookmarkPage),
-                },
-              ]
-            : []),
-          { label: "Open Player", onPress: () => router.push("/player") },
-        ]}
-        onClose={() => setReaderMenuOpen(false)}
-        title={title}
-        visible={readerMenuOpen}
-      />
 
       {saveNoteOpen && selection && document ? (
         <SaveNoteSheet
@@ -951,6 +978,155 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 56,
+    paddingTop: 8,
+    paddingHorizontal: 22,
+  },
+  topBarButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topBarTitle: {
+    flex: 1,
+    textAlign: "center",
+    paddingHorizontal: 8,
+    fontFamily: fonts.uiSemibold,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  pageArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  pageAreaPaper: {
+    backgroundColor: colors.page,
+  },
+  bookPage: {
+    flexGrow: 1,
+    paddingTop: 20,
+    paddingRight: 66,
+    paddingBottom: 12,
+    paddingLeft: 30,
+  },
+  ribbon: {
+    position: "absolute",
+    right: 34,
+    top: 0,
+    width: 18,
+    height: 52,
+    backgroundColor: colors.accent,
+  },
+  ribbonNotch: {
+    position: "absolute",
+    bottom: -6,
+    left: 0,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 9,
+    borderRightWidth: 9,
+    borderTopWidth: 6,
+    borderLeftColor: colors.accent,
+    borderRightColor: colors.accent,
+    borderTopColor: colors.page,
+  },
+  runningHead: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 8,
+    letterSpacing: 0.96,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  bookChapter: {
+    marginTop: 24,
+    fontFamily: fonts.displayMediumItalic,
+    fontSize: 27,
+    lineHeight: 31,
+    color: colors.title,
+  },
+  bookBody: {
+    marginTop: 15,
+    fontFamily: fonts.display,
+    fontSize: 16.6,
+    lineHeight: 27.2,
+    color: colors.body,
+  },
+  bookMore: {
+    marginTop: 20,
+    alignItems: "flex-start",
+  },
+  pageMarker: {
+    alignSelf: "center",
+    marginTop: 28,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderColor: colors.faint,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageMarkerText: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 7,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 22,
+    paddingVertical: 8,
+  },
+  progressLabel: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 8,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  keyRow: {
+    flexDirection: "row",
+    height: 48,
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+  },
+  key: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  keyDivider: {
+    width: 1,
+    marginVertical: 6,
+    backgroundColor: colors.line,
+  },
+  keyLabel: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 10,
+    color: colors.ink,
+  },
+  keyDisabled: {
+    opacity: 0.5,
+  },
+  keyLabelDisabled: {
+    color: colors.faint,
   },
   appBar: {
     flexDirection: "row",
@@ -1428,6 +1604,12 @@ const styles = StyleSheet.create({
   },
   outlineScroll: {
     maxHeight: 380,
+  },
+  outlineExtra: {
+    marginTop: 10,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
   },
   outlineRow: {
     flexDirection: "row",
