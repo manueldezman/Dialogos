@@ -13,14 +13,13 @@ import { colors } from "@/theme";
 export default function RootLayout() {
   useWindowRecovery();
   const [fontsLoaded] = useFonts({
-    SourceSerif4_300Light: require("../../assets/fonts/SourceSerif4_300Light.ttf"),
-    SourceSerif4_400Regular: require("../../assets/fonts/SourceSerif4_400Regular.ttf"),
-    SourceSerif4_500Medium: require("../../assets/fonts/SourceSerif4_500Medium.ttf"),
-    DMSans_400Regular: require("../../assets/fonts/DMSans_400Regular.ttf"),
-    DMSans_500Medium: require("../../assets/fonts/DMSans_500Medium.ttf"),
-    DMSans_600SemiBold: require("../../assets/fonts/DMSans_600SemiBold.ttf"),
-    JetBrainsMono_400Regular: require("../../assets/fonts/JetBrainsMono_400Regular.ttf"),
-    JetBrainsMono_500Medium: require("../../assets/fonts/JetBrainsMono_500Medium.ttf"),
+    Inter_400Regular: require("../../assets/fonts/Inter_400Regular.ttf"),
+    Inter_500Medium: require("../../assets/fonts/Inter_500Medium.ttf"),
+    Inter_600SemiBold: require("../../assets/fonts/Inter_600SemiBold.ttf"),
+    Newsreader_400Regular: require("../../assets/fonts/Newsreader_400Regular.ttf"),
+    Newsreader_400Regular_Italic: require("../../assets/fonts/Newsreader_400Regular_Italic.ttf"),
+    Newsreader_500Medium: require("../../assets/fonts/Newsreader_500Medium.ttf"),
+    Newsreader_500Medium_Italic: require("../../assets/fonts/Newsreader_500Medium_Italic.ttf"),
   });
 
   if (!fontsLoaded) {

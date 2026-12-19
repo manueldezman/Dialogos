@@ -1,33 +1,41 @@
 export const colors = {
-  // Doop design tokens.
-  ground: "#0E0E0C",
-  surface: "#161613",
-  raised: "#201F1B",
-  line: "#2B2924",
-  ink: "#F4F0E6",
-  muted: "#A6A092",
-  faint: "#6E6A60",
-  accent: "#FF9A62",
-  accentInk: "#14120C",
+  // Dialogos handoff tokens, dark theme.
+  ground: "#0B1410",
+  surface: "#111E18",
+  raised: "#16241D",
+  line: "#22332A",
+  lineStrong: "#2E4437",
+  ink: "#EDE8D8",
+  muted: "#8CA396",
+  faint: "#5E6F64",
+  soft: "#CFCBBD",
+  accent: "#C9F24A",
+  accentInk: "#0B1410",
+  highlight: "#2A3A1A",
+  page: "#111E18",
+  body: "#D6D2C4",
+  title: "#C9F24A",
   // Compatibility names used across the app.
-  background: "#0E0E0C",
-  surfaceMuted: "#201F1B",
-  text: "#F4F0E6",
-  border: "#2B2924",
-  accentSoft: "rgba(255, 154, 98, 0.13)",
+  background: "#0B1410",
+  surfaceMuted: "#111E18",
+  text: "#EDE8D8",
+  border: "#22332A",
+  accentSoft: "rgba(201, 242, 74, 0.13)",
   danger: "#FF7A6B",
   dangerSoft: "rgba(255, 122, 107, 0.14)",
 } as const;
 
 export const fonts = {
-  displayLight: "SourceSerif4_300Light",
-  display: "SourceSerif4_400Regular",
-  displayMedium: "SourceSerif4_500Medium",
-  ui: "DMSans_400Regular",
-  uiMedium: "DMSans_500Medium",
-  uiSemibold: "DMSans_600SemiBold",
-  mono: "JetBrainsMono_400Regular",
-  monoMedium: "JetBrainsMono_500Medium",
+  displayLight: "Newsreader_400Regular",
+  display: "Newsreader_400Regular",
+  displayMedium: "Newsreader_500Medium",
+  displayItalic: "Newsreader_400Regular_Italic",
+  displayMediumItalic: "Newsreader_500Medium_Italic",
+  ui: "Inter_400Regular",
+  uiMedium: "Inter_500Medium",
+  uiSemibold: "Inter_600SemiBold",
+  mono: "Inter_400Regular",
+  monoMedium: "Inter_500Medium",
 } as const;
 
 export const spacing = {
@@ -50,18 +58,18 @@ export const radii = {
 
 export const type = {
   display: {
-    fontFamily: fonts.displayLight,
+    fontFamily: fonts.display,
     fontSize: 42,
-    lineHeight: 43,
+    lineHeight: 48,
     letterSpacing: -1.26,
   },
   title: {
-    fontFamily: fonts.displayLight,
+    fontFamily: fonts.display,
     fontSize: 30,
     lineHeight: 35,
   },
   heading: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.displayMedium,
     fontSize: 21,
     lineHeight: 24,
   },
@@ -81,7 +89,7 @@ export const type = {
     lineHeight: 20,
   },
   micro: {
-    fontFamily: fonts.monoMedium,
+    fontFamily: fonts.uiSemibold,
     fontSize: 10,
     lineHeight: 14,
     letterSpacing: 1.5,
