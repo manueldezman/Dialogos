@@ -4,6 +4,7 @@ import {
   useAudioPlaylistStatus,
 } from "expo-audio";
 import Constants, { AppOwnership } from "expo-constants";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import {
   useCallback,
@@ -23,6 +24,8 @@ import type { AudiobookTranscript } from "@/audiobook/transcription";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
+import { ProgressBar } from "@/components/ProgressBar";
+import { SaveNoteSheet } from "@/components/SaveNoteSheet";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
@@ -31,8 +34,11 @@ import { Waveform } from "@/components/Waveform";
 import {
   BookmarkIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
   MoreIcon,
   NextChapterIcon,
+  PauseIcon,
+  PlayIcon,
   PreviousChapterIcon,
 } from "@/components/icons";
 import {
@@ -167,6 +173,8 @@ function NarrationPlayer({
   const [companionError, setCompanionError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [askSheetOpen, setAskSheetOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
   const [companionOpen, setCompanionOpen] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -711,6 +719,13 @@ function NarrationPlayer({
       });
     }
 
+    if (isAudiobook && transcript) {
+      items.push({
+        label: "Transcript",
+        onPress: () => setTranscriptOpen(true),
+      });
+    }
+
     items.push({ label: "Stop playback", onPress: stopPlayback });
     items.push({
       label: showSections ? "Hide sections" : "Show sections",
@@ -1059,6 +1074,119 @@ function NarrationPlayer({
           </View>
         ) : null}
       </ScrollView>
+
+      {transcriptOpen ? (
+        <LinearGradient
+          colors={["#16210F", "#0B1410", "#2A180C"]}
+          end={{ x: 1, y: 1 }}
+          start={{ x: 0, y: 0 }}
+          style={styles.transcriptOverlay}
+        >
+          <View style={styles.transcriptTopBar}>
+            <Pressable
+              accessibilityLabel="Back to the player"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => setTranscriptOpen(false)}
+            >
+              <ChevronLeftIcon color={colors.ink} size={18} />
+            </Pressable>
+            <Text style={styles.transcriptTopTitle}>Transcript</Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => setTranscriptOpen(false)}
+            >
+              <Text style={styles.transcriptDone}>Done</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.transcriptHead}>
+            <Text numberOfLines={1} style={styles.transcriptHeadText}>
+              {document.title}
+              {chapterTitle ? ` · ${chapterTitle}` : ""}
+            </Text>
+            <Text style={styles.transcriptHeadText}>
+              {Math.round(progress)}%
+            </Text>
+          </View>
+          <ProgressBar percent={progress} />
+
+          <ScrollView
+            contentContainerStyle={styles.transcriptBody}
+            showsVerticalScrollIndicator={false}
+          >
+            {narrationLines.length === 0 ? (
+              <Text style={styles.transcriptLine}>
+                No transcript is saved for this audiobook.
+              </Text>
+            ) : (
+              narrationLines.map((line, position) => (
+                <Text
+                  key={`${position}-${line.start}`}
+                  style={[
+                    styles.transcriptLine,
+                    position === currentLineIndex
+                      ? styles.transcriptLineActive
+                      : null,
+                  ]}
+                >
+                  {line.text}
+                </Text>
+              ))
+            )}
+          </ScrollView>
+
+          <View style={styles.transcriptFoot}>
+            <View style={styles.transcriptTimes}>
+              <Text style={styles.transcriptTime}>
+                {formatTimestamp(status.currentTime)}
+              </Text>
+              <Text style={styles.transcriptTime}>
+                {formatTimestamp(duration)}
+              </Text>
+            </View>
+            <View style={styles.transcriptControls}>
+              <Pressable
+                accessibilityLabel={status.playing ? "Pause" : "Play"}
+                accessibilityRole="button"
+                onPress={togglePlayback}
+                style={styles.transcriptPause}
+              >
+                {status.playing ? (
+                  <PauseIcon color={colors.ground} size={18} />
+                ) : (
+                  <PlayIcon color={colors.ground} size={18} />
+                )}
+              </Pressable>
+              <Text style={styles.transcriptCount}>
+                {narrationLines.length > 0
+                  ? `Line ${currentLineIndex + 1} of ${narrationLines.length}`
+                  : "No lines"}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSaveNoteOpen(true)}
+                style={styles.transcriptSave}
+              >
+                <BookmarkIcon color={colors.accentInk} size={14} />
+                <Text style={styles.transcriptSaveText}>Save to note</Text>
+              </Pressable>
+            </View>
+          </View>
+        </LinearGradient>
+      ) : null}
+
+      {saveNoteOpen && transcriptOpen ? (
+        <SaveNoteSheet
+          documentId={document.id}
+          documentTitle={document.title}
+          onClose={() => setSaveNoteOpen(false)}
+          page={null}
+          paragraphIndex={currentLineIndex + 1}
+          passage={narrationLines[currentLineIndex]?.text ?? document.title}
+        />
+      ) : null}
 
       <VoiceOrb
         active={conversation.active}
@@ -1572,5 +1700,111 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiMedium,
     fontSize: 20,
     color: colors.ink,
+  },
+
+  transcriptOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 28,
+    paddingHorizontal: spacing.md2,
+    paddingTop: spacing.sm,
+  },
+  transcriptTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 44,
+  },
+  transcriptTopTitle: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  transcriptDone: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  transcriptHead: {
+    marginTop: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  transcriptHeadText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 9.5,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  transcriptBody: {
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: 12,
+  },
+  transcriptLine: {
+    fontFamily: fonts.ui,
+    fontSize: 26,
+    lineHeight: 33,
+    letterSpacing: -0.5,
+    color: colors.ink,
+  },
+  transcriptLineActive: {
+    backgroundColor: "rgba(201, 242, 74, 0.16)",
+  },
+  transcriptFoot: {
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  transcriptTimes: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  transcriptTime: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.muted,
+  },
+  transcriptControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+  },
+  transcriptPause: {
+    width: 52,
+    height: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.ink,
+  },
+  transcriptCount: {
+    flex: 1,
+    fontFamily: fonts.ui,
+    fontSize: 12.5,
+    color: colors.ink,
+  },
+  transcriptSave: {
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    backgroundColor: colors.accent,
+  },
+  transcriptSaveText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
+    color: colors.accentInk,
   },
 });
