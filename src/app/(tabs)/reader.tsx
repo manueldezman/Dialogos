@@ -24,6 +24,7 @@ import {
   ChevronLeftIcon,
   CloseIcon,
   CopyIcon,
+  MoreIcon,
   PlayIcon,
   SectionsIcon,
   ShareIcon,
@@ -817,26 +818,46 @@ export default function ReaderScreen() {
       ) : null}
 
       {outlineOpen ? (
-        <View style={styles.sheet}>
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetHeading}>
-              <Text style={styles.sheetEyebrow}>Contents</Text>
-              <Text style={styles.sheetTitle}>Chapters</Text>
-            </View>
+        <View style={styles.contentsScreen}>
+          <View style={styles.contentsTopBar}>
             <Pressable
               accessibilityLabel="Close contents"
               accessibilityRole="button"
               hitSlop={10}
               onPress={() => setOutlineOpen(false)}
             >
-              <Ionicons color={colors.muted} name="close" size={22} />
+              <CloseIcon color={colors.ink} size={18} />
             </Pressable>
+            <Text style={styles.contentsTopTitle}>
+              Contents · {contents.length}{" "}
+              {contents.length === 1 ? "chapter" : "chapters"}
+            </Text>
+            <MoreIcon color={colors.ink} size={18} />
           </View>
 
-          <View style={styles.outlineExtra}>
+          <Text numberOfLines={2} style={styles.contentsTitle}>
+            {title}
+          </Text>
+          <Text style={styles.contentsMeta}>
+            {isEpub
+              ? "From the EPUB navigation"
+              : isPdfSurface
+                ? "From the PDF outline"
+                : "From the document headings"}
+          </Text>
+
+          <View style={styles.contentsTableHead}>
+            <Text style={styles.contentsTableLabel}>
+              Chapters from the{" "}
+              {isEpub ? "EPUB" : isPdfSurface ? "PDF" : "text"}
+            </Text>
+            <Text style={styles.contentsTableLabel}>Jump to</Text>
+          </View>
+
+          <View style={styles.contentsOptions}>
             {bookmarkPage !== null && !isEpub ? (
               <ActionButton
-                label={`Go to bookmark, page ${bookmarkPage}`}
+                label={`Bookmark · page ${bookmarkPage}`}
                 onPress={() => {
                   pdfRef.current?.goToPage(bookmarkPage);
                   setOutlineOpen(false);
@@ -861,53 +882,69 @@ export default function ReaderScreen() {
             ) : null}
           </View>
 
-          {contents.length === 0 ? (
-            <Text style={styles.cardText}>
-              This document has no table of contents. Section headings still
-              appear in the Player.
-            </Text>
-          ) : (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              style={styles.outlineScroll}
-            >
-              {contents.map((item, position) => (
-                <Pressable
-                  key={`${item.page}-${position}-${item.title}`}
-                  onPress={() => {
-                    if (isEpub) {
-                      if (epubStyledView) {
-                        epubRef.current?.goToChapter(item.page - 1);
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.contentsScroll}
+          >
+            {contents.length === 0 ? (
+              <Text style={styles.cardText}>
+                This document has no table of contents. Section headings still
+                appear in the Player.
+              </Text>
+            ) : (
+              contents.map((item, position) => {
+                const active =
+                  isPdfSurface &&
+                  currentPage !== null &&
+                  item.page <= currentPage.page &&
+                  (contents[position + 1]?.page ?? Infinity) > currentPage.page;
+                const percent = Math.round(
+                  ((position + 1) / Math.max(1, contents.length)) * 100,
+                );
+
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={`${item.page}-${position}-${item.title}`}
+                    onPress={() => {
+                      if (isEpub) {
+                        if (epubStyledView) {
+                          epubRef.current?.goToChapter(item.page - 1);
+                        } else {
+                          setEpubStyledView(true);
+                          setTimeout(
+                            () => epubRef.current?.goToChapter(item.page - 1),
+                            500,
+                          );
+                        }
                       } else {
-                        setEpubStyledView(true);
-                        setTimeout(
-                          () => epubRef.current?.goToChapter(item.page - 1),
-                          500,
-                        );
+                        pdfRef.current?.goToPage(item.page);
                       }
-                    } else {
-                      pdfRef.current?.goToPage(item.page);
-                    }
-                    setOutlineOpen(false);
-                  }}
-                  style={styles.outlineRow}
-                >
-                  <Text
-                    numberOfLines={2}
+                      setOutlineOpen(false);
+                    }}
                     style={[
-                      styles.outlineTitle,
-                      item.level > 1 ? styles.outlineIndent : null,
+                      styles.contentsRow,
+                      active ? styles.contentsRowActive : null,
                     ]}
                   >
-                    {item.title}
-                  </Text>
-                  {isEpub ? null : (
-                    <Text style={styles.outlinePage}>{item.page}</Text>
-                  )}
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
+                    <Text style={styles.contentsNumber}>
+                      {String(position + 1).padStart(2, "0")}
+                    </Text>
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.contentsRowTitle,
+                        item.level > 1 ? styles.outlineIndent : null,
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    <Text style={styles.contentsPercent}>{percent}%</Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
         </View>
       ) : null}
 
@@ -1758,5 +1795,103 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.muted,
     textDecorationLine: "underline",
+  },
+
+  contentsScreen: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 25,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.md2,
+    paddingTop: spacing.sm,
+  },
+  contentsTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 44,
+  },
+  contentsTopTitle: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  contentsTitle: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.display,
+    fontSize: 40,
+    lineHeight: 42,
+    letterSpacing: -1,
+    color: colors.ink,
+  },
+  contentsMeta: {
+    marginTop: 8,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.1,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  contentsTableHead: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 10,
+    borderBottomColor: colors.line,
+    borderBottomWidth: 1,
+  },
+  contentsTableLabel: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  contentsOptions: {
+    marginTop: spacing.sm,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  contentsScroll: {
+    marginTop: 4,
+  },
+  contentsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm2,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+  },
+  contentsRowActive: {
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 3,
+    backgroundColor: "rgba(201, 242, 74, 0.06)",
+    paddingLeft: 10,
+  },
+  contentsNumber: {
+    width: 22,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.faint,
+  },
+  contentsRowTitle: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
+    color: colors.ink,
+  },
+  contentsPercent: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    color: colors.muted,
   },
 });

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { ImportSheet } from "@/components/ImportSheet";
 import {
   NotesIcon,
   PlayIcon,
@@ -15,10 +16,11 @@ import {
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
-import { useDocuments } from "@/context/DocumentsContext";
+import { useDocuments, type PickedDocument } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { availableStorageBytes } from "@/documents/files";
 import { formatBytes, formatDuration } from "@/documents/format";
+import { detectDocumentKind } from "@/documents/kinds";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
@@ -113,7 +115,8 @@ export default function LibraryScreen() {
     activeAudioJob,
     isImporting,
     totalStorageBytes,
-    importDocument,
+    pickDocument,
+    importPickedDocument,
     retryDocument,
     prepareDocumentAudio,
     stopAudioPreparation,
@@ -125,6 +128,10 @@ export default function LibraryScreen() {
   const [confirmDocument, setConfirmDocument] = useState<StoredDocument | null>(
     null,
   );
+  const [pendingImport, setPendingImport] = useState<PickedDocument | null>(
+    null,
+  );
+  const [pendingKind, setPendingKind] = useState<DocumentKind>("pdf");
   const now = useNow(Boolean(activeAudioJob));
 
   if (!preferences.hasSeenIntro) {
@@ -175,7 +182,31 @@ export default function LibraryScreen() {
     setError(null);
 
     try {
-      await importDocument();
+      const picked = await pickDocument();
+
+      if (picked) {
+        setPendingImport(picked);
+        setPendingKind(detectDocumentKind(picked.name, picked.mimeType));
+      }
+    } catch (importError) {
+      setError(
+        importError instanceof Error
+          ? importError.message
+          : "Dialogos could not open the file picker. Try again.",
+      );
+    }
+  }
+
+  async function handleConfirmImport() {
+    if (!pendingImport) {
+      return;
+    }
+
+    setError(null);
+
+    try {
+      await importPickedDocument(pendingImport, pendingKind);
+      setPendingImport(null);
     } catch (importError) {
       setError(
         importError instanceof Error
@@ -486,6 +517,23 @@ export default function LibraryScreen() {
           {freeBytes > 0 ? ` · ${formatBytes(freeBytes)} free` : ""}
         </Text>
       </View>
+
+      {pendingImport ? (
+        <ImportSheet
+          allowedKinds={
+            detectDocumentKind(pendingImport.name, pendingImport.mimeType) ===
+            "audiobook"
+              ? ["audiobook"]
+              : ["pdf", "epub", "html", "text"]
+          }
+          importing={isImporting}
+          kind={pendingKind}
+          onChangeKind={setPendingKind}
+          onCancel={() => setPendingImport(null)}
+          onConfirm={() => void handleConfirmImport()}
+          picked={pendingImport}
+        />
+      ) : null}
 
       <AppMenu
         items={documentMenuItems}

@@ -45,7 +45,10 @@ import { importEpub } from "@/ebook/epub";
 import { htmlToMarkdown } from "@/ebook/htmlToMarkdown";
 import { markPlainTextHeadings } from "@/ebook/textHeadings";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
-import type { StoredDocument } from "@/documents/types";
+import type {
+  DocumentKind,
+  StoredDocument,
+} from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { ExtractionWebView } from "@/extraction/ExtractionWebView";
 import type { ExtractionWebViewHandle } from "@/extraction/ExtractionWebView";
@@ -94,6 +97,13 @@ export type ActiveExtraction = {
 
 export type ImportResult = "started" | "cancelled";
 
+export type PickedDocument = {
+  uri: string;
+  name: string;
+  mimeType: string;
+  size: number | null;
+};
+
 const TTS_REQUEST_TIMEOUT_MS = 180000;
 const DEEPGRAM_REQUEST_TIMEOUT_MS = 120000;
 const TRANSCRIBE_TIMEOUT_MS = 1800000;
@@ -108,7 +118,11 @@ type DocumentsContextValue = {
   isTranscribing: boolean;
   storageSizes: Record<string, number>;
   totalStorageBytes: number;
-  importDocument: () => Promise<ImportResult>;
+  pickDocument: () => Promise<PickedDocument | null>;
+  importPickedDocument: (
+    picked: PickedDocument,
+    kind?: DocumentKind,
+  ) => Promise<ImportResult>;
   retryDocument: (documentId: string) => Promise<void>;
   prepareDocumentAudio: (documentId: string) => Promise<void>;
   stopAudioPreparation: () => void;
@@ -471,7 +485,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const importDocument = useCallback(async (): Promise<ImportResult> => {
+  const pickDocument = useCallback(async (): Promise<PickedDocument | null> => {
     if (activeJobRef.current) {
       throw new Error(
         "Dialogos is already extracting a document. Wait for it to finish.",
@@ -479,19 +493,18 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     }
 
     if (importingRef.current) {
-      return "cancelled";
+      return null;
     }
 
     importingRef.current = true;
     setIsImporting(true);
-    let createdDocumentId: string | null = null;
 
     try {
       await closeKeyboardBeforeNativePicker();
 
       const pickerResult = await DocumentPicker.getDocumentAsync({
-        // Android file providers disagree about the MIME type of M4B files,
-        // so show every file and validate the type after the choice.
+        // Android file providers disagree about MIME types, so show every
+        // file and validate the type after the choice.
         type: "*/*",
         // On Android, Expo Go scopes file access to the app sandbox. A picker
         // cache copy sits outside that scope, so copy from the content URI.
@@ -500,13 +513,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       });
 
       if (pickerResult.canceled) {
-        return "cancelled";
-      }
-
-      if (activeJobRef.current) {
-        throw new Error(
-          "Dialogos is already extracting a document. Wait for it to finish.",
-        );
+        return null;
       }
 
       const asset = pickerResult.assets?.[0];
@@ -515,91 +522,206 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         throw new Error("No document was selected.");
       }
 
-      assertEnoughStorage((asset.size ?? 0) + 50 * 1024 * 1024);
       const fileName = asset.name?.trim() || "Document";
       const mimeType = asset.mimeType ?? "";
 
       if (!isSupportedDocument(fileName, mimeType)) {
-        throw new Error("Select a PDF, EPUB, M4A, or M4B file.");
+        throw new Error(
+          "Select a PDF, EPUB, HTML, TXT, M4A, or M4B file.",
+        );
       }
 
-      const kind = detectDocumentKind(fileName, mimeType);
-      const documentId = createDocumentId();
-      createdDocumentId = documentId;
-      const now = Date.now();
+      return {
+        uri: asset.uri,
+        name: fileName,
+        mimeType,
+        size: asset.size ?? null,
+      };
+    } finally {
+      importingRef.current = false;
+      setIsImporting(false);
+    }
+  }, []);
 
-      if (kind === "epub") {
-        const source = await copyFileToDocument(
-          documentId,
-          asset.uri,
-          SOURCE_EPUB_NAME,
+  const importPickedDocument = useCallback(
+    async (
+      picked: PickedDocument,
+      kindOverride?: DocumentKind,
+    ): Promise<ImportResult> => {
+      if (activeJobRef.current) {
+        throw new Error(
+          "Dialogos is already extracting a document. Wait for it to finish.",
         );
-        const imported = await importEpub(documentId, await source.bytes());
-        const markdownBytes = await writeAndConfirmMarkdown(
-          documentId,
-          imported.markdown,
-        );
-        const document: StoredDocument = {
-          id: documentId,
-          kind,
-          title: chooseDocumentTitle(imported.title, fileName),
-          fileName,
-          status: "markdown_ready",
-          createdAt: now,
-          updatedAt: now,
-          lastOpenedAt: null,
-          pageCount: null,
-          wordCount: countMarkdownWords(imported.markdown),
-          ocrPageCount: null,
-          markdownBytes,
-          audioParagraphCount: null,
-          audioParagraphsReady: null,
-          readyParagraphs: null,
-          chapters: imported.chapterTitles.map((title) => ({
-            title,
-            start: 0,
-          })),
-          companionDocumentId: null,
-          errorMessage: null,
-        };
-
-        await commitDocuments([document, ...documentsRef.current]);
-        refreshStorage(documentsRef.current);
-        createdDocumentId = null;
-        return "started";
       }
 
-      if (kind === "html" || kind === "text") {
-        const source = await copyFileToDocument(
-          documentId,
-          asset.uri,
-          kind === "html" ? SOURCE_HTML_NAME : SOURCE_TEXT_NAME,
-        );
-        const raw = await source.text();
-        const markdown =
-          kind === "html" ? htmlToMarkdown(raw) : markPlainTextHeadings(raw);
+      if (importingRef.current) {
+        return "cancelled";
+      }
 
-        if (!markdown.trim()) {
-          throw new Error("Dialogos found no readable text in this file.");
+      importingRef.current = true;
+      setIsImporting(true);
+      let createdDocumentId: string | null = null;
+
+      try {
+        assertEnoughStorage((picked.size ?? 0) + 50 * 1024 * 1024);
+        const fileName = picked.name;
+        const kind =
+          kindOverride ?? detectDocumentKind(fileName, picked.mimeType);
+        const documentId = createDocumentId();
+        createdDocumentId = documentId;
+        const now = Date.now();
+
+        if (kind === "epub") {
+          const source = await copyFileToDocument(
+            documentId,
+            picked.uri,
+            SOURCE_EPUB_NAME,
+          );
+          const imported = await importEpub(documentId, await source.bytes());
+          const markdownBytes = await writeAndConfirmMarkdown(
+            documentId,
+            imported.markdown,
+          );
+          const document: StoredDocument = {
+            id: documentId,
+            kind,
+            title: chooseDocumentTitle(imported.title, fileName),
+            fileName,
+            status: "markdown_ready",
+            createdAt: now,
+            updatedAt: now,
+            lastOpenedAt: null,
+            pageCount: null,
+            wordCount: countMarkdownWords(imported.markdown),
+            ocrPageCount: null,
+            markdownBytes,
+            audioParagraphCount: null,
+            audioParagraphsReady: null,
+            readyParagraphs: null,
+            chapters: imported.chapterTitles.map((title) => ({
+              title,
+              start: 0,
+            })),
+            companionDocumentId: null,
+            errorMessage: null,
+          };
+
+          await commitDocuments([document, ...documentsRef.current]);
+          refreshStorage(documentsRef.current);
+          createdDocumentId = null;
+          return "started";
         }
 
-        const markdownBytes = await writeAndConfirmMarkdown(
-          documentId,
-          markdown,
-        );
+        if (kind === "html" || kind === "text") {
+          const source = await copyFileToDocument(
+            documentId,
+            picked.uri,
+            kind === "html" ? SOURCE_HTML_NAME : SOURCE_TEXT_NAME,
+          );
+          const raw = await source.text();
+          const markdown =
+            kind === "html"
+              ? htmlToMarkdown(raw)
+              : markPlainTextHeadings(raw);
+
+          if (!markdown.trim()) {
+            throw new Error("Dialogos found no readable text in this file.");
+          }
+
+          const markdownBytes = await writeAndConfirmMarkdown(
+            documentId,
+            markdown,
+          );
+          const document: StoredDocument = {
+            id: documentId,
+            kind,
+            title: chooseDocumentTitle(null, fileName),
+            fileName,
+            status: "markdown_ready",
+            createdAt: now,
+            updatedAt: now,
+            lastOpenedAt: null,
+            pageCount: null,
+            wordCount: countMarkdownWords(markdown),
+            ocrPageCount: null,
+            markdownBytes,
+            audioParagraphCount: null,
+            audioParagraphsReady: null,
+            readyParagraphs: null,
+            chapters: null,
+            companionDocumentId: null,
+            errorMessage: null,
+          };
+
+          await commitDocuments([document, ...documentsRef.current]);
+          refreshStorage(documentsRef.current);
+          createdDocumentId = null;
+          return "started";
+        }
+
+        if (kind === "audiobook") {
+          const source = await copyFileToDocument(
+            documentId,
+            picked.uri,
+            SOURCE_AUDIOBOOK_NAME,
+          );
+          let chapters: StoredDocument["chapters"] = null;
+
+          try {
+            const parsed = await readAudiobookChapters(source);
+            chapters = parsed.length > 0 ? parsed : null;
+          } catch {
+            // The audiobook still plays without chapter markers.
+          }
+
+          const document: StoredDocument = {
+            id: documentId,
+            kind,
+            title: chooseDocumentTitle(null, fileName),
+            fileName,
+            status: "narration_ready",
+            createdAt: now,
+            updatedAt: now,
+            lastOpenedAt: null,
+            pageCount: null,
+            wordCount: null,
+            ocrPageCount: null,
+            markdownBytes: 0,
+            audioParagraphCount: null,
+            audioParagraphsReady: null,
+            readyParagraphs: null,
+            chapters,
+            companionDocumentId: null,
+            errorMessage: null,
+          };
+
+          await commitDocuments([document, ...documentsRef.current]);
+          refreshStorage(documentsRef.current);
+          createdDocumentId = null;
+          return "started";
+        }
+
+        await copyPdfToDocument(documentId, picked.uri);
+
+        if (!isReadablePdf(documentId)) {
+          throw new Error(
+            "Dialogos cannot read this file. Select a valid PDF.",
+          );
+        }
+
         const document: StoredDocument = {
           id: documentId,
-          kind,
+          kind: "pdf",
           title: chooseDocumentTitle(null, fileName),
           fileName,
-          status: "markdown_ready",
+          status: "extracting",
           createdAt: now,
           updatedAt: now,
           lastOpenedAt: null,
           pageCount: null,
-          wordCount: countMarkdownWords(markdown),
+          wordCount: null,
           ocrPageCount: null,
-          markdownBytes,
+          markdownBytes: 0,
           audioParagraphCount: null,
           audioParagraphsReady: null,
           readyParagraphs: null,
@@ -611,107 +733,34 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         await commitDocuments([document, ...documentsRef.current]);
         refreshStorage(documentsRef.current);
         createdDocumentId = null;
+        void startExtraction(document);
         return "started";
-      }
+      } catch (error) {
+        if (createdDocumentId) {
+          try {
+            deleteDocumentFiles(createdDocumentId);
+          } catch {
+            // Ignore cleanup errors for an invalid import.
+          }
 
-      if (kind === "audiobook") {
-        const source = await copyFileToDocument(
-          documentId,
-          asset.uri,
-          SOURCE_AUDIOBOOK_NAME,
-        );
-        let chapters: StoredDocument["chapters"] = null;
-
-        try {
-          const parsed = await readAudiobookChapters(source);
-          chapters = parsed.length > 0 ? parsed : null;
-        } catch {
-          // The audiobook still plays without chapter markers.
+          const remaining = documentsRef.current.filter(
+            (document) => document.id !== createdDocumentId,
+          );
+          documentsRef.current = remaining;
+          setDocuments(remaining);
+          refreshStorage(remaining);
         }
 
-        const document: StoredDocument = {
-          id: documentId,
-          kind,
-          title: chooseDocumentTitle(null, fileName),
-          fileName,
-          status: "narration_ready",
-          createdAt: now,
-          updatedAt: now,
-          lastOpenedAt: null,
-          pageCount: null,
-          wordCount: null,
-          ocrPageCount: null,
-          markdownBytes: 0,
-          audioParagraphCount: null,
-          audioParagraphsReady: null,
-          readyParagraphs: null,
-          chapters,
-          companionDocumentId: null,
-          errorMessage: null,
-        };
-
-        await commitDocuments([document, ...documentsRef.current]);
-        refreshStorage(documentsRef.current);
-        createdDocumentId = null;
-        return "started";
+        throw error instanceof Error
+          ? error
+          : new Error("Dialogos could not import the document. Try again.");
+      } finally {
+        importingRef.current = false;
+        setIsImporting(false);
       }
-
-      await copyPdfToDocument(documentId, asset.uri);
-
-      if (!isReadablePdf(documentId)) {
-        throw new Error("Dialogos cannot read this file. Select a valid PDF.");
-      }
-
-      const document: StoredDocument = {
-        id: documentId,
-        kind: "pdf",
-        title: chooseDocumentTitle(null, fileName),
-        fileName,
-        status: "extracting",
-        createdAt: now,
-        updatedAt: now,
-        lastOpenedAt: null,
-        pageCount: null,
-        wordCount: null,
-        ocrPageCount: null,
-        markdownBytes: 0,
-        audioParagraphCount: null,
-        audioParagraphsReady: null,
-        readyParagraphs: null,
-        chapters: null,
-        companionDocumentId: null,
-        errorMessage: null,
-      };
-
-      await commitDocuments([document, ...documentsRef.current]);
-      refreshStorage(documentsRef.current);
-      createdDocumentId = null;
-      void startExtraction(document);
-      return "started";
-    } catch (error) {
-      if (createdDocumentId) {
-        try {
-          deleteDocumentFiles(createdDocumentId);
-        } catch {
-          // Ignore cleanup errors for an invalid import.
-        }
-
-        const remaining = documentsRef.current.filter(
-          (document) => document.id !== createdDocumentId,
-        );
-        documentsRef.current = remaining;
-        setDocuments(remaining);
-        refreshStorage(remaining);
-      }
-
-      throw error instanceof Error
-        ? error
-        : new Error("Dialogos could not import the document. Try again.");
-    } finally {
-      importingRef.current = false;
-      setIsImporting(false);
-    }
-  }, [commitDocuments, refreshStorage, startExtraction]);
+    },
+    [commitDocuments, refreshStorage, startExtraction],
+  );
 
   const retryDocument = useCallback(
     async (documentId: string) => {
@@ -1435,7 +1484,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       isTranscribing,
       storageSizes,
       totalStorageBytes,
-      importDocument,
+      pickDocument,
+      importPickedDocument,
       retryDocument,
       prepareDocumentAudio,
       stopAudioPreparation,
@@ -1450,7 +1500,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       attachCompanion,
       deleteDocument,
       documents,
-      importDocument,
+      pickDocument,
+      importPickedDocument,
       isImporting,
       isTranscribing,
       openDocument,
