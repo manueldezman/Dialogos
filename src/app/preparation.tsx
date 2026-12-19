@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,11 +7,10 @@ import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import {
+  CheckIcon,
   ChevronLeftIcon,
-  LockIcon,
   MoreIcon,
   ServerIcon,
 } from "@/components/icons";
@@ -24,8 +22,6 @@ import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
 import { colors, fonts, radii, spacing } from "@/theme";
-
-const STAGE_NAMES = ["Text extraction", "Audio generation", "Word timestamps"];
 
 function kindLabel(document: StoredDocument) {
   if (document.kind === "epub") {
@@ -84,6 +80,54 @@ function prepareLabel(status: StoredDocument["status"]) {
     default:
       return "Resume preparation";
   }
+}
+
+function StageRow({
+  number,
+  name,
+  percent,
+  done,
+  active,
+}: {
+  number: string;
+  name: string;
+  percent: number;
+  done: boolean;
+  active: boolean;
+}) {
+  const label = done
+    ? "Done"
+    : percent > 0
+      ? `${Math.round(percent)}%`
+      : "Waiting";
+
+  return (
+    <View style={styles.stageRow}>
+      <Text style={styles.stageNumber}>{number}</Text>
+      <Text style={[styles.stageName, active ? styles.stageNameActive : null]}>
+        {name}
+      </Text>
+      <View style={styles.stageRight}>
+        <Text
+          style={[
+            styles.stageState,
+            done
+              ? styles.stageStateDone
+              : active
+                ? styles.stageStateActive
+                : null,
+          ]}
+        >
+          {label}
+        </Text>
+        {done ? (
+          <CheckIcon color={colors.accent} size={14} />
+        ) : active && percent > 0 ? (
+          <View style={styles.stageDot} />
+        ) : null}
+      </View>
+    </View>
+  );
 }
 
 function DocumentGroup({
@@ -207,13 +251,7 @@ export default function PreparationScreen() {
     ? activeAudioJob.percent
     : (activeJob?.percent ?? 0);
   const audioTotal = activeAudioJob?.totalParagraphs ?? 0;
-  const stagePercent = activeAudioJob
-    ? audioTotal > 0
-      ? activeAudioJob.stage === "audio"
-        ? (activeAudioJob.audioReady / audioTotal) * 100
-        : (activeAudioJob.timestampsReady / audioTotal) * 100
-      : 0
-    : (activeJob?.percent ?? 0);
+
   const hint = activeAudioJob
     ? audioEstimate?.remainingMs !== null &&
       audioEstimate?.remainingMs !== undefined &&
@@ -230,12 +268,6 @@ export default function PreparationScreen() {
         ? `${Math.min(activeJob.page, activeJob.totalPages)} of ${activeJob.totalPages} pages parsed into Markdown`
         : "Parsing the PDF into Markdown"
       : "Nothing is running";
-  const footRight =
-    stageNumber === 1
-      ? "On this phone"
-      : stageNumber === 2
-        ? "Pocket TTS"
-        : "Deepgram";
 
   function goBack() {
     if (router.canGoBack()) {
@@ -290,6 +322,27 @@ export default function PreparationScreen() {
     });
   }
 
+  const paragraphsTotal =
+    activeAudioJob?.totalParagraphs ?? activeDocument?.audioParagraphCount ?? 0;
+  const stageOnePercent = activeJob
+    ? activeJob.percent
+    : activeDocument
+      ? 100
+      : 0;
+  const stageTwoPercent = activeAudioJob
+    ? paragraphsTotal > 0
+      ? (activeAudioJob.audioReady / paragraphsTotal) * 100
+      : 0
+    : activeDocument?.audioParagraphCount
+      ? ((activeDocument.audioParagraphsReady ?? 0) /
+          activeDocument.audioParagraphCount) *
+        100
+      : 0;
+  const stageThreePercent =
+    activeAudioJob && paragraphsTotal > 0
+      ? (activeAudioJob.timestampsReady / paragraphsTotal) * 100
+      : 0;
+
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <View style={styles.appBar}>
@@ -297,23 +350,16 @@ export default function PreparationScreen() {
           accessibilityLabel="Back to library"
           accessibilityRole="button"
           onPress={goBack}
-          style={styles.abButton}
+          style={styles.abPlain}
         >
-          <ChevronLeftIcon color={colors.ink} />
+          <ChevronLeftIcon color={colors.ink} size={18} />
         </Pressable>
-        <View style={styles.abTitle}>
-          <Text style={styles.abEyebrow}>Preparation</Text>
-          <Text style={styles.abPage}>
-            {hasActiveJob
-              ? `Step ${stageNumber} of 3 · ${STAGE_NAMES[stageNumber - 1]}`
-              : "No preparation running"}
-          </Text>
-        </View>
+        <Text style={styles.abTitleText}>Preparing</Text>
         <Pressable
           accessibilityLabel="Preparation options"
           accessibilityRole="button"
           onPress={showOptions}
-          style={styles.abButton}
+          style={styles.abPlain}
         >
           <MoreIcon color={colors.ink} />
         </Pressable>
@@ -323,102 +369,90 @@ export default function PreparationScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.docHead}>
-          <View style={styles.docHeadText}>
-            <Text numberOfLines={2} style={styles.docTitle}>
-              {activeDocument?.title ?? "Preparation"}
-            </Text>
-            <Text style={styles.docMeta}>{activeMeta(activeDocument)}</Text>
-          </View>
-          {activeDocument && hasActiveJob ? (
-            <DocumentStatusBadge status={activeDocument.status} />
-          ) : null}
-        </View>
+        <Text numberOfLines={2} style={styles.docTitle}>
+          {activeDocument?.title ?? "Preparation"}
+        </Text>
+        <Text style={styles.docMeta}>{activeMeta(activeDocument)}</Text>
 
         {hasActiveJob ? (
-          <>
-            <LinearGradient
-              colors={["rgba(255, 154, 98, 0.10)", colors.surface]}
-              end={{ x: 1, y: 1 }}
-              start={{ x: 0, y: 0 }}
-              style={styles.overall}
-            >
-              <View style={styles.overallTop}>
-                <Text style={styles.eyebrow}>Overall progress</Text>
-                <Text style={styles.stageLabel}>Stage {stageNumber} of 3</Text>
-              </View>
-              <Text style={styles.big}>{Math.round(overallPercent)}%</Text>
-              <Text style={styles.hint}>{hint}</Text>
-              <ProgressBar percent={overallPercent} />
-              <View style={styles.overallFoot}>
-                <Text style={styles.footLeft}>{footLeft}</Text>
-                <Text style={styles.footRight}>{footRight}</Text>
-              </View>
-            </LinearGradient>
-
-            <View style={styles.stageLine}>
-              <View style={styles.stageRow}>
-                <Text style={styles.step}>
-                  {String(stageNumber).padStart(2, "0")}
-                </Text>
-                <Text style={styles.stageName}>
-                  {STAGE_NAMES[stageNumber - 1]}
-                </Text>
-                <View style={styles.stageBar}>
-                  <ProgressBar percent={stagePercent} />
-                </View>
-                <Text style={styles.stageValue}>
-                  {Math.round(stagePercent)}%
-                </Text>
-              </View>
+          <View style={styles.overallBlock}>
+            <View style={styles.overallTop}>
+              <Text style={styles.overallLabel}>Overall</Text>
+              <Text style={styles.overallValue}>
+                {Math.round(overallPercent)}%
+              </Text>
             </View>
-          </>
+            <ProgressBar percent={overallPercent} />
+            <View style={styles.overallFoot}>
+              <Text style={styles.footLeft}>{footLeft}</Text>
+              <Text style={styles.footRight}>{hint}</Text>
+            </View>
+          </View>
         ) : null}
 
         {error ? (
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
         ) : null}
 
+        <View style={styles.stageRows}>
+          <StageRow
+            active={activeJob !== null}
+            done={stageOnePercent >= 100}
+            name="Text extraction"
+            number="01"
+            percent={stageOnePercent}
+          />
+          <StageRow
+            active={activeAudioJob?.stage === "audio"}
+            done={
+              stageTwoPercent >= 100 &&
+              (activeAudioJob?.totalParagraphs ?? 0) > 0
+            }
+            name="Audio generation"
+            number="02"
+            percent={stageTwoPercent}
+          />
+          <StageRow
+            active={activeAudioJob?.stage === "timestamps"}
+            done={
+              stageThreePercent >= 100 &&
+              (activeAudioJob?.totalParagraphs ?? 0) > 0
+            }
+            name="Word timestamps"
+            number="03"
+            percent={stageThreePercent}
+          />
+        </View>
+
         <View style={styles.server}>
-          <View style={styles.serverIcon}>
-            <ServerIcon color={colors.ink} />
-          </View>
+          <ServerIcon color={colors.ink} size={18} />
           <View style={styles.serverCopy}>
-            <Text style={styles.serverTitle}>Laptop TTS server</Text>
+            <Text style={styles.serverTitle}>Pocket TTS server</Text>
             <Text numberOfLines={1} style={styles.serverAddr}>
               {preferences.ttsServerUrl || "Not set"} ·{" "}
-              {preferences.narrationVoiceId || "default"}
+              {(preferences.narrationVoiceId || "default").toUpperCase()}
             </Text>
           </View>
-          <View
-            style={[
-              styles.serverBadge,
-              preferences.ttsServerUrl ? styles.serverBadgeOn : null,
-            ]}
-          >
+          <View style={styles.serverState}>
             <View
               style={[
-                styles.serverDot,
-                preferences.ttsServerUrl ? styles.serverDotOn : null,
+                styles.serverStateDot,
+                preferences.ttsServerUrl ? styles.serverStateDotOn : null,
               ]}
             />
             <Text
               style={[
-                styles.serverBadgeText,
-                preferences.ttsServerUrl ? styles.serverBadgeTextOn : null,
+                styles.serverStateText,
+                preferences.ttsServerUrl ? styles.serverStateTextOn : null,
               ]}
             >
-              {preferences.ttsServerUrl ? "Configured" : "Not set"}
+              {preferences.ttsServerUrl
+                ? activeAudioJob
+                  ? "Connected"
+                  : "Configured"
+                : "Not set"}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.privacy}>
-          <LockIcon color={colors.faint} />
-          <Text style={styles.privacyText}>
-            Paragraph text goes only to your laptop server. Finished audio and
-            the document stay on this phone.
-          </Text>
         </View>
 
         <DocumentGroup
@@ -500,17 +534,18 @@ export default function PreparationScreen() {
 
       {hasActiveJob ? (
         <View style={styles.footer}>
-          <Text style={styles.footerNote}>
-            Finished steps stay saved. Pause any time and resume.
-          </Text>
-          {activeAudioJob ? (
-            <PrimaryButton
-              label="Pause preparation"
-              onPress={stopAudioPreparation}
-            />
-          ) : (
-            <PrimaryButton label="Back to library" onPress={goBack} />
-          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={activeAudioJob ? stopAudioPreparation : goBack}
+            style={({ pressed }) => [
+              styles.footerButton,
+              pressed && styles.footerButtonPressed,
+            ]}
+          >
+            <Text style={styles.footerButtonText}>
+              {activeAudioJob ? "Pause preparation" : "Back to library"}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
     </SafeAreaView>
@@ -855,5 +890,115 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     color: colors.muted,
+  },
+
+  abPlain: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  abTitleText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  overallBlock: {
+    marginTop: spacing.lg,
+    gap: 10,
+  },
+  overallLabel: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  overallValue: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 40,
+    lineHeight: 42,
+    letterSpacing: -1.4,
+    color: colors.ink,
+  },
+  stageRows: {
+    marginTop: spacing.md,
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+  },
+  stageNumber: {
+    width: 24,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.faint,
+  },
+  stageNameActive: {
+    color: colors.ink,
+  },
+  stageRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  stageState: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 9.5,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  stageStateDone: {
+    color: colors.muted,
+  },
+  stageStateActive: {
+    color: colors.muted,
+  },
+  stageDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+  },
+  serverState: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  serverStateDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.faint,
+  },
+  serverStateDotOn: {
+    backgroundColor: colors.accent,
+  },
+  serverStateText: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.faint,
+  },
+  serverStateTextOn: {
+    color: colors.ink,
+  },
+  footerButton: {
+    height: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+    backgroundColor: colors.ink,
+  },
+  footerButtonPressed: {
+    opacity: 0.85,
+  },
+  footerButtonText: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 15,
+    color: colors.ground,
   },
 });
