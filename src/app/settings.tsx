@@ -11,8 +11,7 @@ import {
 
 import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
-import { ChevronRightIcon, KeyIcon } from "@/components/icons";
-import { SectionLabel } from "@/components/SectionLabel";
+import { ChevronLeftIcon } from "@/components/icons";
 import { SettingRow } from "@/components/SettingRow";
 import { Screen } from "@/components/Screen";
 import { Toggle } from "@/components/Toggle";
@@ -190,228 +189,157 @@ export default function SettingsScreen() {
   const isSecret = editing ? SECRET_KEYS.includes(editing) : false;
 
   return (
-    <Screen title="Settings" hideHeader onBack={() => router.back()}>
-      <Text style={styles.eyebrow}>Local preferences</Text>
+    <Screen title="Settings" hideHeader>
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityLabel="Back"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => router.back()}
+          style={styles.topBarSide}
+        >
+          <ChevronLeftIcon color={colors.ink} size={18} />
+        </Pressable>
+        <Text style={styles.topBarTitle}>Settings</Text>
+        <Text style={styles.topBarMeta}>On this phone</Text>
+      </View>
+
       <Text style={styles.title}>Settings</Text>
 
       <View style={styles.section}>
-        <SectionLabel label="Appearance" />
-        <View style={styles.rows}>
-          <SettingRow
-            onPress={() => setAppearanceOpen(true)}
-            sub="Light, dark, or follow the phone"
-            title="Theme"
-            trail={
-              <>
-                <TrailValue
-                  value={
-                    themePreference === "system"
-                      ? "System"
-                      : themePreference === "light"
-                        ? "Light"
-                        : "Dark"
-                  }
-                />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-        </View>
+        <Text style={styles.sectionLabel}>Narration</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          onPress={() => openEditor("speed")}
+          sub="How fast the cloned voice reads"
+          title="Narration speed"
+          trail={
+            <TrailValue
+              accent
+              value={`${preferences.narrationSpeed.toFixed(1)}×`}
+            />
+          }
+        />
+        <SettingRow
+          onPress={() => openEditor("narrationVoice")}
+          sub="Cloned from you by Pocket TTS"
+          title="Narration voice"
+          trail={
+            <TrailValue value={preferences.narrationVoiceId || "Default"} />
+          }
+        />
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Narration" />
-        <View style={styles.rows}>
-          <SettingRow
-            onPress={() => openEditor("speed")}
-            sub="How fast the cloned voice reads"
-            title="Narration speed"
-            trail={
-              <>
-                <TrailValue
-                  accent
-                  value={`${preferences.narrationSpeed.toFixed(1)}×`}
-                />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-          <SettingRow
-            onPress={() => openEditor("narrationVoice")}
-            sub="Cloned from you by Pocket TTS"
-            title="Narration voice"
-            trail={
-              <>
-                <TrailValue value={preferences.narrationVoiceId || "default"} />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-        </View>
+        <Text style={styles.sectionLabel}>Voice conversations</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          onPress={() => openEditor("conversationVoice")}
+          sub="Used when you ask the book by voice"
+          title="Conversation voice"
+          trail={
+            <TrailValue value={preferences.conversationVoiceId || "Default"} />
+          }
+        />
+        <SettingRow
+          onPress={() => openEditor("deepgramKey")}
+          sub="Timestamps and spoken answers"
+          title="Deepgram API key"
+          trail={<TrailValue value={maskKey(preferences.deepgramApiKey)} />}
+        />
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Voice conversations" />
-        <View style={styles.rows}>
-          <SettingRow
-            onPress={() => openEditor("conversationVoice")}
-            sub="Used when you ask the book by voice"
-            title="Conversation voice"
-            trail={
-              <>
-                <TrailValue
-                  value={preferences.conversationVoiceId || "Default"}
-                />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-          <SettingRow
-            onPress={() => openEditor("deepgramKey")}
-            sub="Timestamps and spoken answers"
-            title="Deepgram API key"
-            trail={
-              <>
-                <View style={styles.keyMask}>
-                  <KeyIcon color={colors.faint} />
-                  <Text style={styles.keyMaskText}>
-                    {maskKey(preferences.deepgramApiKey)}
-                  </Text>
-                </View>
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-        </View>
+        <Text style={styles.sectionLabel}>Laptop TTS server</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          onPress={() => openEditor("ttsServer")}
+          sub={preferences.ttsServerUrl || "Not set"}
+          title="Pocket TTS server"
+          trail={
+            <TrailValue
+              accent={serverState === "connected"}
+              value={
+                serverState === "connected"
+                  ? "Connected"
+                  : serverState === "offline"
+                    ? "Offline"
+                    : "Check"
+              }
+            />
+          }
+        />
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Explain" />
-        <View style={styles.rows}>
-          <SettingRow
-            onPress={() => openEditor("explainServer")}
-            sub="OpenAI-compatible endpoint"
-            title="Explain server"
-            trail={
-              <>
-                <TrailValue
-                  value={
-                    preferences.explainServerUrl.replace(/^https?:\/\//, "") ||
-                    "Not set"
-                  }
-                />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-          <SettingRow
-            onPress={() => openEditor("explainModel")}
-            sub="A free model from openrouter.ai"
-            title="Explain model"
-            trail={
-              <>
-                <TrailValue value={preferences.explainModel || "Not set"} />
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-          <SettingRow
-            onPress={() => openEditor("explainKey")}
-            sub="Used only when you tap Explain"
-            title="Explain API key"
-            trail={
-              <>
-                <View style={styles.keyMask}>
-                  <KeyIcon color={colors.faint} />
-                  <Text style={styles.keyMaskText}>
-                    {maskKey(preferences.explainApiKey)}
-                  </Text>
-                </View>
-                <ChevronRightIcon color={colors.faint} />
-              </>
-            }
-          />
-        </View>
+        <Text style={styles.sectionLabel}>Playback</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          sub="Continue at the exact word after a break"
+          title="Resume where you left off"
+          trail={
+            <Toggle
+              label="Resume where you left off"
+              on={preferences.resumeWhereLeftOff}
+              onPress={() =>
+                updatePreferences({
+                  resumeWhereLeftOff: !preferences.resumeWhereLeftOff,
+                })
+              }
+            />
+          }
+        />
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Laptop TTS server" />
-        <View style={styles.rows}>
-          <SettingRow
-            onPress={() => openEditor("ttsServer")}
-            sub={preferences.ttsServerUrl || "Not set"}
-            title="Pocket TTS server"
-            trail={
-              <View
-                style={[
-                  styles.serverBadge,
-                  serverState === "connected"
-                    ? styles.serverBadgeOn
-                    : serverState === "offline"
-                      ? styles.serverBadgeOff
-                      : null,
-                ]}
-              >
-                <View
-                  style={[
-                    styles.serverDot,
-                    serverState === "connected"
-                      ? styles.serverDotOn
-                      : serverState === "offline"
-                        ? styles.serverDotOff
-                        : null,
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.serverBadgeText,
-                    serverState === "connected"
-                      ? styles.serverBadgeTextOn
-                      : serverState === "offline"
-                        ? styles.serverBadgeTextOff
-                        : null,
-                  ]}
-                >
-                  {serverState === "connected"
-                    ? "Connected"
-                    : serverState === "offline"
-                      ? "Offline"
-                      : "Not checked"}
-                </Text>
-              </View>
-            }
-          />
-        </View>
+        <Text style={styles.sectionLabel}>Appearance</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          onPress={() => setAppearanceOpen(true)}
+          sub="Light, dark, or follow the phone"
+          title="Theme"
+          trail={
+            <TrailValue
+              value={
+                themePreference === "system"
+                  ? "System"
+                  : themePreference === "light"
+                    ? "Light"
+                    : "Dark"
+              }
+            />
+          }
+        />
       </View>
 
       <View style={styles.section}>
-        <SectionLabel label="Playback" />
-        <View style={styles.rows}>
-          <SettingRow
-            sub="Continue at the exact word after a break"
-            title="Resume where you left off"
-            trail={
-              <Toggle
-                label="Resume where you left off"
-                on={preferences.resumeWhereLeftOff}
-                onPress={() =>
-                  updatePreferences({
-                    resumeWhereLeftOff: !preferences.resumeWhereLeftOff,
-                  })
-                }
-              />
-            }
-          />
-        </View>
-      </View>
-
-      <View style={styles.note}>
-        <KeyIcon color={colors.accent} size={15} />
-        <Text style={styles.noteText}>
-          <Text style={styles.noteStrong}>Stored on this phone only.</Text> No
-          account, no sync. Keys are used only when you start a narration or a
-          conversation.
-        </Text>
+        <Text style={styles.sectionLabel}>Explain</Text>
+        <View style={styles.sectionLine} />
+        <SettingRow
+          onPress={() => openEditor("explainServer")}
+          sub="OpenAI-compatible endpoint"
+          title="Explain server"
+          trail={
+            <TrailValue
+              value={
+                preferences.explainServerUrl.replace(/^https?:\/\//, "") ||
+                "Not set"
+              }
+            />
+          }
+        />
+        <SettingRow
+          onPress={() => openEditor("explainModel")}
+          sub="A free model from openrouter.ai"
+          title="Explain model"
+          trail={<TrailValue value={preferences.explainModel || "Not set"} />}
+        />
+        <SettingRow
+          onPress={() => openEditor("explainKey")}
+          sub="Used only when you tap Explain"
+          title="Explain API key"
+          trail={<TrailValue value={maskKey(preferences.explainApiKey)} />}
+        />
       </View>
 
       <Modal
@@ -506,118 +434,54 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  eyebrow: {
-    fontFamily: fonts.monoMedium,
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 48,
+    paddingTop: 4,
+  },
+  topBarSide: {
+    width: 60,
+  },
+  topBarTitle: {
+    fontFamily: fonts.uiMedium,
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: "uppercase",
     color: colors.muted,
   },
+  topBarMeta: {
+    width: 60,
+    textAlign: "right",
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
   title: {
-    marginTop: 6,
-    fontFamily: fonts.displayLight,
-    fontSize: 38,
-    lineHeight: 38,
-    letterSpacing: -1.14,
+    marginTop: spacing.md,
+    fontFamily: fonts.uiSemibold,
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: -1.6,
     color: colors.ink,
   },
   section: {
-    marginTop: spacing.md,
-    gap: 3,
-  },
-  rows: {
-    marginTop: 3,
-  },
-  trailValue: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 11,
-    letterSpacing: 0.66,
-    textTransform: "uppercase",
-    color: colors.ink,
-  },
-  trailAccent: {
-    color: colors.accent,
-  },
-  keyMask: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 26,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-  },
-  keyMaskText: {
-    fontFamily: fonts.mono,
-    fontSize: 10,
-    letterSpacing: 0.4,
-    color: colors.muted,
-  },
-  serverBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 24,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: colors.raised,
-  },
-  serverBadgeOn: {
-    backgroundColor: colors.accentSoft,
-  },
-  serverBadgeOff: {
-    backgroundColor: colors.dangerSoft,
-  },
-  serverDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.muted,
-  },
-  serverDotOn: {
-    backgroundColor: colors.accent,
-  },
-  serverDotOff: {
-    backgroundColor: colors.danger,
-  },
-  serverBadgeText: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  serverBadgeTextOn: {
-    color: colors.accent,
-  },
-  serverBadgeTextOff: {
-    color: colors.danger,
-  },
-  note: {
     marginTop: spacing.lg,
-    marginBottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: radii.md,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: "rgba(22, 22, 19, 0.6)",
   },
-  noteText: {
-    flex: 1,
-    fontFamily: fonts.ui,
-    fontSize: 11.5,
-    lineHeight: 17,
+  sectionLabel: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
     color: colors.muted,
   },
-  noteStrong: {
-    fontFamily: fonts.uiMedium,
-    color: colors.ink,
+  sectionLine: {
+    marginTop: 8,
+    height: 1,
+    backgroundColor: colors.line,
   },
   backdrop: {
     position: "absolute",
@@ -643,7 +507,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   sheetEyebrow: {
-    fontFamily: fonts.monoMedium,
+    fontFamily: fonts.uiSemibold,
     fontSize: 9,
     letterSpacing: 1.2,
     textTransform: "uppercase",
@@ -663,8 +527,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     backgroundColor: colors.raised,
     paddingHorizontal: 14,
-    fontFamily: fonts.mono,
-    fontSize: 12,
+    fontFamily: fonts.ui,
+    fontSize: 13,
     color: colors.ink,
   },
   chipRow: {
@@ -685,8 +549,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
   },
   chipText: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
+    fontFamily: fonts.uiMedium,
+    fontSize: 12,
     color: colors.muted,
   },
   chipTextSelected: {
@@ -705,5 +569,13 @@ const styles = StyleSheet.create({
   sheetActions: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  trailValue: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  trailAccent: {
+    color: colors.accent,
   },
 });
