@@ -104,6 +104,15 @@ export function DocumentIcon({ color, size = 19 }: IconProps) {
   );
 }
 
+export function NotesIcon({ color, size }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size}>
+      <Path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4.2L5.5 20V5a1 1 0 0 1 1-1Z" />
+      <Path d="M9.5 8.5h5M9.5 12h3.5" />
+    </StrokeIcon>
+  );
+}
+
 export function PlayIcon({ color, size = 22 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

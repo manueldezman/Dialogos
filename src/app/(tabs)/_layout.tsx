@@ -3,9 +3,9 @@ import { StyleSheet, View } from "react-native";
 
 import {
   LibraryIcon,
+  NotesIcon,
   PlayerIcon,
   ReaderIcon,
-  SettingsIcon,
 } from "@/components/icons";
 import { colors, fonts } from "@/theme";
 
@@ -71,11 +71,11 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="settings"
+          name="notes"
           options={{
-            title: "Settings",
+            title: "Notes",
             tabBarIcon: ({ color }) => (
-              <SettingsIcon
+              <NotesIcon
                 color={typeof color === "string" ? color : colors.faint}
               />
             ),

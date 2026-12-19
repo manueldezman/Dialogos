@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
   Modal,
@@ -9,12 +10,14 @@ import {
 } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
+import { AppMenu } from "@/components/AppMenu";
 import { ChevronRightIcon, KeyIcon } from "@/components/icons";
 import { SectionLabel } from "@/components/SectionLabel";
 import { SettingRow } from "@/components/SettingRow";
 import { Screen } from "@/components/Screen";
 import { Toggle } from "@/components/Toggle";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useTheme } from "@/context/ThemeContext";
 import { normalizeTtsServerUrl } from "@/preparation/ttsClient";
 import { colors, fonts, radii, spacing } from "@/theme";
 
@@ -68,7 +71,10 @@ function TrailValue({
 }
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
+  const { preference: themePreference, setPreference } = useTheme();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [editing, setEditing] = useState<EditableKey | null>(null);
   const [draft, setDraft] = useState("");
   const [testing, setTesting] = useState(false);
@@ -184,9 +190,34 @@ export default function SettingsScreen() {
   const isSecret = editing ? SECRET_KEYS.includes(editing) : false;
 
   return (
-    <Screen title="Settings" hideHeader>
+    <Screen title="Settings" hideHeader onBack={() => router.back()}>
       <Text style={styles.eyebrow}>Local preferences</Text>
       <Text style={styles.title}>Settings</Text>
+
+      <View style={styles.section}>
+        <SectionLabel label="Appearance" />
+        <View style={styles.rows}>
+          <SettingRow
+            onPress={() => setAppearanceOpen(true)}
+            sub="Light, dark, or follow the phone"
+            title="Theme"
+            trail={
+              <>
+                <TrailValue
+                  value={
+                    themePreference === "system"
+                      ? "System"
+                      : themePreference === "light"
+                        ? "Light"
+                        : "Dark"
+                  }
+                />
+                <ChevronRightIcon color={colors.faint} />
+              </>
+            }
+          />
+        </View>
+      </View>
 
       <View style={styles.section}>
         <SectionLabel label="Narration" />
@@ -459,6 +490,17 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      <AppMenu
+        items={[
+          { label: "System", onPress: () => setPreference("system") },
+          { label: "Light", onPress: () => setPreference("light") },
+          { label: "Dark", onPress: () => setPreference("dark") },
+        ]}
+        onClose={() => setAppearanceOpen(false)}
+        title="Theme"
+        visible={appearanceOpen}
+      />
     </Screen>
   );
 }

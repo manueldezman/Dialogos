@@ -7,10 +7,19 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/notes/NotesContext";
 import { PreferencesProvider } from "@/context/PreferencesContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { useWindowRecovery } from "@/hooks/useWindowRecovery";
 import { colors } from "@/theme";
 
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <ThemedRoot />
+    </ThemeProvider>
+  );
+}
+
+function ThemedRoot() {
   useWindowRecovery();
   const [fontsLoaded] = useFonts({
     Inter_400Regular: require("../../assets/fonts/Inter_400Regular.ttf"),
@@ -40,6 +49,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="preparation" />
+                <Stack.Screen name="settings" />
                 <Stack.Screen name="notes" />
                 <Stack.Screen name="note/[id]" />
               </Stack>

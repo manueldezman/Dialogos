@@ -1,5 +1,54 @@
-export const colors = {
-  // Dialogos handoff tokens, dark theme.
+export type ThemeColors = {
+  ground: string;
+  surface: string;
+  raised: string;
+  line: string;
+  lineStrong: string;
+  ink: string;
+  muted: string;
+  faint: string;
+  soft: string;
+  accent: string;
+  accentInk: string;
+  highlight: string;
+  page: string;
+  body: string;
+  title: string;
+  background: string;
+  surfaceMuted: string;
+  text: string;
+  border: string;
+  accentSoft: string;
+  danger: string;
+  dangerSoft: string;
+};
+
+export const lightColors: ThemeColors = {
+  ground: "#EDE8D8",
+  surface: "#F6F2E6",
+  raised: "#FFFFFF",
+  line: "#D6CFBC",
+  lineStrong: "#C9C2B0",
+  ink: "#0B1410",
+  muted: "#5E6F64",
+  faint: "#8CA396",
+  soft: "#3B382F",
+  accent: "#C9F24A",
+  accentInk: "#0B1410",
+  highlight: "#DCEFA8",
+  page: "#FFFFFF",
+  body: "#1A2218",
+  title: "#4E6114",
+  background: "#EDE8D8",
+  surfaceMuted: "#F6F2E6",
+  text: "#0B1410",
+  border: "#D6CFBC",
+  accentSoft: "rgba(201, 242, 74, 0.30)",
+  danger: "#A33B2B",
+  dangerSoft: "rgba(163, 59, 43, 0.12)",
+};
+
+export const darkColors: ThemeColors = {
   ground: "#0B1410",
   surface: "#111E18",
   raised: "#16241D",
@@ -15,7 +64,6 @@ export const colors = {
   page: "#111E18",
   body: "#D6D2C4",
   title: "#C9F24A",
-  // Compatibility names used across the app.
   background: "#0B1410",
   surfaceMuted: "#111E18",
   text: "#EDE8D8",
@@ -23,7 +71,50 @@ export const colors = {
   accentSoft: "rgba(201, 242, 74, 0.13)",
   danger: "#FF7A6B",
   dangerSoft: "rgba(255, 122, 107, 0.14)",
-} as const;
+};
+
+export type ThemeScheme = "light" | "dark";
+
+let activeScheme: ThemeScheme = "dark";
+let activeColors: ThemeColors = darkColors;
+
+export function setActiveTheme(scheme: ThemeScheme) {
+  activeScheme = scheme;
+  activeColors = scheme === "light" ? lightColors : darkColors;
+}
+
+export function getActiveTheme() {
+  return { scheme: activeScheme, colors: activeColors };
+}
+
+const DARK_TO_LIGHT = new Map<string, string>();
+const LIGHT_TO_DARK = new Map<string, string>();
+
+for (const key of Object.keys(darkColors) as (keyof ThemeColors)[]) {
+  DARK_TO_LIGHT.set(darkColors[key], lightColors[key]);
+  LIGHT_TO_DARK.set(lightColors[key], darkColors[key]);
+}
+
+export function resolveThemeColor(value: string) {
+  if (activeScheme === "light") {
+    return DARK_TO_LIGHT.get(value) ?? value;
+  }
+
+  return LIGHT_TO_DARK.get(value) ?? value;
+}
+
+// Reads return the palette of the active theme at render time. Static
+// StyleSheet values are created once, so the color preprocessor in
+// ThemeContext remaps those when the theme changes.
+export const colors: ThemeColors = new Proxy({} as ThemeColors, {
+  get: (_target, property) => {
+    if (typeof property !== "string") {
+      return undefined;
+    }
+
+    return activeColors[property as keyof ThemeColors];
+  },
+});
 
 export const fonts = {
   displayLight: "Newsreader_400Regular",

@@ -5,11 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PromptSheet } from "@/components/PromptSheet";
 import { SectionLabel } from "@/components/SectionLabel";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PlusIcon,
-} from "@/components/icons";
+import { ChevronRightIcon, PlusIcon } from "@/components/icons";
 import { useNotes } from "@/notes/NotesContext";
 import type { Note } from "@/notes/types";
 import { noteSummary } from "@/notes/types";
@@ -76,14 +72,6 @@ export default function NotesScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <View style={styles.topbar}>
-        <Pressable
-          accessibilityLabel="Back to library"
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={styles.abButton}
-        >
-          <ChevronLeftIcon color={colors.ink} />
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => setCreating(true)}
@@ -231,7 +219,7 @@ const styles = StyleSheet.create({
   topbar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     paddingHorizontal: spacing.md2,
     paddingVertical: spacing.sm,
   },
