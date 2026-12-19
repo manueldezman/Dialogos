@@ -16,9 +16,7 @@ import {
 } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
 
-import { activeWordIndex } from "@/audiobook/alignment";
 import { loadAlignment, type SavedAlignment } from "@/audiobook/alignmentStore";
 import { loadTranscript } from "@/audiobook/transcriptStore";
 import type { AudiobookTranscript } from "@/audiobook/transcription";
@@ -31,12 +29,11 @@ import { PlayButton } from "@/components/PlayButton";
 import { Screen } from "@/components/Screen";
 import { Waveform } from "@/components/Waveform";
 import {
-  ChatIcon,
+  BookmarkIcon,
   ChevronDownIcon,
   MoreIcon,
   NextChapterIcon,
   PreviousChapterIcon,
-  SectionsIcon,
 } from "@/components/icons";
 import {
   AgentAudioWebView,
@@ -89,45 +86,6 @@ function formatTimestamp(seconds: number) {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-function CoverArt({ color }: { color: string }) {
-  return (
-    <Svg width={118} height={60} viewBox="0 0 120 64" fill="none">
-      <Path d="M43 54a17 17 0 0 1 34 0Z" fill={color} stroke="none" />
-      <Path
-        d="M10 54h100"
-        stroke={color}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M60 22V12"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M40 29l-6-7M80 29l6-7"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M29 40l-8-4M91 40l8-4"
-        stroke={color}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M24 54h-9M105 54h-9"
-        stroke={color}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        opacity={0.55}
-      />
-    </Svg>
-  );
-}
-
 function RoundButton({
   label,
   onPress,
@@ -145,35 +103,6 @@ function RoundButton({
       style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
     >
       {children}
-    </Pressable>
-  );
-}
-
-function Pill({
-  label,
-  icon,
-  ask = false,
-  onPress,
-}: {
-  label: string;
-  icon?: ReactNode;
-  ask?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.pill,
-        ask ? styles.pillAsk : null,
-        pressed && styles.pressed,
-      ]}
-    >
-      {icon}
-      <Text style={[styles.pillLabel, ask ? styles.pillLabelAsk : null]}>
-        {label}
-      </Text>
     </Pressable>
   );
 }
@@ -535,31 +464,6 @@ function NarrationPlayer({
 
     return active;
   })();
-  const readAlongWords: { text: string; start: number; end: number }[] =
-    alignment && alignment.words.length > 0
-      ? alignment.words
-      : (transcript?.words ?? []).map((word) => ({
-          text: word.word,
-          start: word.start,
-          end: word.end,
-        }));
-  const activeReadAlongIndex = activeWordIndex(
-    readAlongWords,
-    status.currentTime,
-  );
-  const readAlongStart = Math.max(0, activeReadAlongIndex - 16);
-  const readAlongEnd = Math.min(
-    readAlongWords.length,
-    Math.max(activeReadAlongIndex + 34, 40),
-  );
-  const narrationWords = isAudiobook
-    ? readAlongWords
-        .slice(readAlongStart, readAlongEnd)
-        .map((word) => ({ text: word.text }))
-    : words.map((word) => ({ text: word.text }));
-  const narrationActiveIndex = isAudiobook
-    ? activeReadAlongIndex - readAlongStart
-    : activeParagraphWordIndex;
   const duration = status.duration > 0 ? status.duration : 0;
   const progress = duration > 0 ? (status.currentTime / duration) * 100 : 0;
   const characterOffset = words
@@ -817,14 +721,101 @@ function NarrationPlayer({
     setMoreOpen(true);
   }
 
-  const chapterEnd =
+  const [bookmarkTime, setBookmarkTime] = useState<number | null>(null);
+
+  type NarrationLine = {
+    text: string;
+    start: number;
+    end: number;
+    words?: { text: string; start: number; end: number }[];
+  };
+
+  function groupWords(
+    words: { text: string; start: number; end: number }[],
+    size: number,
+  ): NarrationLine[] {
+    const lines: NarrationLine[] = [];
+
+    for (let position = 0; position < words.length; position += size) {
+      const group = words.slice(position, position + size);
+
+      if (group.length === 0) {
+        continue;
+      }
+
+      lines.push({
+        text: group.map((word) => word.text).join(" "),
+        start: group[0].start,
+        end: group[group.length - 1].end,
+        words: group,
+      });
+    }
+
+    return lines;
+  }
+
+  const transcriptWordLines: { text: string; start: number; end: number }[] =
+    alignment && alignment.words.length > 0
+      ? alignment.words
+      : (transcript?.words ?? []).map((word) => ({
+          text: word.word,
+          start: word.start,
+          end: word.end,
+        }));
+  const narrationLines: NarrationLine[] = isAudiobook
+    ? groupWords(transcriptWordLines, 12)
+    : paragraphs.map((paragraph) => ({
+        text: paragraph.text,
+        start: paragraph.index,
+        end: paragraph.index,
+        words:
+          current?.index === paragraph.index && words.length > 0
+            ? words.map((word) => ({
+                text: word.text,
+                start: word.start,
+                end: word.end,
+              }))
+            : undefined,
+      }));
+  const currentLineIndex = isAudiobook
+    ? narrationLines.reduce(
+        (active, line, position) =>
+          line.start <= status.currentTime + 0.05 ? position : active,
+        0,
+      )
+    : Math.min(index - 1, Math.max(0, narrationLines.length - 1));
+  const firstVisibleLine = Math.max(0, currentLineIndex - 2);
+  const visibleLines = narrationLines.slice(
+    firstVisibleLine,
+    currentLineIndex + 4,
+  );
+  const chapterLabel = isAudiobook
+    ? chapterEntries.length > 0
+      ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
+      : "Audiobook"
+    : `Paragraph ${index} of ${total}`;
+  const chapterTitle = isAudiobook
+    ? (chapterEntries[currentChapterIndex]?.title ?? document.title)
+    : (sections[sectionPosition]?.title ?? document.title);
+  const remainingToChapter =
     isAudiobook && chapterEntries[currentChapterIndex + 1]
-      ? chapterEntries[currentChapterIndex + 1].start
-      : duration;
-  const remaining = Math.max(0, chapterEnd - status.currentTime);
-  const coverNumber = isAudiobook
-    ? `${chapterEntries.length} ch`
-    : `${document.audioParagraphCount ?? 0} par`;
+      ? chapterEntries[currentChapterIndex + 1].start - status.currentTime
+      : duration - status.currentTime;
+  const metaLine = isAudiobook
+    ? ["Audiobook", chapterTitle, duration > 0 ? formatTimestamp(duration) : ""]
+        .filter(Boolean)
+        .join(" · ")
+    : [`${document.kind.toUpperCase()}`, `${total} paragraphs`].join(" · ");
+
+  function toggleBookmark() {
+    if (bookmarkTime !== null) {
+      void playlist.seekTo(bookmarkTime);
+      setBookmarkTime(null);
+      return;
+    }
+
+    setBookmarkTime(status.currentTime);
+  }
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
@@ -832,97 +823,64 @@ function NarrationPlayer({
         <RoundButton label="Minimize player" onPress={onClose}>
           <ChevronDownIcon color={colors.ink} />
         </RoundButton>
-        <View style={styles.abTitle}>
-          <Text style={styles.abEyebrow}>Now playing</Text>
-          <Text style={styles.abPage}>
-            {isAudiobook
-              ? chapterEntries.length > 0
-                ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
-                : "Audiobook"
-              : `Paragraph ${index} of ${total}`}
-          </Text>
-        </View>
+        <Text style={styles.nowPlaying}>
+          Now playing · {isAudiobook ? "Original audio" : "Narration"}
+        </Text>
         <RoundButton label="More options" onPress={openMoreMenu}>
           <MoreIcon color={colors.ink} />
         </RoundButton>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.stage}
+        contentContainerStyle={styles.playerContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.cover}>
-          <View style={styles.coverTop}>
-            <Text style={styles.coverTopText}>
-              {document.kind === "audiobook"
-                ? "Audiobook"
-                : document.kind === "epub"
-                  ? "Ebook"
-                  : "Document"}
-            </Text>
-            <Text style={styles.coverTopText}>{coverNumber}</Text>
-          </View>
-          <View style={styles.coverArt}>
-            <CoverArt color={colors.accentInk} />
-          </View>
-          <Text numberOfLines={3} style={styles.coverTitle}>
-            {document.title}
-          </Text>
-          <View style={styles.coverFoot}>
-            <Text style={styles.coverFootText}>Dialogos</Text>
-            <Text style={styles.coverFootText}>
-              {isAudiobook ? "Narration" : "Cloned voice"}
-            </Text>
-          </View>
-        </View>
+        <Text numberOfLines={2} style={styles.bookTitle}>
+          {document.title}
+        </Text>
+        <Text style={styles.bookMeta}>{metaLine}</Text>
 
-        <View style={styles.narrating}>
-          <Text style={styles.narratingEyebrow}>Narrating now</Text>
-          {isAudiobook ? (
-            narrationWords.length > 0 ? (
-              <Text style={styles.narratingText}>
-                {narrationWords.map((word, position) => (
-                  <Text
-                    key={`${position}-${word.text}`}
-                    style={
-                      position === narrationActiveIndex
-                        ? styles.nowWord
-                        : undefined
-                    }
-                  >
-                    {word.text}
-                    {position < narrationWords.length - 1 ? " " : ""}
-                  </Text>
-                ))}
-              </Text>
-            ) : (
-              <Text style={styles.narratingText}>
-                {chapterEntries[currentChapterIndex]?.title ??
-                  "Original narration"}
-              </Text>
-            )
-          ) : current?.error ? (
-            <Text style={styles.errorText}>{current.error}</Text>
-          ) : narrationWords.length > 0 ? (
-            <Text style={styles.narratingText}>
-              {narrationWords.map((word, position) => (
-                <Text
-                  key={`${position}-${word.text}`}
-                  style={
-                    position === narrationActiveIndex
-                      ? styles.nowWord
-                      : undefined
-                  }
-                >
-                  {word.text}
-                  {position < narrationWords.length - 1 ? " " : ""}
-                </Text>
-              ))}
-            </Text>
+        <View style={styles.linesBlock}>
+          {visibleLines.length === 0 ? (
+            <Text style={styles.lineText}>Loading the narration</Text>
           ) : (
-            <Text style={styles.narratingText}>
-              {current?.meta?.text ?? "Preparing the narration text"}
-            </Text>
+            visibleLines.map((line, position) => {
+              const absolute = firstVisibleLine + position;
+              const offset = absolute - currentLineIndex;
+              const isCurrent = offset === 0;
+              const opacity =
+                offset < 0
+                  ? Math.max(0.22, 1 + offset * 0.34)
+                  : Math.max(0.16, 1 - offset * 0.26);
+
+              return (
+                <Text
+                  key={`${absolute}-${line.start}`}
+                  style={[
+                    styles.lineText,
+                    isCurrent ? styles.lineCurrent : null,
+                    { opacity },
+                  ]}
+                >
+                  {isCurrent && line.words && line.words.length > 0
+                    ? line.words.map((word, wordIndex) => (
+                        <Text
+                          key={`${wordIndex}-${word.text}`}
+                          style={
+                            word.start <= status.currentTime + 0.01 &&
+                            status.currentTime < word.end + 0.05
+                              ? styles.liveWord
+                              : undefined
+                          }
+                        >
+                          {word.text}
+                          {wordIndex < (line.words?.length ?? 0) - 1 ? " " : ""}
+                        </Text>
+                      ))
+                    : line.text}
+                </Text>
+              );
+            })
           )}
         </View>
 
@@ -933,48 +891,71 @@ function NarrationPlayer({
               {formatTimestamp(status.currentTime)}
             </Text>
             <Text style={styles.waveTime}>
-              {formatTimestamp(remaining)} left
-              {isAudiobook && chapterEntries.length > 0 ? " in chapter" : ""}
+              {formatTimestamp(Math.max(0, remainingToChapter))} left
             </Text>
             <Text style={styles.waveTime}>{formatTimestamp(duration)}</Text>
           </View>
         </View>
 
-        <View style={styles.transport}>
-          <RoundButton label="Previous section" onPress={goToPreviousSection}>
+        <View style={styles.chapterRow}>
+          <Pressable
+            accessibilityLabel="Previous chapter"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={goToPreviousSection}
+          >
             <PreviousChapterIcon color={colors.ink} />
-          </RoundButton>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowSections((visible) => !visible)}
+            style={styles.chapterCenter}
+          >
+            <Text style={styles.chapterEyebrow}>{chapterLabel}</Text>
+            <Text numberOfLines={1} style={styles.chapterTitle}>
+              {chapterTitle}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Next chapter"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={goToNextSection}
+          >
+            <NextChapterIcon color={colors.ink} />
+          </Pressable>
+        </View>
+
+        <View style={styles.transportRow}>
+          <Pressable
+            accessibilityLabel="Change speed"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={cycleSpeed}
+          >
+            <Text style={styles.speedLabel}>
+              {preferences.narrationSpeed.toFixed(1)}×
+            </Text>
+          </Pressable>
           <PlayButton
             playing={status.playing}
             size="lg"
             onPress={togglePlayback}
           />
-          <RoundButton label="Next section" onPress={goToNextSection}>
-            <NextChapterIcon color={colors.ink} />
-          </RoundButton>
-        </View>
-
-        <View style={styles.utils}>
-          <Pill label={`${preferences.narrationSpeed}×`} onPress={cycleSpeed} />
-          <Pill
-            icon={<SectionsIcon color={colors.ink} />}
-            label="Sections"
-            onPress={() => setShowSections((visible) => !visible)}
-          />
-          {isAudiobook ? null : (
-            <Pill
-              ask
-              icon={<ChatIcon color={colors.accent} />}
-              label="Ask the book"
-              onPress={() => {
-                if (!conversation.active) {
-                  void conversation.start();
-                }
-
-                setAskSheetOpen(true);
-              }}
+          <Pressable
+            accessibilityLabel={
+              bookmarkTime !== null ? "Go to bookmark" : "Bookmark this spot"
+            }
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={toggleBookmark}
+          >
+            <BookmarkIcon
+              color={bookmarkTime !== null ? colors.accent : colors.ink}
+              filled={bookmarkTime !== null}
+              size={20}
             />
-          )}
+          </Pressable>
         </View>
 
         {transcriptBusy ? (
@@ -1002,6 +983,11 @@ function NarrationPlayer({
         ) : conversation.status === "error" && conversation.error ? (
           <Text style={styles.errorText}>{conversation.error}</Text>
         ) : null}
+
+        <Text style={styles.privacyNote}>
+          Voice conversations send your speech and relevant document passages to
+          Deepgram.
+        </Text>
 
         {showSections ? (
           <View style={styles.sectionList}>
@@ -1100,14 +1086,6 @@ function NarrationPlayer({
         />
       ) : null}
 
-      {conversation.active ? (
-        <AgentAudioWebView
-          ref={audioEngineRef}
-          onMicError={conversation.reportMicError}
-          onPcm={conversation.sendMicAudio}
-        />
-      ) : null}
-
       <AppMenu
         items={moreItems}
         onClose={() => setMoreOpen(false)}
@@ -1129,6 +1107,14 @@ function NarrationPlayer({
         title="Attach ebook"
         visible={companionOpen}
       />
+
+      {conversation.active ? (
+        <AgentAudioWebView
+          ref={audioEngineRef}
+          onMicError={conversation.reportMicError}
+          onPcm={conversation.sendMicAudio}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1495,5 +1481,96 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+  },
+
+  nowPlaying: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  playerContent: {
+    paddingHorizontal: spacing.md2,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  bookTitle: {
+    fontFamily: fonts.uiSemibold,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -1,
+    color: colors.ink,
+  },
+  bookMeta: {
+    marginTop: 6,
+    fontFamily: fonts.uiMedium,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  linesBlock: {
+    marginTop: spacing.lg,
+    minHeight: 340,
+    gap: 16,
+  },
+  lineText: {
+    fontFamily: fonts.ui,
+    fontSize: 26,
+    lineHeight: 33,
+    letterSpacing: -0.5,
+    color: colors.ink,
+  },
+  lineCurrent: {
+    fontFamily: fonts.uiSemibold,
+    color: colors.ink,
+  },
+  liveWord: {
+    color: colors.accent,
+  },
+  chapterRow: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  chapterCenter: {
+    flex: 1,
+    alignItems: "center",
+    gap: 2,
+  },
+  chapterEyebrow: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.muted,
+  },
+  chapterTitle: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 26,
+    color: colors.ink,
+  },
+  transportRow: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  privacyNote: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.ui,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: colors.muted,
+  },
+  speedLabel: {
+    fontFamily: fonts.uiMedium,
+    fontSize: 20,
+    color: colors.ink,
   },
 });
