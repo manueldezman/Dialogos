@@ -1,0 +1,30 @@
+{
+  "name": "Dialogos design handoff",
+  "canvas": "https://doop.design/c/Tui4bwIhIG",
+  "themes": ["light", "dark"],
+  "tokens": "tokens.json",
+  "components": [
+    {
+      "id": "VoiceOrb",
+      "spec": "components/VoiceOrb.md",
+      "status": "sample"
+    }
+  ],
+  "features": [
+    {
+      "id": "02-reader",
+      "title": "Reader",
+      "spec": "features/02-reader.md",
+      "frames": {
+        "light": "JckJmZOcSs",
+        "dark": "OXTsgQJcHY"
+      },
+      "refs": {
+        "light": "refs/02-reader/light.png",
+        "dark": "refs/02-reader/dark.png",
+        "html": "refs/02-reader/screen.html"
+      },
+      "status": "sample"
+    }
+  ]
+}

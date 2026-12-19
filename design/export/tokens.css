@@ -1,0 +1,60 @@
+/* Dialogos UI tokens — light is :root, dark is [data-theme="dark"] */
+:root {
+  --lyr-1: #C9D48F;
+  --lyr-2: #E3B79E;
+  --lyr-3: #AEC4CF;
+  --lyr-4: #C9D3DA;
+  --lyr-base: linear-gradient(160deg,#E6E3C8,#DDE3DE 45%,#D5DFE4);
+  --lyr-veil: rgba(237,232,216,.5);
+  --blob: #0B1410;
+  --note-bg: #FFFFFF;
+  --orb-bg: #0B1410;
+  --orb-fg: #C9F24A;
+  --sheet: #FFFFFF;
+  --ground: #EDE8D8;
+  --ink: #0B1410;
+  --muted: #5E6F64;
+  --line: #D6CFBC;
+  --accent: #C9F24A;
+  --accent-ink: #0B1410;
+  --faint: #8CA396;
+  --soft: #3B382F;
+  --highlight: #DCEFA8;
+  --page: #FFFFFF;
+  --surface: #F6F2E6;
+  --wave: #E4E1D8;
+  --line-strong: #C9C2B0;
+  --title: #4E6114;
+  --body: #1A2218;
+  --toc-active: #FDF3D6;
+}
+
+[data-theme="dark"] {
+  --lyr-1: #6E7A2E;
+  --lyr-2: #8A4B2A;
+  --lyr-3: #3E5A6B;
+  --lyr-4: #1E2B38;
+  --lyr-base: linear-gradient(160deg,#4A5A2A,#2A3A32 45%,#1E2B38);
+  --lyr-veil: rgba(11,20,16,.35);
+  --blob: #C9F24A;
+  --note-bg: #111E18;
+  --orb-bg: #C9F24A;
+  --orb-fg: #0B1410;
+  --sheet: #111E18;
+  --ground: #0B1410;
+  --ink: #EDE8D8;
+  --muted: #8CA396;
+  --line: #22332A;
+  --accent: #C9F24A;
+  --accent-ink: #0B1410;
+  --faint: #5E6F64;
+  --soft: #CFCBBD;
+  --highlight: #2A3A1A;
+  --page: #111E18;
+  --surface: #111E18;
+  --wave: #22332A;
+  --line-strong: #2E4437;
+  --title: #C9F24A;
+  --body: #D6D2C4;
+  --toc-active: #1A2A1F;
+}
