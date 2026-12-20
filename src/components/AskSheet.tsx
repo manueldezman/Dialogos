@@ -13,7 +13,8 @@ import Svg, { Circle } from "react-native-svg";
 import { CloseIcon, KeyboardIcon } from "@/components/icons";
 import type { VoiceConversation } from "@/conversation/useVoiceConversation";
 import { useNow } from "@/hooks/useNow";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type AskSheetProps = {
   quote: string | null;
@@ -33,6 +34,7 @@ function formatTimer(milliseconds: number) {
 }
 
 function DotMatrix({ active }: { active: boolean }) {
+  const { colors } = useTheme();
   const [scale] = useState(() => new Animated.Value(1));
   const dots = useMemo(() => {
     const list: { x: number; y: number; radius: number; opacity: number }[] =
@@ -110,6 +112,8 @@ export function AskSheet({
   onMinimize,
   onEnd,
 }: AskSheetProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const [typeOpen, setTypeOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const now = useNow(Boolean(conversation.startedAt));
@@ -246,7 +250,8 @@ export function AskSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     position: "absolute",
     top: 0,
@@ -391,3 +396,7 @@ const styles = StyleSheet.create({
     color: colors.faint,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

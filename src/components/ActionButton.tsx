@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { colors, fonts, radii } from "@/theme";
+import { fonts, radii, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type ActionButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
@@ -17,6 +18,7 @@ export function ActionButton({
   variant = "secondary",
   disabled = false,
 }: ActionButtonProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   const primary = variant === "primary";
   const danger = variant === "danger";
   const ghost = variant === "ghost";
@@ -50,7 +52,8 @@ export function ActionButton({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   button: {
     minHeight: 42,
     alignItems: "center",
@@ -94,3 +97,7 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

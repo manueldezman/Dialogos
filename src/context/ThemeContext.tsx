@@ -8,18 +8,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { processColor, StyleSheet, useColorScheme, View } from "react-native";
+import { useColorScheme } from "react-native";
 
 import {
   darkColors,
   lightColors,
-  resolveThemeColor,
-  setActiveTheme,
   type ThemeColors,
-  type ThemeScheme,
 } from "@/theme";
 
 export type ThemePreference = "system" | "light" | "dark";
+export type ThemeScheme = "light" | "dark";
 
 type ThemeContextValue = {
   scheme: ThemeScheme;
@@ -31,41 +29,20 @@ type ThemeContextValue = {
 const STORAGE_KEY = "@dialogos/theme";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-const COLOR_PROPERTIES = [
-  "color",
-  "backgroundColor",
-  "borderColor",
-  "borderTopColor",
-  "borderRightColor",
-  "borderBottomColor",
-  "borderLeftColor",
-  "borderStartColor",
-  "borderEndColor",
-  "shadowColor",
-  "textDecorationColor",
-  "tintColor",
-  "overlayColor",
-];
-
-// Keep the default color processing, but remap design token values to the
-// active theme first. StyleSheet values are created once at module load, so
-// this is what lets static styles follow a theme change.
-for (const property of COLOR_PROPERTIES) {
-  StyleSheet.setStyleAttributePreprocessor(property, (value: unknown) =>
-    typeof value === "string" ? processColor(resolveThemeColor(value)) : value,
-  );
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
+  const [preference, setPreferenceState] =
+    useState<ThemePreference>("system");
 
   useEffect(() => {
     let active = true;
 
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
-        if (active && (raw === "system" || raw === "light" || raw === "dark")) {
+        if (
+          active &&
+          (raw === "system" || raw === "light" || raw === "dark")
+        ) {
           setPreferenceState(raw);
         }
       })
@@ -88,8 +65,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         : "dark"
       : preference;
 
-  setActiveTheme(scheme);
-
   const value = useMemo(
     () => ({
       scheme,
@@ -101,11 +76,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ThemeContext.Provider value={value}>
-      <View key={scheme} style={{ flex: 1 }}>
-        {children}
-      </View>
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 }
 
@@ -117,4 +88,9 @@ export function useTheme() {
   }
 
   return context;
+}
+
+export function useThemedStyles<T>(light: T, dark: T): T {
+  const { scheme } = useTheme();
+  return scheme === "dark" ? dark : light;
 }

@@ -7,7 +7,8 @@ import {
   PlayerIcon,
   ReaderIcon,
 } from "@/components/icons";
-import { colors, fonts } from "@/theme";
+import { fonts, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export type TabBarState = {
   index: number;
@@ -40,6 +41,8 @@ export function DialogosTabBar({
   emitter,
   navigateToTab,
 }: DialogosTabBarProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -90,7 +93,8 @@ export function DialogosTabBar({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   bar: {
     flexDirection: "row",
     borderTopColor: colors.line,
@@ -117,3 +121,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

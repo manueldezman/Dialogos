@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { PauseIcon, PlayIcon } from "@/components/icons";
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type PlayButtonProps = {
   playing?: boolean;
@@ -20,6 +21,8 @@ export function PlayButton({
   size = "md",
   onPress,
 }: PlayButtonProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const dimension = DIMENSIONS[size];
 
   return (
@@ -43,7 +46,8 @@ export function PlayButton({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
@@ -64,3 +68,7 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

@@ -73,49 +73,6 @@ export const darkColors: ThemeColors = {
   dangerSoft: "rgba(255, 122, 107, 0.14)",
 };
 
-export type ThemeScheme = "light" | "dark";
-
-let activeScheme: ThemeScheme = "dark";
-let activeColors: ThemeColors = darkColors;
-
-export function setActiveTheme(scheme: ThemeScheme) {
-  activeScheme = scheme;
-  activeColors = scheme === "light" ? lightColors : darkColors;
-}
-
-export function getActiveTheme() {
-  return { scheme: activeScheme, colors: activeColors };
-}
-
-const DARK_TO_LIGHT = new Map<string, string>();
-const LIGHT_TO_DARK = new Map<string, string>();
-
-for (const key of Object.keys(darkColors) as (keyof ThemeColors)[]) {
-  DARK_TO_LIGHT.set(darkColors[key], lightColors[key]);
-  LIGHT_TO_DARK.set(lightColors[key], darkColors[key]);
-}
-
-export function resolveThemeColor(value: string) {
-  if (activeScheme === "light") {
-    return DARK_TO_LIGHT.get(value) ?? value;
-  }
-
-  return LIGHT_TO_DARK.get(value) ?? value;
-}
-
-// Reads return the palette of the active theme at render time. Static
-// StyleSheet values are created once, so the color preprocessor in
-// ThemeContext remaps those when the theme changes.
-export const colors: ThemeColors = new Proxy({} as ThemeColors, {
-  get: (_target, property) => {
-    if (typeof property !== "string") {
-      return undefined;
-    }
-
-    return activeColors[property as keyof ThemeColors];
-  },
-});
-
 export const fonts = {
   displayLight: "Newsreader_400Regular",
   display: "Newsreader_400Regular",

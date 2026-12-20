@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type ErrorBannerProps = {
   message: string;
@@ -8,6 +9,7 @@ type ErrorBannerProps = {
 };
 
 export function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <View style={styles.banner}>
       <Text style={styles.message}>{message}</Text>
@@ -24,7 +26,8 @@ export function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   banner: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -55,3 +58,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

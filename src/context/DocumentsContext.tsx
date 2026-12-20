@@ -82,7 +82,8 @@ import type {
 } from "@/preparation/types";
 import { matchWordsToTimestamps } from "@/preparation/wordMatching";
 import { usePreferences } from "@/context/PreferencesContext";
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export type ActiveExtraction = {
   documentId: string;
@@ -156,6 +157,8 @@ async function closeKeyboardBeforeNativePicker() {
 }
 
 export function DocumentsProvider({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const { preferences } = usePreferences();
   const [documents, setDocuments] = useState<StoredDocument[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -1540,7 +1543,8 @@ export function useDocuments(): DocumentsContextValue {
   return context;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   loading: {
     flex: 1,
     alignItems: "center",
@@ -1548,3 +1552,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

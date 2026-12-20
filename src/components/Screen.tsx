@@ -12,7 +12,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type ScreenProps = {
   title: string;
@@ -29,6 +30,8 @@ export function Screen({
   hideHeader = false,
   children,
 }: ScreenProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const keyboardPadding = useKeyboardPadding();
 
   useFocusEffect(
@@ -80,7 +83,8 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
@@ -138,3 +142,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

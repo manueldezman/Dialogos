@@ -10,7 +10,8 @@ import {
 } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export type Preferences = {
   narrationSpeed: number;
@@ -107,6 +108,8 @@ function normalizePreferences(raw: unknown): Preferences {
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [hydrated, setHydrated] = useState(false);
 
@@ -179,7 +182,8 @@ export function usePreferences(): PreferencesContextValue {
   return context;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   loading: {
     flex: 1,
     alignItems: "center",
@@ -187,3 +191,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

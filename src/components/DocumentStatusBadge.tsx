@@ -2,13 +2,15 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { documentStatusLabel } from "@/documents/format";
 import type { DocumentStatus } from "@/documents/types";
-import { colors, fonts, radii } from "@/theme";
+import { fonts, radii, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type DocumentStatusBadgeProps = {
   status: DocumentStatus;
 };
 
 export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   const isReady =
     status === "markdown_ready" ||
     status === "audio_ready" ||
@@ -53,7 +55,8 @@ export function DocumentStatusBadge({ status }: DocumentStatusBadgeProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -105,3 +108,7 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

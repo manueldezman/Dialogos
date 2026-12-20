@@ -10,7 +10,8 @@ import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/notes/NotesContext";
 import type { NotePoint } from "@/notes/types";
 import { noteSummary } from "@/notes/types";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type SortMode = "added" | "oldest" | "newest" | "document";
 
@@ -38,6 +39,8 @@ function sortedPoints(points: NotePoint[], mode: SortMode) {
 }
 
 export default function NoteDetailScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const noteId = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -296,7 +299,8 @@ export default function NoteDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
@@ -440,3 +444,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

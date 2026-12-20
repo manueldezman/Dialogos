@@ -11,7 +11,8 @@ import { CloseIcon } from "@/components/icons";
 import type { PickedDocument } from "@/context/DocumentsContext";
 import type { DocumentKind } from "@/documents/types";
 import { formatBytes } from "@/documents/format";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type ImportSheetProps = {
   picked: PickedDocument;
@@ -124,6 +125,8 @@ export function ImportSheet({
   onConfirm,
   importing,
 }: ImportSheetProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   return (
     <Modal animationType="fade" onRequestClose={onCancel} transparent>
       <View style={styles.root}>
@@ -226,7 +229,8 @@ export function ImportSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: "flex-end",
@@ -389,3 +393,7 @@ const styles = StyleSheet.create({
     color: colors.ground,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

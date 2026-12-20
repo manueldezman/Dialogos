@@ -1,12 +1,14 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type SectionLabelProps = {
   label: string;
 };
 
 export function SectionLabel({ label }: SectionLabelProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <View style={styles.row}>
       <Text style={styles.label}>{label}</Text>
@@ -15,7 +17,8 @@ export function SectionLabel({ label }: SectionLabelProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -34,3 +37,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

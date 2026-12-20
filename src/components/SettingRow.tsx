@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts } from "@/theme";
+import { fonts, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type SettingRowProps = {
   title: string;
@@ -11,6 +12,7 @@ type SettingRowProps = {
 };
 
 export function SettingRow({ title, sub, trail, onPress }: SettingRowProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   const content = (
     <>
       <View style={styles.text}>
@@ -36,7 +38,8 @@ export function SettingRow({ title, sub, trail, onPress }: SettingRowProps) {
   return <View style={styles.row}>{content}</View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -71,3 +74,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

@@ -16,9 +16,10 @@ import {
   type WebViewProps,
 } from "react-native-webview";
 
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
 import { getPdfEngineAssets } from "./pdfEngine";
 import { buildPdfViewerHtml } from "./viewerHtml";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export type PdfSelectionRect = {
   x: number;
@@ -65,6 +66,8 @@ const WebView = RawWebView as unknown as ComponentType<TypedWebViewProps>;
 
 export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
   function PdfViewer({ base64, onSelection, onOutline, onPage }, ref) {
+    const styles = useThemedStyles(lightStyles, darkStyles);
+    const { colors } = useTheme();
     const [engineHtml, setEngineHtml] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const webViewRef = useRef<WebViewInstance>(null);
@@ -234,7 +237,8 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(
   },
 );
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.surfaceMuted,
@@ -269,3 +273,7 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

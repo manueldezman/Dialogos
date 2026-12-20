@@ -1,12 +1,14 @@
 import { StyleSheet, View } from "react-native";
 
-import { colors, radii } from "@/theme";
+import { radii, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type ProgressBarProps = {
   percent: number;
 };
 
 export function ProgressBar({ percent }: ProgressBarProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
 
   return (
@@ -20,7 +22,8 @@ export function ProgressBar({ percent }: ProgressBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   track: {
     height: 4,
     width: "100%",
@@ -34,3 +37,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

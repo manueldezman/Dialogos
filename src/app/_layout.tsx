@@ -7,9 +7,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/notes/NotesContext";
 import { PreferencesProvider } from "@/context/PreferencesContext";
-import { ThemeProvider } from "@/context/ThemeContext";
+import { ThemeProvider, useThemedStyles } from "@/context/ThemeContext";
 import { useWindowRecovery } from "@/hooks/useWindowRecovery";
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
 
 export default function RootLayout() {
   return (
@@ -20,6 +20,7 @@ export default function RootLayout() {
 }
 
 function ThemedRoot() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   useWindowRecovery();
   const [fontsLoaded] = useFonts({
     Inter_400Regular: require("../../assets/fonts/Inter_400Regular.ttf"),
@@ -61,13 +62,17 @@ function ThemedRoot() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  loading: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    loading: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+  });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);

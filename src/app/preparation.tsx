@@ -21,7 +21,8 @@ import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 function kindLabel(document: StoredDocument) {
   if (document.kind === "epub") {
@@ -95,6 +96,8 @@ function StageRow({
   done: boolean;
   active: boolean;
 }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const label = done
     ? "Done"
     : percent > 0
@@ -145,6 +148,7 @@ function DocumentGroup({
   onRetry: (documentId: string) => void;
   onOpen: (document: StoredDocument) => void;
 }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   if (documents.length === 0) {
     return null;
   }
@@ -198,6 +202,8 @@ function DocumentGroup({
 }
 
 export default function PreparationScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const { preferences } = usePreferences();
   const {
@@ -548,7 +554,8 @@ export default function PreparationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.ground,
@@ -998,3 +1005,7 @@ const styles = StyleSheet.create({
     color: colors.ground,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

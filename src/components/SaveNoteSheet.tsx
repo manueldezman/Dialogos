@@ -10,7 +10,8 @@ import {
 
 import { CheckIcon } from "@/components/icons";
 import { useNotes } from "@/notes/NotesContext";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type SaveNoteSheetProps = {
   passage: string;
@@ -31,6 +32,8 @@ export function SaveNoteSheet({
   onClose,
   onSaved,
 }: SaveNoteSheetProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const { notes, createNote, addPoint } = useNotes();
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
     notes[0]?.id ?? null,
@@ -213,7 +216,8 @@ export function SaveNoteSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   overlay: {
     position: "absolute",
     top: 0,
@@ -408,3 +412,7 @@ const styles = StyleSheet.create({
     color: colors.ground,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

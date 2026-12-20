@@ -7,9 +7,12 @@ import { PlusIcon } from "@/components/icons";
 import { Screen } from "@/components/Screen";
 import { useNotes } from "@/notes/NotesContext";
 import type { Note } from "@/notes/types";
-import { colors, fonts, spacing } from "@/theme";
+import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export default function NotesScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const { notes, hydrated, createNote } = useNotes();
   const [creating, setCreating] = useState(false);
@@ -79,7 +82,8 @@ export default function NotesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   topline: {
     flexDirection: "row",
     alignItems: "center",
@@ -145,3 +149,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

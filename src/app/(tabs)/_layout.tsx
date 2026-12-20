@@ -5,9 +5,12 @@ import {
   DialogosTabBar,
   type DialogosTabBarProps,
 } from "@/components/DialogosTabBar";
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 export default function TabsLayout() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.root}>
       <Tabs
@@ -30,9 +33,14 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

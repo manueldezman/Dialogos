@@ -25,7 +25,8 @@ import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 const introPoints = [
   "Import a PDF, an EPUB, an audiobook, HTML, or plain text.",
@@ -107,6 +108,8 @@ function trailLabel(document: StoredDocument) {
 }
 
 export default function LibraryScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
   const {
@@ -575,7 +578,8 @@ export default function LibraryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   topline: {
     flexDirection: "row",
     alignItems: "center",
@@ -853,3 +857,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

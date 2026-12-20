@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 const HEIGHTS = [
   22, 38, 54, 30, 72, 88, 46, 64, 34, 58, 92, 70, 44, 82, 60, 36, 76, 52, 90,
@@ -13,6 +14,8 @@ type WaveformProps = {
 };
 
 export function Waveform({ percent }: WaveformProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const clamped = Math.max(0, Math.min(100, percent));
   const [scales] = useState(() =>
     HEIGHTS.map(() => new Animated.Value(1)),
@@ -65,7 +68,8 @@ export function Waveform({ percent }: WaveformProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   wave: {
     flexDirection: "row",
     alignItems: "center",
@@ -79,3 +83,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

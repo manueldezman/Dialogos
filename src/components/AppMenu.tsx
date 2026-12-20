@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 export type AppMenuItem = {
   label: string;
@@ -23,6 +24,7 @@ export function AppMenu({
   items,
   onClose,
 }: AppMenuProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <Modal
       animationType="fade"
@@ -88,7 +90,8 @@ export function AppMenu({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: "flex-end",
@@ -163,3 +166,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

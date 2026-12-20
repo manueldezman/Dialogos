@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useThemedStyles } from "@/context/ThemeContext";
 
 type ToggleProps = {
   on: boolean;
@@ -9,6 +10,7 @@ type ToggleProps = {
 };
 
 export function Toggle({ on, onPress, label }: ToggleProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <Pressable
       accessibilityLabel={label}
@@ -22,7 +24,8 @@ export function Toggle({ on, onPress, label }: ToggleProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   track: {
     width: 46,
     height: 28,
@@ -48,3 +51,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentInk,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

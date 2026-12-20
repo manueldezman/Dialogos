@@ -69,7 +69,8 @@ import {
   saveReadingProgress,
 } from "@/preparation/progress";
 import { documentSections } from "@/preparation/sections";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type LoadedParagraph = {
   index: number;
@@ -101,6 +102,7 @@ function RoundButton({
   onPress: () => void;
   children: ReactNode;
 }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <Pressable
       accessibilityLabel={label}
@@ -120,6 +122,8 @@ function NarrationPlayer({
   document: StoredDocument;
   onClose: () => void;
 }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
   const { documents, transcribeDocument, attachCompanion } = useDocuments();
@@ -1248,6 +1252,7 @@ function NarrationPlayer({
 }
 
 export default function PlayerScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   const { documents, storageSizes } = useDocuments();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const readyDocuments = documents.filter(
@@ -1317,7 +1322,8 @@ export default function PlayerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.ground,
@@ -1808,3 +1814,7 @@ const styles = StyleSheet.create({
     color: colors.accentInk,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

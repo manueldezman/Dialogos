@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { DocumentIcon } from "@/components/icons";
-import { colors, fonts } from "@/theme";
+import { fonts, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type DocRowProps = {
   title: string;
@@ -19,6 +20,8 @@ export function DocRow({
   onPress,
   onLongPress,
 }: DocRowProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,7 +45,8 @@ export function DocRow({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -90,3 +94,7 @@ const styles = StyleSheet.create({
     minWidth: 64,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

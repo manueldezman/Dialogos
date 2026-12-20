@@ -16,9 +16,9 @@ import { SettingRow } from "@/components/SettingRow";
 import { Screen } from "@/components/Screen";
 import { Toggle } from "@/components/Toggle";
 import { usePreferences } from "@/context/PreferencesContext";
-import { useTheme } from "@/context/ThemeContext";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 import { normalizeTtsServerUrl } from "@/preparation/ttsClient";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -62,6 +62,7 @@ function TrailValue({
   value: string;
   accent?: boolean;
 }) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
   return (
     <Text style={[styles.trailValue, accent ? styles.trailAccent : null]}>
       {value}
@@ -70,6 +71,8 @@ function TrailValue({
 }
 
 export default function SettingsScreen() {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
   const { preference: themePreference, setPreference } = useTheme();
@@ -433,7 +436,8 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   topBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -579,3 +583,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

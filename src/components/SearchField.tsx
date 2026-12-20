@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type SearchFieldProps = {
   value: string;
@@ -14,6 +15,8 @@ export function SearchField({
   onChangeText,
   placeholder = "Search",
 }: SearchFieldProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.field}>
       <Ionicons color={colors.faint} name="search" size={16} />
@@ -43,7 +46,8 @@ export function SearchField({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   field: {
     flexDirection: "row",
     alignItems: "center",
@@ -63,3 +67,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

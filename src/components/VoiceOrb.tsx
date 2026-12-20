@@ -9,7 +9,8 @@ import {
 } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
-import { colors } from "@/theme";
+import { darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 const STORAGE_KEY = "@dialogos/voice-button-position";
 const TOUCH_SIZE = 64;
@@ -53,6 +54,8 @@ function MicGlyph({ color }: { color: string }) {
 }
 
 export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const boundsRef = useRef({ width: 0, height: 0 });
   const positionRef = useRef({ x: MARGIN, y: MARGIN });
   const startRef = useRef({ x: MARGIN, y: MARGIN });
@@ -315,7 +318,8 @@ export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   touch: {
     position: "absolute",
     width: TOUCH_SIZE,
@@ -370,3 +374,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentInk,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+

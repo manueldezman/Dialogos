@@ -9,7 +9,8 @@ import {
 } from "react-native";
 
 import { ActionButton } from "@/components/ActionButton";
-import { colors, fonts, radii, spacing } from "@/theme";
+import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type PromptSheetProps = {
   visible: boolean;
@@ -34,6 +35,8 @@ export function PromptSheet({
   onSubmit,
   onClose,
 }: PromptSheetProps) {
+  const styles = useThemedStyles(lightStyles, darkStyles);
+  const { colors } = useTheme();
   const [value, setValue] = useState(initialValue);
   const canSubmit = value.trim().length > 0;
 
@@ -79,7 +82,8 @@ export function PromptSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   backdrop: {
     position: "absolute",
     top: 0,
@@ -137,3 +141,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
 });
+
+const lightStyles = createStyles(lightColors);
+const darkStyles = createStyles(darkColors);
+
