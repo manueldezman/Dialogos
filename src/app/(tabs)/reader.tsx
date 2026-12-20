@@ -2,7 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -127,6 +133,7 @@ export default function ReaderScreen() {
   const isHtml = document?.kind === "html";
   const isText = document?.kind === "text";
   const isAudiobook = document?.kind === "audiobook";
+  const isPdfSurface = document?.kind === "pdf";
   const [loaded, setLoaded] = useState<LoadedPdf | null>(null);
   const [paragraphs, setParagraphs] = useState<NarrationParagraph[]>([]);
   const [outline, setOutline] = useState<PdfOutlineItem[]>([]);
@@ -145,6 +152,8 @@ export default function ReaderScreen() {
   const [epubStyledView, setEpubStyledView] = useState(false);
   const [paragraphLimit, setParagraphLimit] = useState(200);
   const pdfRef = useRef<PdfViewerHandle>(null);
+  const bookScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const headingOffsets = useRef<Record<number, number>>({});
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
   const audioEngineRef = useRef<AgentAudioEngineHandle>(null);
@@ -388,9 +397,16 @@ export default function ReaderScreen() {
         page: position + 1,
         level: 1,
       }))
-    : outline;
+    : isPdfSurface
+      ? outline
+      : paragraphs
+          .filter((paragraph) => paragraph.headingLevel)
+          .map((paragraph) => ({
+            title: paragraph.text,
+            page: paragraph.index,
+            level: paragraph.headingLevel ?? 1,
+          }));
 
-  const isPdfSurface = document?.kind === "pdf";
   const canListen =
     document?.kind === "audiobook" || (document?.readyParagraphs ?? 0) > 0;
   const showBookPage =
@@ -456,6 +472,7 @@ export default function ReaderScreen() {
       <View style={[styles.pageArea, showBookPage && styles.pageAreaPaper]}>
         {showBookPage ? (
           <ScrollView
+            ref={bookScrollRef}
             contentContainerStyle={styles.bookPage}
             showsVerticalScrollIndicator={false}
           >
@@ -468,7 +485,14 @@ export default function ReaderScreen() {
             ) : (
               visibleParagraphs.map((paragraph) =>
                 paragraph.headingLevel ? (
-                  <Text key={paragraph.index} style={styles.bookChapter}>
+                  <Text
+                    key={paragraph.index}
+                    onLayout={(event) => {
+                      headingOffsets.current[paragraph.index] =
+                        event.nativeEvent.layout.y;
+                    }}
+                    style={styles.bookChapter}
+                  >
                     {paragraph.text}
                   </Text>
                 ) : (
@@ -917,8 +941,16 @@ export default function ReaderScreen() {
                             500,
                           );
                         }
-                      } else {
+                      } else if (isPdfSurface) {
                         pdfRef.current?.goToPage(item.page);
+                      } else {
+                        bookScrollRef.current?.scrollTo({
+                          y: Math.max(
+                            0,
+                            (headingOffsets.current[item.page] ?? 0) - 12,
+                          ),
+                          animated: true,
+                        });
                       }
                       setOutlineOpen(false);
                     }}
@@ -1202,7 +1234,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   abButtonSaved: {
-    borderColor: "rgba(255, 154, 98, 0.35)",
+    borderColor: "rgba(201, 242, 74, 0.35)",
   },
   aaText: {
     fontFamily: fonts.display,
@@ -1318,7 +1350,7 @@ const styles = StyleSheet.create({
     height: 34,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderColor: "rgba(255, 154, 98, 0.38)",
+    borderColor: "rgba(201, 242, 74, 0.38)",
     borderWidth: 1,
     backgroundColor: colors.surface,
   },
@@ -1368,8 +1400,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderRadius: 999,
-    backgroundColor: "rgba(255, 154, 98, 0.11)",
-    borderColor: "rgba(255, 154, 98, 0.42)",
+    backgroundColor: "rgba(201, 242, 74, 0.11)",
+    borderColor: "rgba(201, 242, 74, 0.42)",
     borderWidth: 1,
     paddingHorizontal: 12,
   },
@@ -1538,7 +1570,7 @@ const styles = StyleSheet.create({
   },
   selNotes: {
     backgroundColor: colors.accentSoft,
-    borderColor: "rgba(255, 154, 98, 0.32)",
+    borderColor: "rgba(201, 242, 74, 0.32)",
     borderWidth: 1,
   },
   selNotesText: {

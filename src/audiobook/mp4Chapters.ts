@@ -63,34 +63,63 @@ function findBox(boxes: Box[], type: string) {
   return boxes.find((box) => box.type === type);
 }
 
-function parseChpl(bytes: Uint8Array, box: Box): AudiobookChapter[] {
-  const length = box.dataEnd - box.dataStart;
-
-  if (length < 9) {
-    return [];
+function parseChplAt(
+  bytes: Uint8Array,
+  box: Box,
+  countOffset: number,
+): AudiobookChapter[] | null {
+  if (box.dataStart + countOffset + 1 > box.dataEnd) {
+    return null;
   }
 
   const view = viewOf(bytes);
-  const count = bytes[box.dataStart + 8];
+  const count = bytes[box.dataStart + countOffset];
   const chapters: AudiobookChapter[] = [];
-  let offset = box.dataStart + 9;
+  let offset = box.dataStart + countOffset + 1;
 
-  for (let index = 0; index < count && offset + 9 <= box.dataEnd; index += 1) {
+  for (let index = 0; index < count; index += 1) {
+    if (offset + 9 > box.dataEnd) {
+      return null;
+    }
+
     const start = Number(view.getBigUint64(offset)) / CHAPTER_TIME_SCALE;
     offset += 8;
     const titleLength = bytes[offset];
     offset += 1;
+
+    if (offset + titleLength > box.dataEnd) {
+      return null;
+    }
+
     const title = strFromU8(
-      bytes.subarray(offset, Math.min(offset + titleLength, box.dataEnd)),
+      bytes.subarray(offset, offset + titleLength),
     ).trim();
     offset += titleLength;
+
+    if (chapters.length > 0 && start < chapters[chapters.length - 1].start) {
+      return null;
+    }
+
     chapters.push({
       title: title || `Chapter ${chapters.length + 1}`,
       start,
     });
   }
 
-  return chapters;
+  return chapters.length > 0 ? chapters : null;
+}
+
+function parseChpl(bytes: Uint8Array, box: Box): AudiobookChapter[] {
+  // Some writers include 4 reserved bytes before the chapter count.
+  for (const countOffset of [8, 4]) {
+    const chapters = parseChplAt(bytes, box, countOffset);
+
+    if (chapters) {
+      return chapters;
+    }
+  }
+
+  return [];
 }
 
 function trackIdOf(bytes: Uint8Array, trak: Box) {
@@ -117,10 +146,7 @@ function chapterTrackIds(bytes: Uint8Array, trak: Box) {
     return [];
   }
 
-  const chap = findBox(
-    readBoxes(bytes, tref.dataStart, tref.dataEnd),
-    "chap",
-  );
+  const chap = findBox(readBoxes(bytes, tref.dataStart, tref.dataEnd), "chap");
 
   if (!chap) {
     return [];
@@ -214,7 +240,11 @@ function parseSampleTable(
   const offsets: number[] = [];
   let sampleIndex = 0;
 
-  for (let chunk = 1; chunk <= chunkCount && sampleIndex < sampleCount; chunk += 1) {
+  for (
+    let chunk = 1;
+    chunk <= chunkCount && sampleIndex < sampleCount;
+    chunk += 1
+  ) {
     let samplesPerChunk = entries[0]?.samplesPerChunk ?? 1;
 
     for (const entry of entries) {

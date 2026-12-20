@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     width: 62,
     height: 62,
     borderRadius: 31,
-    borderColor: "rgba(255, 154, 98, 0.30)",
+    borderColor: "rgba(201, 242, 74, 0.30)",
     borderWidth: 1,
   },
   ring: {
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     width: ORB_SIZE,
     height: ORB_SIZE,
     borderRadius: ORB_SIZE / 2,
-    borderColor: "rgba(255, 154, 98, 0.50)",
+    borderColor: "rgba(201, 242, 74, 0.50)",
     borderWidth: 1,
   },
   hiddenRing: {

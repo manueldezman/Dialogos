@@ -1510,8 +1510,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillAsk: {
-    borderColor: "rgba(255, 154, 98, 0.38)",
-    backgroundColor: "rgba(255, 154, 98, 0.08)",
+    borderColor: "rgba(201, 242, 74, 0.38)",
+    backgroundColor: "rgba(201, 242, 74, 0.08)",
   },
   pillLabel: {
     fontFamily: fonts.monoMedium,

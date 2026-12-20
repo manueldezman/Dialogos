@@ -13,11 +13,11 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
       html, body {
         margin: 0;
         padding: 0;
-        background: #0E0E0C;
+        background: #0B1410;
       }
       body {
         font-family: sans-serif;
-        color: #F4F0E6;
+        color: #EDE8D8;
       }
       #viewer {
         width: 100%;
@@ -49,7 +49,7 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         padding: 24px;
         text-align: center;
         font-size: 14px;
-        color: #FF7A6B;
+        color: #D9A0A0;
       }
       .textLayer {
         position: absolute;
@@ -70,7 +70,7 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         transform-origin: 0% 0%;
       }
       .textLayer ::selection {
-        background: rgba(255, 154, 98, 0.42);
+        background: rgba(201, 242, 74, 0.42);
       }
       .focus-hole {
         position: absolute;
@@ -91,8 +91,8 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         box-sizing: border-box;
         padding: 28px;
         text-align: center;
-        background: #0E0E0C;
-        color: #A6A092;
+        background: #0B1410;
+        color: #8CA396;
         font-size: 15px;
         line-height: 23px;
       }
@@ -103,13 +103,13 @@ export function buildPdfViewerHtml({ script, workerBase64 }: PdfEngineAssets) {
         display: none;
       }
       #status.error {
-        color: #FF7A6B;
+        color: #D9A0A0;
       }
       .spinner {
         width: 34px;
         height: 34px;
-        border: 3px solid #2B2924;
-        border-top-color: #FF9A62;
+        border: 3px solid #22332A;
+        border-top-color: #C9F24A;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
       }
