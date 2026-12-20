@@ -14,18 +14,18 @@ export type TabBarState = {
   routes: { key: string; name: string }[];
 };
 
-export type TabBarNavigation = {
+export type TabBarEmitter = {
   emit: (event: {
     type: string;
     target: string;
     canPreventDefault?: boolean;
   }) => { defaultPrevented: boolean };
-  navigate: (name: string) => void;
 };
 
 export type DialogosTabBarProps = {
   state: TabBarState;
-  navigation: TabBarNavigation;
+  emitter: TabBarEmitter;
+  navigateToTab: (key: string) => void;
 };
 
 const TABS: Record<string, { label: string; Icon: typeof LibraryIcon }> = {
@@ -35,7 +35,11 @@ const TABS: Record<string, { label: string; Icon: typeof LibraryIcon }> = {
   notes: { label: "Notes", Icon: NotesIcon },
 };
 
-export function DialogosTabBar({ state, navigation }: DialogosTabBarProps) {
+export function DialogosTabBar({
+  state,
+  emitter,
+  navigateToTab,
+}: DialogosTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -51,20 +55,20 @@ export function DialogosTabBar({ state, navigation }: DialogosTabBarProps) {
             accessibilityState={focused ? { selected: true } : {}}
             key={route.key}
             onLongPress={() =>
-              navigation.emit({
+              emitter.emit({
                 type: "tabLongPress",
                 target: route.key,
               })
             }
             onPress={() => {
-              const event = navigation.emit({
+              const event = emitter.emit({
                 type: "tabPress",
                 target: route.key,
                 canPreventDefault: true,
               });
 
               if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
+                navigateToTab(route.key);
               }
             }}
             style={styles.item}
