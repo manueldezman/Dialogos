@@ -132,7 +132,7 @@ export default function ReaderScreen() {
     ? rawDocumentId[0]
     : rawDocumentId;
   const router = useRouter();
-  const { documents } = useDocuments();
+  const { documents, prepareDocumentAudio, activeAudioJob } = useDocuments();
   const { preferences } = usePreferences();
   const document = documentId
     ? documents.find((item) => item.id === documentId)
@@ -157,6 +157,7 @@ export default function ReaderScreen() {
     totalPages: number;
   } | null>(null);
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
+  const [listenError, setListenError] = useState<string | null>(null);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const [epubStyledView, setEpubStyledView] = useState(false);
   const [paragraphLimit, setParagraphLimit] = useState(200);
@@ -337,6 +338,29 @@ export default function ReaderScreen() {
     setOutlineOpen(false);
   }
 
+  async function handleListen() {
+    if (!document) {
+      return;
+    }
+
+    setListenError(null);
+
+    if ((document.readyParagraphs ?? 0) > 0 || document.kind === "audiobook") {
+      router.push("/player");
+      return;
+    }
+
+    try {
+      await prepareDocumentAudio(document.id);
+    } catch (error) {
+      setListenError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Dialogos could not prepare audio for this document.",
+      );
+    }
+  }
+
   function closeSelection() {
     setSelection(null);
     setExplain(CLOSED_EXPLAIN);
@@ -416,8 +440,8 @@ export default function ReaderScreen() {
             level: paragraph.headingLevel ?? 1,
           }));
 
-  const canListen =
-    document?.kind === "audiobook" || (document?.readyParagraphs ?? 0) > 0;
+  const listenEnabled = Boolean(document) && document?.status !== "extracting";
+  const preparingThisDocument = activeAudioJob?.documentId === document?.id;
   const showBookPage =
     readyToRead &&
     (isText || isHtml || (isEpub && !epubStyledView)) &&
@@ -500,12 +524,43 @@ export default function ReaderScreen() {
                       headingOffsets.current[paragraph.index] =
                         event.nativeEvent.layout.y;
                     }}
-                    style={styles.bookChapter}
+                    onLongPress={() =>
+                      handleSelection({
+                        text: paragraph.text,
+                        page: 0,
+                        rects: [],
+                      })
+                    }
+                    style={[
+                      styles.bookChapter,
+                      selection
+                        ? selection.text === paragraph.text
+                          ? styles.bookSelected
+                          : styles.bookDimmed
+                        : null,
+                    ]}
                   >
                     {paragraph.text}
                   </Text>
                 ) : (
-                  <Text key={paragraph.index} style={styles.bookBody}>
+                  <Text
+                    key={paragraph.index}
+                    onLongPress={() =>
+                      handleSelection({
+                        text: paragraph.text,
+                        page: 0,
+                        rects: [],
+                      })
+                    }
+                    style={[
+                      styles.bookBody,
+                      selection
+                        ? selection.text === paragraph.text
+                          ? styles.bookSelected
+                          : styles.bookDimmed
+                        : null,
+                    ]}
+                  >
                     {paragraph.text}
                   </Text>
                 ),
@@ -645,22 +700,27 @@ export default function ReaderScreen() {
         <View style={styles.keyDivider} />
         <Pressable
           accessibilityRole="button"
-          disabled={!canListen}
-          onPress={() => router.push("/player")}
+          disabled={!listenEnabled}
+          onPress={() => void handleListen()}
           style={({ pressed }) => [
             styles.key,
-            !canListen && styles.keyDisabled,
-            pressed && canListen && styles.pressed,
+            !listenEnabled && styles.keyDisabled,
+            pressed && listenEnabled && styles.pressed,
           ]}
         >
-          <PlayIcon color={canListen ? colors.ink : colors.faint} size={14} />
+          <PlayIcon
+            color={listenEnabled ? colors.ink : colors.faint}
+            size={14}
+          />
           <Text
-            style={[styles.keyLabel, !canListen && styles.keyLabelDisabled]}
+            style={[styles.keyLabel, !listenEnabled && styles.keyLabelDisabled]}
           >
-            Listen
+            {preparingThisDocument ? "Preparing" : "Listen"}
           </Text>
         </Pressable>
       </View>
+
+      {listenError ? <Text style={styles.keyError}>{listenError}</Text> : null}
 
       <VoiceOrb
         active={conversation.active}
@@ -1127,6 +1187,20 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 16.6,
       lineHeight: 27.2,
       color: colors.body,
+    },
+    bookSelected: {
+      backgroundColor: colors.highlight,
+    },
+    bookDimmed: {
+      opacity: 0.34,
+    },
+    keyError: {
+      paddingHorizontal: 22,
+      paddingBottom: 8,
+      fontFamily: fonts.ui,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.danger,
     },
     bookMore: {
       marginTop: 20,
