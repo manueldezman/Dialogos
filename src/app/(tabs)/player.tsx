@@ -3,7 +3,7 @@ import {
   useAudioPlaylist,
   useAudioPlaylistStatus,
 } from "expo-audio";
-import Constants, { AppOwnership } from "expo-constants";
+import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import {
@@ -418,7 +418,7 @@ function NarrationPlayer({
   useEffect(() => {
     // Expo Go does not include the expo-audio playback service, so these calls
     // fail there. They work in a development build or a standalone app.
-    if (Constants.appOwnership === AppOwnership.Expo) {
+    if (Constants.expoGoConfig) {
       return;
     }
 
