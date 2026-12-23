@@ -887,6 +887,15 @@ function NarrationPlayer({
         </Text>
         <Text style={styles.bookMeta}>{metaLine}</Text>
 
+        <View style={styles.displayHead}>
+          <Text numberOfLines={1} style={styles.displayHeadText}>
+            {document.title}
+            {chapterTitle ? ` · ${chapterTitle}` : ""}
+          </Text>
+          <Text style={styles.displayHeadText}>{Math.round(progress)}%</Text>
+        </View>
+        <ProgressBar percent={progress} />
+
         <Pressable
           accessibilityLabel="Open the transcript"
           accessibilityRole="button"
@@ -1666,6 +1675,20 @@ const createStyles = (colors: ThemeColors) =>
       textTransform: "uppercase",
       color: colors.muted,
     },
+    displayHead: {
+      marginTop: spacing.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    displayHeadText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 9.5,
+      letterSpacing: 1,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
     linesBlock: {
       marginTop: spacing.lg,
       minHeight: 340,
@@ -1681,10 +1704,11 @@ const createStyles = (colors: ThemeColors) =>
     lineCurrent: {
       fontFamily: fonts.uiSemibold,
       color: colors.ink,
+      backgroundColor: colors.highlight,
     },
     liveWord: {
-      backgroundColor: colors.highlight,
-      color: colors.ink,
+      backgroundColor: colors.accent,
+      color: colors.accentInk,
     },
     chapterRow: {
       marginTop: spacing.md,
