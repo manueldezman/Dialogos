@@ -894,8 +894,8 @@ function NarrationPlayer({
         <LinearGradient
           colors={
             scheme === "dark"
-              ? ["#22301A", "#101A12", "#2A1A0F"]
-              : ["#F3F0DF", "#F0EADC", "#F6E7D8"]
+              ? ["#2E3C18", "#15211A", "#3A2410"]
+              : ["#F3F0DF", "#E9EFDD", "#F6E7D8"]
           }
           end={{ x: 1, y: 1 }}
           start={{ x: 0, y: 0 }}
@@ -904,8 +904,8 @@ function NarrationPlayer({
         <LinearGradient
           colors={
             scheme === "dark"
-              ? ["rgba(11, 20, 16, 0)", "rgba(11, 20, 16, 0.85)"]
-              : ["rgba(237, 232, 216, 0)", "rgba(237, 232, 216, 0.9)"]
+              ? ["rgba(11, 20, 16, 0)", "rgba(11, 20, 16, 0.72)"]
+              : ["rgba(237, 232, 216, 0)", "rgba(237, 232, 216, 0.85)"]
           }
           end={{ x: 0.5, y: 1 }}
           start={{ x: 0.5, y: 0 }}
@@ -929,15 +929,6 @@ function NarrationPlayer({
           {document.title}
         </Text>
         <Text style={styles.bookMeta}>{metaLine}</Text>
-
-        <View style={styles.displayHead}>
-          <Text numberOfLines={1} style={styles.displayHeadText}>
-            {document.title}
-            {chapterTitle ? ` · ${chapterTitle}` : ""}
-          </Text>
-          <Text style={styles.displayHeadText}>{Math.round(progress)}%</Text>
-        </View>
-        <ProgressBar percent={progress} />
 
         <Pressable
           accessibilityLabel="Open the transcript"
@@ -982,6 +973,7 @@ function NarrationPlayer({
                 {formatTimestamp(status.currentTime)}
               </Text>
               <Text style={styles.waveTime}>
+                {chapterTitle ? `${chapterTitle} · ` : ""}
                 {formatTimestamp(Math.max(0, remainingToChapter))} left
               </Text>
               <Text style={styles.waveTime}>{formatTimestamp(duration)}</Text>
@@ -1003,9 +995,12 @@ function NarrationPlayer({
               style={styles.chapterCenter}
             >
               <Text style={styles.chapterEyebrow}>{chapterLabel}</Text>
-              <Text numberOfLines={1} style={styles.chapterTitle}>
-                {chapterTitle}
-              </Text>
+              <View style={styles.chapterTitleRow}>
+                <Text numberOfLines={1} style={styles.chapterTitle}>
+                  {chapterTitle}
+                </Text>
+                <ChevronDownIcon color={colors.muted} size={13} />
+              </View>
             </Pressable>
             <Pressable
               accessibilityLabel="Next chapter"
@@ -1809,7 +1804,6 @@ const createStyles = (colors: ThemeColors) =>
     lineCurrent: {
       fontFamily: fonts.uiSemibold,
       color: colors.ink,
-      backgroundColor: colors.highlight,
     },
     liveWord: {
       backgroundColor: colors.accent,
@@ -1833,6 +1827,11 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: 1.2,
       textTransform: "uppercase",
       color: colors.muted,
+    },
+    chapterTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
     },
     chapterTitle: {
       fontFamily: fonts.display,
