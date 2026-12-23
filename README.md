@@ -17,14 +17,14 @@ The loop is active learning: **listen → pause → ask → explore → save →
 
 ## Screens
 
-The bottom tabs hold the main destinations:
+The bottom tabs are **Library, Reader, Player, Notes**:
 
-- **Library**: Import PDF, EPUB, HTML, TXT, and audiobook files; search documents; see preparation status and storage; open Notes; manage Settings.
-- **Reader**: Read the original PDF or the styled EPUB/HTML/text view. Select text for Explain, Ask, Copy, and Share. Use Contents and Listen; the movable mic orb asks about the open page or selected passage.
-- **Player**: Play prepared narration or original audiobook audio with synced lyrics/text, waveform, chapter navigation, speed control, progress restore, lock-screen controls, and the movable mic orb for voice questions.
-- **Settings**: Local preferences for narration speed, cloned voice and conversation voice, the laptop TTS server address, and the Deepgram and Explain API keys.
+- **Library**: Import PDF, EPUB, HTML, TXT, and audiobook files; search documents; see preparation status and storage; open Settings.
+- **Reader**: Read the original PDF or the styled EPUB/HTML/text view, with page turns, chapter contents, and Listen. Select text for Explain, Ask, Save, Copy quote, and Share quote; the movable mic orb asks about the open page or selected passage.
+- **Player**: Play prepared narration or original audiobook audio with synced lyrics, waveform, chapter navigation, speed control, progress restore, lock-screen controls, and the movable mic orb for voice questions.
+- **Notes**: Named note collections holding quotes from different books, with source links and personal comments.
 
-Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work. Notes opens from the Library and lists named note collections; opening a note shows its quotes and personal comments from different books.
+**Settings** opens from the Library top bar. It holds local preferences: theme (System, Light, Dark), narration speed, voices, the laptop TTS server address, and the Deepgram and Explain API keys. Preparation is not a tab; open it from the Library. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work.
 
 ## How it works
 
@@ -104,7 +104,7 @@ For background playback, Dialogos sets the audio mode to play in the background 
 
 ## Explain
 
-Select text in the Reader to open the selection card. Explain sends the passage and surrounding context to an OpenAI-compatible endpoint, by default OpenRouter at `https://openrouter.ai/api/v1`, and shows a silent written explanation. Simpler and Deeper ask for another level. Ask starts the voice conversation with the passage as context. Copy and Share use the exact selected text.
+Select text in the Reader to open the selection card. Explain sends the passage and surrounding context to an OpenAI-compatible endpoint, by default OpenRouter at `https://openrouter.ai/api/v1`, and shows a silent written explanation. The explanation sheet offers **Ask** (starts the voice conversation with the passage as context) and **Copy** (copies the explanation). The selection card also offers Save to Notes, Copy quote, and Share quote using the exact selected text.
 
 Set the Explain server, model, and API key in Settings. A free OpenRouter model ID works, for example `deepseek/deepseek-chat:free`.
 
@@ -140,7 +140,9 @@ Document metadata stays in AsyncStorage under `@dialogos/documents`. Document fi
 
 The Library shows the storage used by each document and the total storage used by the app. Deleting a document removes its folder and its metadata.
 
-## Batch plan
+## MVP batch plan (complete)
+
+All seven batches are complete:
 
 1. Foundation: Repository, Expo app shell, four screens, local preferences, and first-launch introduction. Complete.
 2. PDF to Markdown and Library: PDF import, text and OCR extraction, Markdown storage, document search, storage use, deletion, and PDF reading. Complete.
@@ -150,13 +152,16 @@ The Library shows the storage used by each document and the total storage used b
 6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation. Complete.
 7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
 
-## Post-MVP additions
+## Shipped after the MVP
 
-- Movable mic orb on the Reader and Player, with a shared voice Ask sheet.
-- Notes with named collections, cross-document quotes, source links, and personal comments.
-- HTML and plain text import with heading detection.
-- Audiobook transcript alignment with companion ebook text and five-paragraph playback batches.
-- Two-theme light/dark design export and handoff in `design/` (see `design/README.md`).
+These are implemented in the current app and design package, not a roadmap:
+
+- **Light and dark themes.** Full light and dark palettes, a System/Light/Dark theme setting, and self-hosted Inter + Newsreader type. Every screen was rebuilt from the two-theme design export and handoff in `design/` (see `design/README.md`).
+- **Voice orb and Ask sheet.** A movable mic orb on the Reader and Player opens the shared voice Ask sheet for live conversation about the current passage or page.
+- **Notes.** A Notes tab with named collections, cross-document quotes, source links, and personal comments.
+- **HTML and plain text import.** Imported with heading detection; plain text exposes paragraph groups for five-paragraph playback batches.
+- **Audiobook transcript alignment.** Audiobook transcripts align with companion ebook text, alongside M4B chapter markers and playback.
+- **Reader selection and narration.** Select text on the book page and start narration from the Reader.
 
 ## Privacy
 
