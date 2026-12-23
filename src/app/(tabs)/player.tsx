@@ -210,7 +210,14 @@ function NarrationPlayer({
     return () => subscription.remove();
   }, [transcriptOpen]);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
-  const [selectedLines, setSelectedLines] = useState<number[]>([]);
+  const [selectionAnchor, setSelectionAnchor] = useState<{
+    line: number;
+    word: number;
+  } | null>(null);
+  const [selectionFocus, setSelectionFocus] = useState<{
+    line: number;
+    word: number;
+  } | null>(null);
   const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
   const [companionOpen, setCompanionOpen] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -856,6 +863,104 @@ function NarrationPlayer({
     return line.text;
   }
 
+  function transcriptLineWords(line: NarrationLine) {
+    if (line.words && line.words.length > 0) {
+      return line.words;
+    }
+
+    return line.text
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((text) => ({ text, start: -1, end: -1 }));
+  }
+
+  function orderedSelection() {
+    if (!selectionAnchor || !selectionFocus) {
+      return null;
+    }
+
+    const anchor = selectionAnchor;
+    const focus = selectionFocus;
+    const anchorFirst =
+      anchor.line < focus.line ||
+      (anchor.line === focus.line && anchor.word <= focus.word);
+
+    return anchorFirst ? [anchor, focus] : [focus, anchor];
+  }
+
+  function isWordSelected(line: number, word: number) {
+    const range = orderedSelection();
+
+    if (!range) {
+      return false;
+    }
+
+    const [start, end] = range;
+
+    if (line < start.line || line > end.line) {
+      return false;
+    }
+
+    if (line === start.line && word < start.word) {
+      return false;
+    }
+
+    if (line === end.line && word > end.word) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function handleTranscriptWord(line: number, word: number) {
+    if (!selectionAnchor || selectionFocus) {
+      setSelectionAnchor({ line, word });
+      setSelectionFocus(null);
+      return;
+    }
+
+    const anchor = selectionAnchor;
+
+    if (line < anchor.line || (line === anchor.line && word < anchor.word)) {
+      setSelectionAnchor({ line, word });
+      setSelectionFocus(anchor);
+    } else {
+      setSelectionFocus({ line, word });
+    }
+  }
+
+  function selectedTranscriptText() {
+    const range = orderedSelection();
+
+    if (!range) {
+      return "";
+    }
+
+    const [start, end] = range;
+    const parts: string[] = [];
+
+    for (let line = start.line; line <= end.line; line += 1) {
+      const lineWords = transcriptLineWords(
+        narrationLines[line] ?? { text: "", start: 0, end: 0 },
+      );
+      const from = line === start.line ? start.word : 0;
+      const to = line === end.line ? end.word : lineWords.length - 1;
+
+      for (let word = from; word <= to; word += 1) {
+        const value = lineWords[word]?.text;
+
+        if (value) {
+          parts.push(value);
+        }
+      }
+    }
+
+    return parts.join(" ");
+  }
+
+  const selectedWordCount = selectedTranscriptText()
+    .split(/\s+/)
+    .filter(Boolean).length;
   const firstVisibleLine = Math.max(0, currentLineIndex - 2);
   const visibleLines = narrationLines.slice(
     firstVisibleLine,
@@ -1193,29 +1298,44 @@ function NarrationPlayer({
                 No transcript is saved for this audiobook.
               </Text>
             ) : (
-              narrationLines.map((line, position) => (
-                <Pressable
-                  key={`${position}-${line.start}`}
-                  onPress={() =>
-                    setSelectedLines((current) =>
-                      current.includes(position)
-                        ? current.filter((item) => item !== position)
-                        : [...current, position],
-                    )
-                  }
-                >
+              narrationLines.map((line, position) => {
+                const lineWords = transcriptLineWords(line);
+
+                return (
                   <Text
-                    style={[
-                      styles.transcriptLine,
-                      selectedLines.includes(position)
-                        ? styles.transcriptLineActive
-                        : null,
-                    ]}
+                    key={`${position}-${line.start}`}
+                    style={styles.transcriptLine}
                   >
-                    {renderLine(line, position === currentLineIndex)}
+                    {lineWords.map((word, wordIndex) => {
+                      const selected = isWordSelected(position, wordIndex);
+                      const live =
+                        position === currentLineIndex &&
+                        word.start >= 0 &&
+                        word.start <= status.currentTime + 0.01 &&
+                        status.currentTime < word.end + 0.05;
+
+                      return (
+                        <Text
+                          key={`${wordIndex}-${word.text}`}
+                          onPress={() =>
+                            handleTranscriptWord(position, wordIndex)
+                          }
+                          style={
+                            selected
+                              ? styles.transcriptWordSelected
+                              : live
+                                ? styles.liveWord
+                                : undefined
+                          }
+                        >
+                          {word.text}
+                          {wordIndex < lineWords.length - 1 ? " " : ""}
+                        </Text>
+                      );
+                    })}
                   </Text>
-                </Pressable>
-              ))
+                );
+              })
             )}
           </ScrollView>
 
@@ -1242,19 +1362,19 @@ function NarrationPlayer({
                 )}
               </Pressable>
               <Text style={styles.transcriptCount}>
-                {selectedLines.length === 0
-                  ? "Tap lines to select them"
-                  : `${selectedLines.length} ${
-                      selectedLines.length === 1 ? "line" : "lines"
+                {selectedWordCount === 0
+                  ? "Tap a word, then another to select a range"
+                  : `${selectedWordCount} ${
+                      selectedWordCount === 1 ? "word" : "words"
                     } selected`}
               </Text>
               <Pressable
                 accessibilityRole="button"
-                disabled={selectedLines.length === 0}
+                disabled={selectedWordCount === 0}
                 onPress={() => setSaveNoteOpen(true)}
                 style={[
                   styles.transcriptSave,
-                  selectedLines.length === 0
+                  selectedWordCount === 0
                     ? styles.transcriptSaveDisabled
                     : null,
                 ]}
@@ -1275,12 +1395,7 @@ function NarrationPlayer({
           page={null}
           paragraphIndex={currentLineIndex + 1}
           passage={
-            selectedLines
-              .slice()
-              .sort((left, right) => left - right)
-              .map((position) => narrationLines[position]?.text ?? "")
-              .filter(Boolean)
-              .join(" ") ||
+            selectedTranscriptText() ||
             narrationLines[currentLineIndex]?.text ||
             document.title
           }
@@ -1912,6 +2027,9 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 39,
       letterSpacing: -0.6,
       color: colors.ink,
+    },
+    transcriptWordSelected: {
+      backgroundColor: colors.highlight,
     },
     transcriptLineActive: {
       backgroundColor: colors.highlight,
