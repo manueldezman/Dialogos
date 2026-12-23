@@ -1212,10 +1212,6 @@ function NarrationPlayer({
             <Text style={styles.errorText}>{conversation.error}</Text>
           ) : null}
 
-          <Text style={styles.privacyNote}>
-            Voice conversations send your speech and relevant document passages
-            to Deepgram.
-          </Text>
         </View>
 
         {showSections ? (
@@ -2016,13 +2012,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: spacing.md,
-    },
-    privacyNote: {
-      marginTop: spacing.sm,
-      fontFamily: fonts.ui,
-      fontSize: 11.5,
-      lineHeight: 17,
-      color: colors.muted,
     },
     speedLabel: {
       fontFamily: fonts.uiMedium,
