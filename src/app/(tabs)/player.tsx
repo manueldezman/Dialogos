@@ -973,8 +973,8 @@ function NarrationPlayer({
       return;
     }
 
+    transcriptTextRef.current?.clearSelection();
     transcriptTextRef.current?.goToParagraph(currentLineIndex + 1);
-    transcriptTextRef.current?.selectParagraph(currentLineIndex + 1);
   }, [currentLineIndex, transcriptOpen]);
 
   const firstVisibleLine = Math.max(0, currentLineIndex - 2);
