@@ -186,6 +186,7 @@ function NarrationPlayer({
   const [askSheetOpen, setAskSheetOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
+  const [selectedLines, setSelectedLines] = useState<number[]>([]);
   const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
   const [companionOpen, setCompanionOpen] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -1157,17 +1158,27 @@ function NarrationPlayer({
               </Text>
             ) : (
               narrationLines.map((line, position) => (
-                <Text
+                <Pressable
                   key={`${position}-${line.start}`}
-                  style={[
-                    styles.transcriptLine,
-                    position === currentLineIndex
-                      ? styles.transcriptLineActive
-                      : null,
-                  ]}
+                  onPress={() =>
+                    setSelectedLines((current) =>
+                      current.includes(position)
+                        ? current.filter((item) => item !== position)
+                        : [...current, position],
+                    )
+                  }
                 >
-                  {renderLine(line, position === currentLineIndex)}
-                </Text>
+                  <Text
+                    style={[
+                      styles.transcriptLine,
+                      selectedLines.includes(position)
+                        ? styles.transcriptLineActive
+                        : null,
+                    ]}
+                  >
+                    {renderLine(line, position === currentLineIndex)}
+                  </Text>
+                </Pressable>
               ))
             )}
           </ScrollView>
@@ -1195,14 +1206,22 @@ function NarrationPlayer({
                 )}
               </Pressable>
               <Text style={styles.transcriptCount}>
-                {narrationLines.length > 0
-                  ? `Line ${currentLineIndex + 1} of ${narrationLines.length}`
-                  : "No lines"}
+                {selectedLines.length === 0
+                  ? "Tap lines to select them"
+                  : `${selectedLines.length} ${
+                      selectedLines.length === 1 ? "line" : "lines"
+                    } selected`}
               </Text>
               <Pressable
                 accessibilityRole="button"
+                disabled={selectedLines.length === 0}
                 onPress={() => setSaveNoteOpen(true)}
-                style={styles.transcriptSave}
+                style={[
+                  styles.transcriptSave,
+                  selectedLines.length === 0
+                    ? styles.transcriptSaveDisabled
+                    : null,
+                ]}
               >
                 <BookmarkIcon color={colors.accentInk} size={14} />
                 <Text style={styles.transcriptSaveText}>Save to note</Text>
@@ -1219,7 +1238,16 @@ function NarrationPlayer({
           onClose={() => setSaveNoteOpen(false)}
           page={null}
           paragraphIndex={currentLineIndex + 1}
-          passage={narrationLines[currentLineIndex]?.text ?? document.title}
+          passage={
+            selectedLines
+              .slice()
+              .sort((left, right) => left - right)
+              .map((position) => narrationLines[position]?.text ?? "")
+              .filter(Boolean)
+              .join(" ") ||
+            narrationLines[currentLineIndex]?.text ||
+            document.title
+          }
         />
       ) : null}
 
@@ -1854,6 +1882,9 @@ const createStyles = (colors: ThemeColors) =>
       gap: 7,
       paddingHorizontal: 14,
       backgroundColor: colors.accent,
+    },
+    transcriptSaveDisabled: {
+      opacity: 0.4,
     },
     transcriptSaveText: {
       fontFamily: fonts.uiMedium,
