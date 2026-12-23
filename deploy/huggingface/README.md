@@ -3,8 +3,8 @@ title: Dialogos TTS
 emoji: 🎙️
 colorFrom: green
 colorTo: yellow
-sdk: docker
-app_port: 7860
+sdk: gradio
+app_file: app.py
 pinned: false
 ---
 
@@ -12,7 +12,7 @@ pinned: false
 
 Private Pocket TTS server for the Dialogos Android app.
 
-It runs `pocket-tts serve` with the voice profile in `my-voice.safetensors`. The app connects to it from the Pocket TTS server setting.
+`app.py` starts `pocket_tts serve` on port 7860 with the voice profile in `my-voice.safetensors`. The app connects to it from the Pocket TTS server setting.
 
 Endpoints:
 

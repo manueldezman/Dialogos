@@ -1,0 +1,2 @@
+pocket-tts==4.0.1
+tokenizers<1
