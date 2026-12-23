@@ -8,7 +8,6 @@ type TranscriptLine = {
 type BuildTranscriptOptions = {
   title: string;
   lines: TranscriptLine[];
-  activeLine: number;
   colors: ThemeColors;
   fonts: ReaderFonts;
 };
@@ -24,7 +23,6 @@ function escapeHtml(value: string) {
 export function buildTranscriptHtml({
   title,
   lines,
-  activeLine,
   colors,
   fonts,
 }: BuildTranscriptOptions) {
@@ -32,9 +30,7 @@ export function buildTranscriptHtml({
       ${lines
         .map(
           (line, index) =>
-            `<p id="p-${index + 1}" class="line${
-              index === activeLine ? " active" : ""
-            }">${escapeHtml(line.text)}</p>`,
+            `<p id="p-${index + 1}" class="line">${escapeHtml(line.text)}</p>`,
         )
         .join("\n")}
     </div>`;
@@ -55,9 +51,6 @@ export function buildTranscriptHtml({
       }
       .line {
         margin: 0 0 30px;
-      }
-      .line.active {
-        background: ${colors.highlight};
       }
   `;
 

@@ -34,11 +34,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { loadAlignment, type SavedAlignment } from "@/audiobook/alignmentStore";
 import { loadTranscript } from "@/audiobook/transcriptStore";
 import type { AudiobookTranscript } from "@/audiobook/transcription";
-import {
-  BOOK_FONT,
-  BOOK_FONT_ITALIC,
-  UI_FONT,
-} from "@/ebook/bookFont";
+import { BOOK_FONT, BOOK_FONT_ITALIC, UI_FONT } from "@/ebook/bookFont";
 import type { ReaderFonts } from "@/ebook/readerDocument";
 import { TextReaderView, type TextReaderHandle } from "@/ebook/TextReaderView";
 import { buildTranscriptHtml } from "@/ebook/transcriptHtml";
@@ -897,12 +893,7 @@ function NarrationPlayer({
   );
   const currentLineIndex = useMemo(
     () =>
-      findCurrentLine(
-        isAudiobook,
-        transcriptLines,
-        status.currentTime,
-        index,
-      ),
+      findCurrentLine(isAudiobook, transcriptLines, status.currentTime, index),
     [isAudiobook, index, status.currentTime, transcriptLines],
   );
   function renderLine(line: NarrationLine, isCurrent: boolean) {
@@ -931,7 +922,6 @@ function NarrationPlayer({
       buildTranscriptHtml({
         title: document.title,
         lines: transcriptLines,
-        activeLine: currentLineIndex,
         colors,
         fonts: bookFonts,
       }),
@@ -1185,7 +1175,6 @@ function NarrationPlayer({
           ) : conversation.status === "error" && conversation.error ? (
             <Text style={styles.errorText}>{conversation.error}</Text>
           ) : null}
-
         </View>
 
         {showSections ? (
