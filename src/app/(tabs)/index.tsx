@@ -25,7 +25,14 @@ import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import {
+  fonts,
+  radii,
+  spacing,
+  darkColors,
+  lightColors,
+  type ThemeColors,
+} from "@/theme";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 const introPoints = [
@@ -65,8 +72,14 @@ function documentMeta(document: StoredDocument) {
     parts.push(`${document.chapters.length} CH`);
   }
 
-  if (document.audioParagraphCount) {
-    parts.push(`${document.audioParagraphCount} PAR`);
+  if (document.kind === "audiobook") {
+    parts.push("Original audio");
+  } else if ((document.audioParagraphCount ?? 0) > 0) {
+    const total = document.audioParagraphCount ?? 0;
+    const ready = document.readyParagraphs ?? 0;
+    parts.push(ready >= total ? "Audio ready" : `Audio ${ready} of ${total}`);
+  } else {
+    parts.push("No audio");
   }
 
   return parts.join(" · ");
@@ -80,8 +93,32 @@ function paragraphPercent(document: StoredDocument) {
 }
 
 function trailLabel(document: StoredDocument) {
-  if (document.status === "narration_ready") {
-    return "Ready";
+  const total = document.audioParagraphCount ?? 0;
+  const ready = document.readyParagraphs ?? 0;
+
+  if (document.kind === "audiobook" || ready > 0 || total === 0) {
+    if (document.kind === "audiobook") {
+      return "Listen";
+    }
+
+    if (ready > 0) {
+      return `${Math.round((ready / Math.max(1, total)) * 100)}%`;
+    }
+  }
+
+  if (document.status === "markdown_ready") {
+    return "Prepare";
+  }
+
+  if (
+    document.status === "audio_ready" ||
+    document.status === "timestamps_failed"
+  ) {
+    return "Match";
+  }
+
+  if (document.status === "audio_failed") {
+    return "Resume";
   }
 
   if (
@@ -92,19 +129,11 @@ function trailLabel(document: StoredDocument) {
     return "Prep";
   }
 
-  if (
-    document.status === "audio_failed" ||
-    document.status === "timestamps_failed" ||
-    document.status === "extraction_failed"
-  ) {
+  if (document.status === "extraction_failed") {
     return "Retry";
   }
 
-  if ((document.readyParagraphs ?? 0) > 0) {
-    return `${paragraphPercent(document)}%`;
-  }
-
-  return document.kind === "audiobook" ? "Audio" : "Text";
+  return "Read";
 }
 
 export default function LibraryScreen() {
@@ -442,7 +471,32 @@ export default function LibraryScreen() {
             </Text>
             <Text style={styles.docMeta}>{documentMeta(document)}</Text>
           </View>
-          <Text style={styles.docTrail}>{trailLabel(document)}</Text>
+          {document.kind === "audiobook" ||
+          (document.readyParagraphs ?? 0) > 0 ? (
+            <Pressable
+              accessibilityLabel="Open in the player"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => router.push("/player")}
+            >
+              <Text style={styles.docTrail}>{trailLabel(document)}</Text>
+            </Pressable>
+          ) : document.status === "markdown_ready" ||
+            document.status === "audio_ready" ||
+            document.status === "audio_failed" ||
+            document.status === "timestamps_failed" ? (
+            <Pressable
+              accessibilityLabel="Prepare this document for listening"
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => void handlePrepareAudio(document.id)}
+              style={[styles.prepareChip, busy ? styles.disabled : null]}
+            >
+              <Text style={styles.prepareChipText}>{trailLabel(document)}</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.docTrail}>{trailLabel(document)}</Text>
+          )}
         </Pressable>
       ))}
 
@@ -580,284 +634,299 @@ export default function LibraryScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  topline: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: spacing.sm,
-  },
-  brand: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 11,
-    letterSpacing: 2,
-    color: colors.muted,
-  },
-  topIcons: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 18,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  title: {
-    marginTop: spacing.md,
-    fontFamily: fonts.uiSemibold,
-    fontSize: 44,
-    lineHeight: 48,
-    letterSpacing: -1.6,
-    color: colors.ink,
-  },
-  subtitle: {
-    marginTop: 6,
-    fontFamily: fonts.uiMedium,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: colors.muted,
-  },
-  searchRow: {
-    marginTop: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderBottomColor: colors.line,
-    borderBottomWidth: 1,
-    paddingBottom: 14,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 0,
-    fontFamily: fonts.ui,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  banner: {
-    marginTop: spacing.md,
-  },
-  sectionHead: {
-    marginTop: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: 8,
-  },
-  sectionLabel: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  sectionValue: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  continueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderTopColor: colors.line,
-    borderTopWidth: 1,
-    borderBottomColor: colors.line,
-    borderBottomWidth: 1,
-    paddingVertical: 14,
-  },
-  continueCover: {
-    width: 64,
-    height: 64,
-    borderColor: colors.line,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  continueCoverText: {
-    fontFamily: fonts.display,
-    fontSize: 28,
-    color: colors.ink,
-  },
-  continueInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 5,
-  },
-  continueTitle: {
-    fontFamily: fonts.display,
-    fontSize: 26,
-    lineHeight: 28,
-    color: colors.ink,
-  },
-  continueMeta: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  playCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.accent,
-  },
-  docRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 14,
-    paddingVertical: 13,
-  },
-  docMain: {
-    flex: 1,
-    minWidth: 0,
-  },
-  docTitle: {
-    fontFamily: fonts.display,
-    fontSize: 27,
-    lineHeight: 30,
-    letterSpacing: -0.3,
-    color: colors.ink,
-  },
-  docMeta: {
-    marginTop: 6,
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  docTrail: {
-    marginTop: 5,
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  endRule: {
-    height: 1,
-    backgroundColor: colors.line,
-    marginBottom: spacing.md,
-  },
-  emptyBlock: {
-    paddingVertical: spacing.lg,
-    gap: 6,
-  },
-  emptyTitle: {
-    fontFamily: fonts.display,
-    fontSize: 22,
-    color: colors.ink,
-  },
-  emptyText: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  activeCard: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-    borderRadius: radii.lg,
-    borderColor: colors.accent,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  cardEyebrow: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.accent,
-  },
-  activeTitle: {
-    fontFamily: fonts.display,
-    fontSize: 21,
-    lineHeight: 26,
-    color: colors.ink,
-  },
-  progressMessage: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-  progressFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  progressDetail: {
-    flex: 1,
-    fontFamily: fonts.uiMedium,
-    fontSize: 9.5,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  progressPercent: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 9.5,
-    color: colors.accent,
-  },
-  actions: {
-    marginTop: spacing.xs,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  footer: {
-    marginTop: spacing.lg,
-  },
-  footerValue: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    color: colors.muted,
-  },
-  introCard: {
-    gap: spacing.md,
-  },
-  pointRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
-  },
-  pointNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    overflow: "hidden",
-    textAlign: "center",
-    lineHeight: 28,
-    fontFamily: fonts.uiSemibold,
-    fontSize: 12,
-    color: colors.accentInk,
-    backgroundColor: colors.accent,
-  },
-  pointText: {
-    flex: 1,
-    fontFamily: fonts.ui,
-    fontSize: 15,
-    lineHeight: 23,
-    color: colors.ink,
-  },
-  note: {
-    textAlign: "center",
-    fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-});
+    topline: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingTop: spacing.sm,
+    },
+    brand: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 11,
+      letterSpacing: 2,
+      color: colors.muted,
+    },
+    topIcons: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 18,
+    },
+    disabled: {
+      opacity: 0.4,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    title: {
+      marginTop: spacing.md,
+      fontFamily: fonts.uiSemibold,
+      fontSize: 44,
+      lineHeight: 48,
+      letterSpacing: -1.6,
+      color: colors.ink,
+    },
+    subtitle: {
+      marginTop: 6,
+      fontFamily: fonts.uiMedium,
+      fontSize: 11,
+      letterSpacing: 1.2,
+      color: colors.muted,
+    },
+    searchRow: {
+      marginTop: spacing.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderBottomColor: colors.line,
+      borderBottomWidth: 1,
+      paddingBottom: 14,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 0,
+      fontFamily: fonts.ui,
+      fontSize: 16,
+      color: colors.ink,
+    },
+    banner: {
+      marginTop: spacing.md,
+    },
+    sectionHead: {
+      marginTop: spacing.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingBottom: 8,
+    },
+    sectionLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 10,
+      letterSpacing: 1.4,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    sectionValue: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    continueRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      borderTopColor: colors.line,
+      borderTopWidth: 1,
+      borderBottomColor: colors.line,
+      borderBottomWidth: 1,
+      paddingVertical: 14,
+    },
+    continueCover: {
+      width: 64,
+      height: 64,
+      borderColor: colors.line,
+      borderWidth: 1,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    continueCoverText: {
+      fontFamily: fonts.display,
+      fontSize: 28,
+      color: colors.ink,
+    },
+    continueInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 5,
+    },
+    continueTitle: {
+      fontFamily: fonts.display,
+      fontSize: 26,
+      lineHeight: 28,
+      color: colors.ink,
+    },
+    continueMeta: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    playCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accent,
+    },
+    docRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 14,
+      paddingVertical: 13,
+    },
+    docMain: {
+      flex: 1,
+      minWidth: 0,
+    },
+    docTitle: {
+      fontFamily: fonts.display,
+      fontSize: 27,
+      lineHeight: 30,
+      letterSpacing: -0.3,
+      color: colors.ink,
+    },
+    docMeta: {
+      marginTop: 6,
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    prepareChip: {
+      height: 30,
+      justifyContent: "center",
+      borderRadius: 999,
+      borderColor: colors.accent,
+      borderWidth: 1,
+      backgroundColor: colors.accentSoft,
+      paddingHorizontal: 12,
+    },
+    prepareChipText: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 9.5,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.accent,
+    },
+    docTrail: {
+      marginTop: 5,
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    endRule: {
+      height: 1,
+      backgroundColor: colors.line,
+      marginBottom: spacing.md,
+    },
+    emptyBlock: {
+      paddingVertical: spacing.lg,
+      gap: 6,
+    },
+    emptyTitle: {
+      fontFamily: fonts.display,
+      fontSize: 22,
+      color: colors.ink,
+    },
+    emptyText: {
+      fontFamily: fonts.ui,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.muted,
+    },
+    activeCard: {
+      marginTop: spacing.md,
+      gap: spacing.sm,
+      borderRadius: radii.lg,
+      borderColor: colors.accent,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+      padding: spacing.md,
+    },
+    cardEyebrow: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 10,
+      letterSpacing: 1.4,
+      textTransform: "uppercase",
+      color: colors.accent,
+    },
+    activeTitle: {
+      fontFamily: fonts.display,
+      fontSize: 21,
+      lineHeight: 26,
+      color: colors.ink,
+    },
+    progressMessage: {
+      fontFamily: fonts.ui,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.ink,
+    },
+    progressFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    progressDetail: {
+      flex: 1,
+      fontFamily: fonts.uiMedium,
+      fontSize: 9.5,
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    progressPercent: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 9.5,
+      color: colors.accent,
+    },
+    actions: {
+      marginTop: spacing.xs,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
+    footer: {
+      marginTop: spacing.lg,
+    },
+    footerValue: {
+      fontFamily: fonts.ui,
+      fontSize: 12,
+      color: colors.muted,
+    },
+    introCard: {
+      gap: spacing.md,
+    },
+    pointRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.md,
+    },
+    pointNumber: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      overflow: "hidden",
+      textAlign: "center",
+      lineHeight: 28,
+      fontFamily: fonts.uiSemibold,
+      fontSize: 12,
+      color: colors.accentInk,
+      backgroundColor: colors.accent,
+    },
+    pointText: {
+      flex: 1,
+      fontFamily: fonts.ui,
+      fontSize: 15,
+      lineHeight: 23,
+      color: colors.ink,
+    },
+    note: {
+      textAlign: "center",
+      fontFamily: fonts.ui,
+      fontSize: 12.5,
+      lineHeight: 19,
+      color: colors.muted,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-
