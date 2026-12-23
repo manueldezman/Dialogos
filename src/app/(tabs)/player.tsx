@@ -2022,7 +2022,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: 12,
     },
     transcriptLine: {
-      fontFamily: fonts.ui,
+      fontFamily: fonts.uiMedium,
       fontSize: 30,
       lineHeight: 39,
       letterSpacing: -0.6,

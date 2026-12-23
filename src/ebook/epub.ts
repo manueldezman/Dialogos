@@ -1,10 +1,7 @@
 import { Directory, File } from "expo-file-system";
 import { unzipSync } from "fflate";
 
-import {
-  documentsDirectory,
-  ensureDocumentDirectory,
-} from "@/documents/files";
+import { documentsDirectory, ensureDocumentDirectory } from "@/documents/files";
 import { parseEpub } from "./epubParser";
 
 export const EPUB_DIRECTORY = "epub";

@@ -41,7 +41,7 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
-import { BOOK_FONT } from "@/ebook/bookFont";
+import { BOOK_FONT, BOOK_FONT_ITALIC, UI_FONT } from "@/ebook/bookFont";
 import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
 import { TextReaderView, type TextReaderHandle } from "@/ebook/TextReaderView";
 import { buildTextReaderHtml } from "@/ebook/textReaderHtml";
@@ -159,7 +159,11 @@ export default function ReaderScreen() {
   const [listenError, setListenError] = useState<string | null>(null);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const [epubStyledView, setEpubStyledView] = useState(false);
-  const [fontBase64, setFontBase64] = useState<string | null>(null);
+  const [bookFonts, setBookFonts] = useState<{
+    book: string | null;
+    italic: string | null;
+    ui: string | null;
+  }>({ book: null, italic: null, ui: null });
   const pdfRef = useRef<PdfViewerHandle>(null);
   const textRef = useRef<TextReaderHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
@@ -168,14 +172,22 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     let active = true;
-    const asset = Asset.fromModule(BOOK_FONT);
 
-    asset
-      .downloadAsync()
-      .then(() => (asset.localUri ? new File(asset.localUri).base64() : null))
-      .then((value) => {
+    Asset.loadAsync([BOOK_FONT, BOOK_FONT_ITALIC, UI_FONT])
+      .then((assets) =>
+        Promise.all(
+          assets.map((asset) =>
+            asset.localUri ? new File(asset.localUri).base64() : null,
+          ),
+        ),
+      )
+      .then(([book, italic, ui]) => {
         if (active) {
-          setFontBase64(value ?? null);
+          setBookFonts({
+            book: book ?? null,
+            italic: italic ?? null,
+            ui: ui ?? null,
+          });
         }
       })
       .catch(() => undefined);
@@ -473,9 +485,9 @@ export default function ReaderScreen() {
         title,
         paragraphs,
         colors,
-        fontBase64,
+        fonts: bookFonts,
       }),
-    [colors, fontBase64, paragraphs, title],
+    [bookFonts, colors, paragraphs, title],
   );
 
   return (

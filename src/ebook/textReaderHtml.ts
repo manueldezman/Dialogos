@@ -5,7 +5,11 @@ type BuildTextReaderOptions = {
   title: string;
   paragraphs: NarrationParagraph[];
   colors: ThemeColors;
-  fontBase64: string | null;
+  fonts: {
+    book: string | null;
+    italic: string | null;
+    ui: string | null;
+  };
 };
 
 function escapeHtml(value: string) {
@@ -20,16 +24,19 @@ export function buildTextReaderHtml({
   title,
   paragraphs,
   colors,
-  fontBase64,
+  fonts,
 }: BuildTextReaderOptions) {
-  const fontFace = fontBase64
-    ? `@font-face {
-        font-family: "Book";
-        src: url(data:font/ttf;base64,${fontBase64}) format("truetype");
-        font-weight: 400;
-        font-style: normal;
-      }`
-    : "";
+  const fontFace = [
+    fonts.book
+      ? `@font-face { font-family: "Book"; src: url(data:font/ttf;base64,${fonts.book}) format("truetype"); font-weight: 400; font-style: normal; }`
+      : "",
+    fonts.italic
+      ? `@font-face { font-family: "Book"; src: url(data:font/ttf;base64,${fonts.italic}) format("truetype"); font-weight: 400; font-style: italic; }`
+      : "",
+    fonts.ui
+      ? `@font-face { font-family: "UI"; src: url(data:font/ttf;base64,${fonts.ui}) format("truetype"); font-weight: 600; font-style: normal; }`
+      : "",
+  ].join("\n");
   const body = paragraphs
     .map((paragraph) =>
       paragraph.headingLevel
@@ -64,7 +71,7 @@ export function buildTextReaderHtml({
         padding: 20px 66px 40px 30px;
       }
       .running {
-        font-family: system-ui, sans-serif;
+        font-family: "UI", system-ui, sans-serif;
         font-size: 7px;
         font-weight: 600;
         letter-spacing: 0.12em;
