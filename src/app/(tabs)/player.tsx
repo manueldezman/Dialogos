@@ -925,7 +925,7 @@ function NarrationPlayer({
         colors,
         fonts: bookFonts,
       }),
-    [bookFonts, colors, currentLineIndex, document.title, transcriptLines],
+    [bookFonts, colors, document.title, transcriptLines],
   );
   const selectedWordCount = (transcriptSelection?.text ?? "")
     .split(/\s+/)
