@@ -123,7 +123,7 @@ function NarrationPlayer({
   onClose: () => void;
 }) {
   const styles = useThemedStyles(lightStyles, darkStyles);
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
   const { documents, transcribeDocument, attachCompanion } = useDocuments();
@@ -859,7 +859,12 @@ function NarrationPlayer({
         </Text>
         <Text style={styles.bookMeta}>{metaLine}</Text>
 
-        <View style={styles.linesBlock}>
+        <Pressable
+          accessibilityLabel="Open the transcript"
+          accessibilityRole="button"
+          onPress={() => setTranscriptOpen(true)}
+          style={styles.linesBlock}
+        >
           {visibleLines.length === 0 ? (
             <Text style={styles.lineText}>Loading the narration</Text>
           ) : (
@@ -901,7 +906,7 @@ function NarrationPlayer({
               );
             })
           )}
-        </View>
+        </Pressable>
 
         <View style={styles.waveBlock}>
           <Waveform percent={progress} />
@@ -1081,7 +1086,11 @@ function NarrationPlayer({
 
       {transcriptOpen ? (
         <LinearGradient
-          colors={["#16210F", "#0B1410", "#2A180C"]}
+          colors={
+            scheme === "dark"
+              ? ["#16210F", "#0B1410", "#2A180C"]
+              : ["#F3F0E2", "#E9EEDC", "#F5E7D8"]
+          }
           end={{ x: 1, y: 1 }}
           start={{ x: 0, y: 0 }}
           style={styles.transcriptOverlay}
@@ -1757,13 +1766,13 @@ const createStyles = (colors: ThemeColors) =>
   },
   transcriptLine: {
     fontFamily: fonts.ui,
-    fontSize: 26,
-    lineHeight: 33,
-    letterSpacing: -0.5,
+    fontSize: 30,
+    lineHeight: 39,
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   transcriptLineActive: {
-    backgroundColor: "rgba(201, 242, 74, 0.16)",
+    backgroundColor: colors.highlight,
   },
   transcriptFoot: {
     borderTopColor: colors.line,
