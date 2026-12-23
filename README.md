@@ -1,21 +1,38 @@
 # Dialogos
 
-Dialogos is an Android app for reading and listening. It imports PDFs, EPUBs, and audiobooks such as M4A and M4B. The Reader shows the original PDF or the EPUB with its own styling. Dialogos extracts text into Markdown for narration, search, and word synchronization, and it narrates in a cloned voice from a laptop-hosted Pocket TTS server. After preparation, narration plays from files stored on the phone.
+**A voice AI learning companion for Android.** Read, listen, and talk to your books.
 
-All 7 batches of the MVP are complete, and the app now uses the Doop dark design system. It supports PDF, EPUB, and audiobook import, on-device reading, paragraph audio preparation with Pocket TTS, Deepgram word timestamps, a Player with continuous playback, chapters, progress restore, lock-screen controls, voice conversations, audiobook transcription, companion ebooks, and a silent Explain feature backed by an OpenAI-compatible endpoint.
+Dialogos turns PDFs, EPUBs, HTML pages, plain text, and audiobooks into an interactive study space. Listen to a document narrated in a cloned voice, follow along with word-level highlights, and talk to the book by voice whenever a question comes up. Ask about the current paragraph or the whole document, get a spoken answer grounded in the text, save the passages that matter, and continue listening without breaking focus.
 
-## Current screens
+The loop is active learning: **listen → pause → ask → explore → save → continue**.
 
-The app has these screens:
+## Why Dialogos
+
+- **Voice AI for interactive learning.** A live voice agent knows the document title, current section, current paragraph, and reading position. It can search the full document on the phone and answer aloud. Ask a question mid-sentence, hear the answer while still looking at the page, then say “continue reading” to resume narration.
+- **Cloned-voice narration.** Text is narrated by a cloned voice from a laptop-hosted Pocket TTS server. Paragraph audio is saved on the phone so playback continues offline after preparation.
+- **Learn by asking, not just scrolling.** Select a passage to get a written explanation or start a voice conversation about it. Follow up on anything that is unclear; the agent stays anchored to what you are reading or hearing.
+- **One reader for every format.** PDF, EPUB, HTML, and TXT share one reading surface with the original PDF or EPUB styling where available, chapter navigation, and Listen controls. Audiobooks can use an attached ebook as companion text with aligned word highlighting.
+- **Notes that connect books.** Save quotes into named note collections. A note can hold up to about ten passages from different books, with source links and your own comments, so separate readings build one evolving body of knowledge.
+- **Local-first by design.** No account or sign-in. Documents, extracted text, prepared audio, transcripts, notes, and progress stay on the phone. Only the specific requests you configure go to the laptop TTS server, Deepgram, or your Explain endpoint.
+
+## Screens
 
 The bottom tabs hold the main destinations:
 
-- Library: Home screen for PDF, EPUB, and audiobook import, search, status, storage use, and deletion.
-- Reader: PDF view or styled EPUB view, with text selection actions for Explain, Ask, Copy, and Share.
-- Player: Audiobook player with continuous paragraph playback, chapter markers, word highlighting, a table of contents, progress restore, lock-screen controls, audiobook transcription, companion ebooks, and voice conversations.
-- Settings: Local preferences for narration speed, voices, the laptop TTS server address, and the Deepgram and Explain API keys.
+- **Library**: Import PDF, EPUB, HTML, TXT, and audiobook files; search documents; see preparation status and storage; open Notes; manage Settings.
+- **Reader**: Read the original PDF or the styled EPUB/HTML/text view. Select text for Explain, Ask, Copy, and Share. Use Contents and Listen; the movable mic orb asks about the open page or selected passage.
+- **Player**: Play prepared narration or original audiobook audio with synced lyrics/text, waveform, chapter navigation, speed control, progress restore, lock-screen controls, and the movable mic orb for voice questions.
+- **Settings**: Local preferences for narration speed, cloned voice and conversation voice, the laptop TTS server address, and the Deepgram and Explain API keys.
 
-Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work.
+Preparation is not a tab. Open it from the Library as a second screen. It shows text extraction, audio generation, and word matching progress, with retry and resume for failed work. Notes opens from the Library and lists named note collections; opening a note shows its quotes and personal comments from different books.
+
+## How it works
+
+1. **Import** a PDF, EPUB, HTML, TXT, M4A, or M4B file from the Library.
+2. **Extract or transcribe** the text: PDF.js and OCR for PDFs, EPUB parsing and original styling for EPUBs, heading detection for HTML/TXT, and Deepgram transcription for audiobooks.
+3. **Prepare narration** paragraph by paragraph with Pocket TTS and align word timestamps with Deepgram, or use the audiobook's original audio with a companion transcript.
+4. **Read and listen** in the Reader or Player with synchronized highlighting, chapters, progress restore, and lock-screen controls.
+5. **Ask and explore** by voice or with Explain, then save useful passages to Notes and continue reading.
 
 ## Requirements
 
@@ -93,7 +110,7 @@ Set the Explain server, model, and API key in Settings. A free OpenRouter model 
 
 ## Voice conversations
 
-The Player has an Ask by voice button. It pauses narration, opens a WebSocket to `wss://agent.deepgram.com/v1/agent/converse` with the Deepgram API key from Settings, sends a `Settings` message, and streams microphone audio as 16-bit PCM. The same button ends the conversation and resumes narration from the paused paragraph.
+The movable mic orb on the Reader and the Player is the Ask affordance. Tapping it opens the shared `AskSheet` and starts a live voice conversation, pausing narration if it is playing. Dialogos opens a WebSocket to `wss://agent.deepgram.com/v1/agent/converse` with the Deepgram API key from Settings, sends a `Settings` message, and streams microphone audio as 16-bit PCM. Ending the conversation resumes narration from the paused paragraph.
 
 The microphone capture runs in a hidden WebView with `getUserMedia` and echo cancellation enabled, then downsamples to 16 kHz PCM. This is the only capture source in Expo Go that can apply echo cancellation, which lets the agent hear a barge-in without hearing itself through the speaker. If a device still echoes, set `MUTE_MIC_WHILE_AGENT_SPEAKS` to `true` in `src/conversation/useVoiceConversation.ts` to stop sending microphone audio while the agent speaks.
 
@@ -135,12 +152,11 @@ The Library shows the storage used by each document and the total storage used b
 
 ## Post-MVP additions
 
-- Doop dark design system across every screen.
-- Reader text selection with Explain, Ask, Copy, and Share.
-- PDF outline chapters and M4B chapter markers.
-- EPUB import with the ebook's own styling.
-- Audiobook import, transcription, and companion ebooks.
-7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
+- Movable mic orb on the Reader and Player, with a shared voice Ask sheet.
+- Notes with named collections, cross-document quotes, source links, and personal comments.
+- HTML and plain text import with heading detection.
+- Audiobook transcript alignment with companion ebook text and five-paragraph playback batches.
+- Two-theme light/dark design export and handoff in `design/` (see `design/README.md`).
 
 ## Privacy
 
