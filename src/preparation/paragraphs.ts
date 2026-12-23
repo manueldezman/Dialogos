@@ -44,6 +44,32 @@ function pushParagraph(
   );
 }
 
+function looksLikePlainHeading(text: string) {
+  if (!text || text.length > 80) {
+    return false;
+  }
+
+  if (/[.!?,;:]$/.test(text)) {
+    return false;
+  }
+
+  if (
+    /^(chapter|book|part|section|act|prologue|epilogue|introduction|preface)\b/i.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+
+  const letters = text.replace(/[^A-Za-z]/g, "");
+
+  return (
+    letters.length >= 3 &&
+    letters === letters.toUpperCase() &&
+    text.split(/\s+/).length <= 10
+  );
+}
+
 export function splitMarkdownIntoParagraphs(
   markdown: string,
 ): NarrationParagraph[] {
@@ -114,6 +140,14 @@ export function splitMarkdownIntoParagraphs(
     }
 
     flush();
+  }
+
+  if (!paragraphs.some((paragraph) => paragraph.headingLevel)) {
+    for (const paragraph of paragraphs) {
+      if (looksLikePlainHeading(paragraph.text)) {
+        paragraph.headingLevel = 2;
+      }
+    }
   }
 
   return paragraphs.map((paragraph, position) => ({
