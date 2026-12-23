@@ -5,7 +5,7 @@ import {
 } from "expo-audio";
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   useCallback,
   useEffect,
@@ -15,7 +15,14 @@ import {
   type ComponentRef,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { loadAlignment, type SavedAlignment } from "@/audiobook/alignmentStore";
@@ -185,6 +192,22 @@ function NarrationPlayer({
   const [moreOpen, setMoreOpen] = useState(false);
   const [askSheetOpen, setAskSheetOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+
+  useEffect(() => {
+    if (!transcriptOpen) {
+      return;
+    }
+
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setTranscriptOpen(false);
+        return true;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [transcriptOpen]);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const [selectedLines, setSelectedLines] = useState<number[]>([]);
   const [moreItems, setMoreItems] = useState<AppMenuItem[]>([]);
@@ -1312,6 +1335,11 @@ function NarrationPlayer({
 
 export default function PlayerScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
+  const router = useRouter();
+  const params = useLocalSearchParams<{ documentId?: string | string[] }>();
+  const paramDocumentId = Array.isArray(params.documentId)
+    ? params.documentId[0]
+    : params.documentId;
   const { documents, storageSizes } = useDocuments();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const readyDocuments = documents.filter(
@@ -1320,16 +1348,25 @@ export default function PlayerScreen() {
       document.status === "narration_ready" ||
       (document.readyParagraphs ?? 0) > 0,
   );
+  const activeDocumentId = paramDocumentId || selectedId;
   const selected = readyDocuments.find(
-    (document) => document.id === selectedId,
+    (document) => document.id === activeDocumentId,
   );
+  const clearRequestedDocument = () => {
+    if (paramDocumentId) {
+      router.setParams({ documentId: "" });
+    }
+  };
 
   if (selected) {
     return (
       <NarrationPlayer
         key={selected.id}
         document={selected}
-        onClose={() => setSelectedId(null)}
+        onClose={() => {
+          setSelectedId(null);
+          clearRequestedDocument();
+        }}
       />
     );
   }
@@ -1371,7 +1408,10 @@ export default function PlayerScreen() {
               <ActionButton
                 label="Listen"
                 variant="primary"
-                onPress={() => setSelectedId(document.id)}
+                onPress={() => {
+                  setSelectedId(document.id);
+                  clearRequestedDocument();
+                }}
               />
             </View>
           </Card>

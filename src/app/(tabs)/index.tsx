@@ -424,7 +424,12 @@ export default function LibraryScreen() {
             <Pressable
               accessibilityLabel="Open the player"
               accessibilityRole="button"
-              onPress={() => router.push("/player")}
+              onPress={() =>
+                router.push({
+                  pathname: "/player",
+                  params: { documentId: continueDocument.id },
+                })
+              }
               style={styles.playCircle}
             >
               <PlayIcon color={colors.accentInk} size={15} />
@@ -470,6 +475,14 @@ export default function LibraryScreen() {
               {document.title}
             </Text>
             <Text style={styles.docMeta}>{documentMeta(document)}</Text>
+            {document.errorMessage &&
+            (document.status === "extraction_failed" ||
+              document.status === "audio_failed" ||
+              document.status === "timestamps_failed") ? (
+              <Text numberOfLines={3} style={styles.docError}>
+                {document.errorMessage}
+              </Text>
+            ) : null}
           </View>
           {document.kind === "audiobook" ||
           (document.readyParagraphs ?? 0) > 0 ? (
@@ -802,6 +815,13 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: 0.8,
       textTransform: "uppercase",
       color: colors.accent,
+    },
+    docError: {
+      marginTop: 5,
+      fontFamily: fonts.ui,
+      fontSize: 11.5,
+      lineHeight: 17,
+      color: colors.danger,
     },
     docTrail: {
       marginTop: 5,

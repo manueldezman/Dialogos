@@ -363,7 +363,10 @@ export default function ReaderScreen() {
     setListenError(null);
 
     if ((document.readyParagraphs ?? 0) > 0 || document.kind === "audiobook") {
-      router.push("/player");
+      router.push({
+        pathname: "/player",
+        params: { documentId: document.id },
+      });
       return;
     }
 

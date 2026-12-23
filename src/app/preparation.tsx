@@ -21,7 +21,14 @@ import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
-import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import {
+  fonts,
+  radii,
+  spacing,
+  darkColors,
+  lightColors,
+  type ThemeColors,
+} from "@/theme";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 function kindLabel(document: StoredDocument) {
@@ -426,6 +433,61 @@ export default function PreparationScreen() {
           />
         </View>
 
+        {hasActiveJob ? (
+          <View style={styles.monitor}>
+            <View style={styles.monitorRow}>
+              <Text style={styles.monitorLabel}>Audio</Text>
+              <Text style={styles.monitorValue}>
+                {activeAudioJob
+                  ? `${activeAudioJob.audioReady} of ${activeAudioJob.totalParagraphs}`
+                  : activeJob
+                    ? "Waiting"
+                    : ""}
+              </Text>
+            </View>
+            <View style={styles.monitorRow}>
+              <Text style={styles.monitorLabel}>Timestamps</Text>
+              <Text style={styles.monitorValue}>
+                {activeAudioJob
+                  ? `${activeAudioJob.timestampsReady} of ${activeAudioJob.totalParagraphs}`
+                  : activeJob
+                    ? "Waiting"
+                    : ""}
+              </Text>
+            </View>
+            <View style={styles.monitorRow}>
+              <Text style={styles.monitorLabel}>Playable now</Text>
+              <Text style={styles.monitorValue}>
+                {activeDocument?.readyParagraphs ?? 0} paragraphs
+              </Text>
+            </View>
+            <View style={styles.monitorRow}>
+              <Text style={styles.monitorLabel}>Elapsed</Text>
+              <Text style={styles.monitorValue}>
+                {audioEstimate
+                  ? formatDuration(audioEstimate.elapsedMs)
+                  : "0 s"}
+                {audioEstimate?.remainingMs !== null &&
+                audioEstimate?.remainingMs !== undefined
+                  ? `, about ${formatDuration(audioEstimate.remainingMs)} left`
+                  : ""}
+              </Text>
+            </View>
+            <Text style={styles.monitorMessage}>
+              {activeAudioJob?.message ?? activeJob?.message ?? ""}
+            </Text>
+            {activeAudioJob ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={stopAudioPreparation}
+                style={styles.monitorStop}
+              >
+                <Text style={styles.monitorStopText}>Stop preparation</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={styles.server}>
           <ServerIcon color={colors.ink} size={18} />
           <View style={styles.serverCopy}>
@@ -556,456 +618,500 @@ export default function PreparationScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.ground,
-  },
-  appBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    height: 56,
-    paddingHorizontal: spacing.md2,
-  },
-  abButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-  },
-  abTitle: {
-    alignItems: "center",
-    gap: 3,
-  },
-  abEyebrow: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.accent,
-  },
-  abPage: {
-    fontFamily: fonts.mono,
-    fontSize: 9,
-    letterSpacing: 0.9,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  content: {
-    paddingHorizontal: spacing.md2,
-    paddingTop: 4,
-    paddingBottom: spacing.lg,
-  },
-  docHead: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  docHeadText: {
-    flex: 1,
-  },
-  docTitle: {
-    fontFamily: fonts.displayLight,
-    fontSize: 38,
-    lineHeight: 38,
-    letterSpacing: -1.14,
-    color: colors.ink,
-  },
-  docMeta: {
-    marginTop: 8,
-    fontFamily: fonts.mono,
-    fontSize: 10.5,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  eyebrow: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  overall: {
-    marginTop: 16,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    paddingTop: 24,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    overflow: "hidden",
-  },
-  overallTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  stageLabel: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 9.5,
-    letterSpacing: 0.85,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  big: {
-    marginTop: 14,
-    fontFamily: fonts.displayLight,
-    fontSize: 88,
-    lineHeight: 80,
-    letterSpacing: -3.96,
-    color: colors.accent,
-  },
-  hint: {
-    marginTop: 10,
-    fontFamily: fonts.ui,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  overallFoot: {
-    marginTop: 13,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  footLeft: {
-    flex: 1,
-    fontFamily: fonts.monoMedium,
-    fontSize: 9.5,
-    lineHeight: 13,
-    letterSpacing: 0.66,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  footRight: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 9.5,
-    lineHeight: 13,
-    letterSpacing: 0.66,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  stageLine: {
-    marginTop: 12,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    paddingVertical: 22,
-    paddingHorizontal: 18,
-    overflow: "hidden",
-  },
-  stageRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 36,
-  },
-  step: {
-    width: 19,
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 0.6,
-    color: colors.accent,
-  },
-  stageName: {
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 24,
-    letterSpacing: -0.48,
-    color: colors.ink,
-  },
-  stageBar: {
-    flex: 1,
-    minWidth: 36,
-    marginLeft: 2,
-  },
-  stageValue: {
-    width: 38,
-    textAlign: "right",
-    fontFamily: fonts.monoMedium,
-    fontSize: 11,
-    letterSpacing: 0.44,
-    color: colors.accent,
-  },
-  server: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: radii.md,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: "rgba(22, 22, 19, 0.62)",
-  },
-  serverIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.raised,
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
-  serverCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  serverTitle: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 13,
-    lineHeight: 16,
-    color: colors.ink,
-  },
-  serverAddr: {
-    marginTop: 2,
-    fontFamily: fonts.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.3,
-    color: colors.muted,
-  },
-  serverBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 24,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: colors.raised,
-  },
-  serverBadgeOn: {
-    backgroundColor: colors.accentSoft,
-  },
-  serverDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.muted,
-  },
-  serverDotOn: {
-    backgroundColor: colors.accent,
-  },
-  serverBadgeText: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  serverBadgeTextOn: {
-    color: colors.accent,
-  },
-  privacy: {
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    paddingHorizontal: 2,
-  },
-  privacyText: {
-    flex: 1,
-    fontFamily: fonts.ui,
-    fontSize: 11.5,
-    lineHeight: 16.7,
-    color: colors.faint,
-  },
-  group: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  groupTitle: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.accent,
-  },
-  docCard: {
-    gap: spacing.sm,
-    borderRadius: radii.md,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.sm2,
-  },
-  docCardHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  docCardTitle: {
-    flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  docCardError: {
-    fontFamily: fonts.ui,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.danger,
-  },
-  docActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  emptyCard: {
-    marginTop: spacing.lg,
-    gap: spacing.xs,
-    borderRadius: radii.lg,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-    padding: spacing.md2,
-  },
-  emptyTitle: {
-    fontFamily: fonts.display,
-    fontSize: 19,
-    color: colors.ink,
-  },
-  emptyText: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  footer: {
-    paddingTop: 8,
-    paddingHorizontal: spacing.md2,
-    paddingBottom: 18,
-    backgroundColor: colors.ground,
-    gap: 10,
-  },
-  footerNote: {
-    textAlign: "center",
-    fontFamily: fonts.ui,
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: colors.muted,
-  },
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.ground,
+    },
+    appBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      height: 56,
+      paddingHorizontal: spacing.md2,
+    },
+    abButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: "center",
+      justifyContent: "center",
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+    },
+    abTitle: {
+      alignItems: "center",
+      gap: 3,
+    },
+    abEyebrow: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.accent,
+    },
+    abPage: {
+      fontFamily: fonts.mono,
+      fontSize: 9,
+      letterSpacing: 0.9,
+      textTransform: "uppercase",
+      color: colors.faint,
+    },
+    content: {
+      paddingHorizontal: spacing.md2,
+      paddingTop: 4,
+      paddingBottom: spacing.lg,
+    },
+    docHead: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    docHeadText: {
+      flex: 1,
+    },
+    docTitle: {
+      fontFamily: fonts.displayLight,
+      fontSize: 38,
+      lineHeight: 38,
+      letterSpacing: -1.14,
+      color: colors.ink,
+    },
+    docMeta: {
+      marginTop: 8,
+      fontFamily: fonts.mono,
+      fontSize: 10.5,
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    eyebrow: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    overall: {
+      marginTop: 16,
+      borderRadius: radii.lg,
+      borderColor: colors.line,
+      borderWidth: 1,
+      paddingTop: 24,
+      paddingHorizontal: 20,
+      paddingBottom: 20,
+      overflow: "hidden",
+    },
+    overallTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    stageLabel: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 9.5,
+      letterSpacing: 0.85,
+      textTransform: "uppercase",
+      color: colors.faint,
+    },
+    big: {
+      marginTop: 14,
+      fontFamily: fonts.displayLight,
+      fontSize: 88,
+      lineHeight: 80,
+      letterSpacing: -3.96,
+      color: colors.accent,
+    },
+    hint: {
+      marginTop: 10,
+      fontFamily: fonts.ui,
+      fontSize: 13.5,
+      lineHeight: 20,
+      color: colors.muted,
+    },
+    overallFoot: {
+      marginTop: 13,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    footLeft: {
+      flex: 1,
+      fontFamily: fonts.monoMedium,
+      fontSize: 9.5,
+      lineHeight: 13,
+      letterSpacing: 0.66,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    footRight: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 9.5,
+      lineHeight: 13,
+      letterSpacing: 0.66,
+      textTransform: "uppercase",
+      color: colors.faint,
+    },
+    stageLine: {
+      marginTop: 12,
+      borderRadius: radii.lg,
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+      paddingVertical: 22,
+      paddingHorizontal: 18,
+      overflow: "hidden",
+    },
+    stageRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 36,
+    },
+    step: {
+      width: 19,
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 0.6,
+      color: colors.accent,
+    },
+    stageName: {
+      fontFamily: fonts.display,
+      fontSize: 24,
+      lineHeight: 24,
+      letterSpacing: -0.48,
+      color: colors.ink,
+    },
+    stageBar: {
+      flex: 1,
+      minWidth: 36,
+      marginLeft: 2,
+    },
+    stageValue: {
+      width: 38,
+      textAlign: "right",
+      fontFamily: fonts.monoMedium,
+      fontSize: 11,
+      letterSpacing: 0.44,
+      color: colors.accent,
+    },
+    monitor: {
+      marginTop: spacing.md,
+      gap: 6,
+      borderRadius: radii.md,
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+      padding: spacing.sm2,
+    },
+    monitorRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    monitorLabel: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 9,
+      letterSpacing: 1,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    monitorValue: {
+      fontFamily: fonts.mono,
+      fontSize: 9.5,
+      letterSpacing: 0.3,
+      color: colors.ink,
+    },
+    monitorMessage: {
+      marginTop: 2,
+      fontFamily: fonts.ui,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.muted,
+    },
+    monitorStop: {
+      alignSelf: "flex-start",
+      paddingVertical: 4,
+    },
+    monitorStopText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 11,
+      color: colors.accent,
+      textDecorationLine: "underline",
+    },
+    server: {
+      marginTop: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 11,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      borderRadius: radii.md,
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: "rgba(22, 22, 19, 0.62)",
+    },
+    serverIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.raised,
+      borderColor: colors.line,
+      borderWidth: 1,
+    },
+    serverCopy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    serverTitle: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 13,
+      lineHeight: 16,
+      color: colors.ink,
+    },
+    serverAddr: {
+      marginTop: 2,
+      fontFamily: fonts.mono,
+      fontSize: 9.5,
+      letterSpacing: 0.3,
+      color: colors.muted,
+    },
+    serverBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      height: 24,
+      paddingHorizontal: 10,
+      borderRadius: 999,
+      backgroundColor: colors.raised,
+    },
+    serverBadgeOn: {
+      backgroundColor: colors.accentSoft,
+    },
+    serverDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.muted,
+    },
+    serverDotOn: {
+      backgroundColor: colors.accent,
+    },
+    serverBadgeText: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    serverBadgeTextOn: {
+      color: colors.accent,
+    },
+    privacy: {
+      marginTop: 12,
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+      paddingHorizontal: 2,
+    },
+    privacyText: {
+      flex: 1,
+      fontFamily: fonts.ui,
+      fontSize: 11.5,
+      lineHeight: 16.7,
+      color: colors.faint,
+    },
+    group: {
+      marginTop: spacing.lg,
+      gap: spacing.sm,
+    },
+    groupTitle: {
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.accent,
+    },
+    docCard: {
+      gap: spacing.sm,
+      borderRadius: radii.md,
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+      padding: spacing.sm2,
+    },
+    docCardHead: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    docCardTitle: {
+      flex: 1,
+      fontFamily: fonts.display,
+      fontSize: 17,
+      color: colors.ink,
+    },
+    docCardError: {
+      fontFamily: fonts.ui,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.danger,
+    },
+    docActions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
+    emptyCard: {
+      marginTop: spacing.lg,
+      gap: spacing.xs,
+      borderRadius: radii.lg,
+      borderColor: colors.line,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+      padding: spacing.md2,
+    },
+    emptyTitle: {
+      fontFamily: fonts.display,
+      fontSize: 19,
+      color: colors.ink,
+    },
+    emptyText: {
+      fontFamily: fonts.ui,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.muted,
+    },
+    footer: {
+      paddingTop: 8,
+      paddingHorizontal: spacing.md2,
+      paddingBottom: 18,
+      backgroundColor: colors.ground,
+      gap: 10,
+    },
+    footerNote: {
+      textAlign: "center",
+      fontFamily: fonts.ui,
+      fontSize: 11.5,
+      lineHeight: 16,
+      color: colors.muted,
+    },
 
-  abPlain: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  abTitleText: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  overallBlock: {
-    marginTop: spacing.lg,
-    gap: 10,
-  },
-  overallLabel: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  overallValue: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 40,
-    lineHeight: 42,
-    letterSpacing: -1.4,
-    color: colors.ink,
-  },
-  stageRows: {
-    marginTop: spacing.md,
-    borderTopColor: colors.line,
-    borderTopWidth: 1,
-  },
-  stageNumber: {
-    width: 24,
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 0.6,
-    color: colors.faint,
-  },
-  stageNameActive: {
-    color: colors.ink,
-  },
-  stageRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  stageState: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 9.5,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  stageStateDone: {
-    color: colors.muted,
-  },
-  stageStateActive: {
-    color: colors.muted,
-  },
-  stageDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  serverState: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  serverStateDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.faint,
-  },
-  serverStateDotOn: {
-    backgroundColor: colors.accent,
-  },
-  serverStateText: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.faint,
-  },
-  serverStateTextOn: {
-    color: colors.ink,
-  },
-  footerButton: {
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: colors.ink,
-  },
-  footerButtonPressed: {
-    opacity: 0.85,
-  },
-  footerButtonText: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 15,
-    color: colors.ground,
-  },
-});
+    abPlain: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    abTitleText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 1.4,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    overallBlock: {
+      marginTop: spacing.lg,
+      gap: 10,
+    },
+    overallLabel: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 1.4,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    overallValue: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 40,
+      lineHeight: 42,
+      letterSpacing: -1.4,
+      color: colors.ink,
+    },
+    stageRows: {
+      marginTop: spacing.md,
+      borderTopColor: colors.line,
+      borderTopWidth: 1,
+    },
+    stageNumber: {
+      width: 24,
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 0.6,
+      color: colors.faint,
+    },
+    stageNameActive: {
+      color: colors.ink,
+    },
+    stageRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    stageState: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 9.5,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.faint,
+    },
+    stageStateDone: {
+      color: colors.muted,
+    },
+    stageStateActive: {
+      color: colors.muted,
+    },
+    stageDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    serverState: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    serverStateDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.faint,
+    },
+    serverStateDotOn: {
+      backgroundColor: colors.accent,
+    },
+    serverStateText: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.faint,
+    },
+    serverStateTextOn: {
+      color: colors.ink,
+    },
+    footerButton: {
+      height: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 10,
+      backgroundColor: colors.ink,
+    },
+    footerButtonPressed: {
+      opacity: 0.85,
+    },
+    footerButtonText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 15,
+      color: colors.ground,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-
