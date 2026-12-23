@@ -54,43 +54,66 @@ export function splitMarkdownIntoParagraphs(
   for (const rawBlock of blocks) {
     const block = rawBlock.trim();
 
-    if (!block || HORIZONTAL_RULE.test(block)) {
-      continue;
-    }
-
-    const headingMatch = block.match(/^(#{1,6})\s+(.+)$/);
-
-    if (headingMatch) {
-      pushParagraph(
-        paragraphs,
-        cleanBlock(headingMatch[2]),
-        headingMatch[1].length,
-      );
+    if (!block) {
       continue;
     }
 
     const lines = block.split("\n");
-    const listLines = lines.filter((line) => LIST_ITEM.test(line));
+    const lastLine = lines[lines.length - 1]?.trim() ?? "";
+    const textLine = lines[lines.length - 2]?.trim() ?? "";
 
-    if (listLines.length > 0) {
-      for (const line of lines) {
-        if (!line.trim()) {
-          continue;
-        }
-
-        if (LIST_ITEM.test(line)) {
-          pushParagraph(
-            paragraphs,
-            stripInlineMarkdown(line.replace(LIST_ITEM, "")),
-          );
-        } else {
-          pushParagraph(paragraphs, cleanBlock(line));
-        }
+    // Setext headings, where the underline follows the title.
+    if (lines.length >= 2 && textLine && /^(=+|-{2,})$/.test(lastLine)) {
+      if (lines.length > 2) {
+        pushParagraph(paragraphs, cleanBlock(lines.slice(0, -2).join("\n")));
       }
+
+      pushParagraph(
+        paragraphs,
+        cleanBlock(textLine),
+        lastLine.startsWith("=") ? 1 : 2,
+      );
       continue;
     }
 
-    pushParagraph(paragraphs, cleanBlock(block));
+    if (HORIZONTAL_RULE.test(block)) {
+      continue;
+    }
+
+    let buffer: string[] = [];
+    const flush = () => {
+      if (buffer.length > 0) {
+        pushParagraph(paragraphs, cleanBlock(buffer.join("\n")));
+        buffer = [];
+      }
+    };
+
+    for (const line of lines) {
+      const headingMatch = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+
+      if (headingMatch) {
+        flush();
+        pushParagraph(
+          paragraphs,
+          cleanBlock(headingMatch[2]),
+          headingMatch[1].length,
+        );
+        continue;
+      }
+
+      if (LIST_ITEM.test(line)) {
+        flush();
+        pushParagraph(
+          paragraphs,
+          stripInlineMarkdown(line.replace(LIST_ITEM, "")),
+        );
+        continue;
+      }
+
+      buffer.push(line);
+    }
+
+    flush();
   }
 
   return paragraphs.map((paragraph, position) => ({
