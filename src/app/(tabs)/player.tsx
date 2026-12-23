@@ -879,10 +879,7 @@ function NarrationPlayer({
         </RoundButton>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.playerContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.playerContent}>
         <Text numberOfLines={2} style={styles.bookTitle}>
           {document.title}
         </Text>
@@ -918,6 +915,7 @@ function NarrationPlayer({
               return (
                 <Text
                   key={`${absolute}-${line.start}`}
+                  numberOfLines={3}
                   style={[
                     styles.lineText,
                     isCurrent ? styles.lineCurrent : null,
@@ -931,110 +929,112 @@ function NarrationPlayer({
           )}
         </Pressable>
 
-        <View style={styles.waveBlock}>
-          <Waveform percent={progress} />
-          <View style={styles.waveTimes}>
-            <Text style={[styles.waveTime, styles.waveTimeLeft]}>
-              {formatTimestamp(status.currentTime)}
-            </Text>
-            <Text style={styles.waveTime}>
-              {formatTimestamp(Math.max(0, remainingToChapter))} left
-            </Text>
-            <Text style={styles.waveTime}>{formatTimestamp(duration)}</Text>
+        <View style={styles.fixedControls}>
+          <View style={styles.waveBlock}>
+            <Waveform percent={progress} />
+            <View style={styles.waveTimes}>
+              <Text style={[styles.waveTime, styles.waveTimeLeft]}>
+                {formatTimestamp(status.currentTime)}
+              </Text>
+              <Text style={styles.waveTime}>
+                {formatTimestamp(Math.max(0, remainingToChapter))} left
+              </Text>
+              <Text style={styles.waveTime}>{formatTimestamp(duration)}</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.chapterRow}>
-          <Pressable
-            accessibilityLabel="Previous chapter"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={goToPreviousSection}
-          >
-            <PreviousChapterIcon color={colors.ink} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setShowSections((visible) => !visible)}
-            style={styles.chapterCenter}
-          >
-            <Text style={styles.chapterEyebrow}>{chapterLabel}</Text>
-            <Text numberOfLines={1} style={styles.chapterTitle}>
-              {chapterTitle}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Next chapter"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={goToNextSection}
-          >
-            <NextChapterIcon color={colors.ink} />
-          </Pressable>
-        </View>
+          <View style={styles.chapterRow}>
+            <Pressable
+              accessibilityLabel="Previous chapter"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={goToPreviousSection}
+            >
+              <PreviousChapterIcon color={colors.ink} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowSections((visible) => !visible)}
+              style={styles.chapterCenter}
+            >
+              <Text style={styles.chapterEyebrow}>{chapterLabel}</Text>
+              <Text numberOfLines={1} style={styles.chapterTitle}>
+                {chapterTitle}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="Next chapter"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={goToNextSection}
+            >
+              <NextChapterIcon color={colors.ink} />
+            </Pressable>
+          </View>
 
-        <View style={styles.transportRow}>
-          <Pressable
-            accessibilityLabel="Change speed"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={cycleSpeed}
-          >
-            <Text style={styles.speedLabel}>
-              {preferences.narrationSpeed.toFixed(1)}×
-            </Text>
-          </Pressable>
-          <PlayButton
-            playing={status.playing}
-            size="lg"
-            onPress={togglePlayback}
-          />
-          <Pressable
-            accessibilityLabel={
-              bookmarkTime !== null ? "Go to bookmark" : "Bookmark this spot"
-            }
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={toggleBookmark}
-          >
-            <BookmarkIcon
-              color={bookmarkTime !== null ? colors.accent : colors.ink}
-              filled={bookmarkTime !== null}
-              size={20}
+          <View style={styles.transportRow}>
+            <Pressable
+              accessibilityLabel="Change speed"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={cycleSpeed}
+            >
+              <Text style={styles.speedLabel}>
+                {preferences.narrationSpeed.toFixed(1)}×
+              </Text>
+            </Pressable>
+            <PlayButton
+              playing={status.playing}
+              size="lg"
+              onPress={togglePlayback}
             />
-          </Pressable>
+            <Pressable
+              accessibilityLabel={
+                bookmarkTime !== null ? "Go to bookmark" : "Bookmark this spot"
+              }
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={toggleBookmark}
+            >
+              <BookmarkIcon
+                color={bookmarkTime !== null ? colors.accent : colors.ink}
+                filled={bookmarkTime !== null}
+                size={20}
+              />
+            </Pressable>
+          </View>
+
+          {transcriptBusy ? (
+            <Text style={styles.noteText}>
+              Transcribing the audiobook with Deepgram
+            </Text>
+          ) : transcriptError ? (
+            <Text style={styles.errorText}>{transcriptError}</Text>
+          ) : null}
+
+          {companionError ? (
+            <Text style={styles.errorText}>{companionError}</Text>
+          ) : null}
+
+          {conversation.status === "connecting" ? (
+            <Text style={styles.noteText}>Connecting to the voice agent</Text>
+          ) : conversation.status === "listening" ? (
+            <Text style={styles.noteText}>
+              {conversation.phase === "thinking"
+                ? "Thinking"
+                : conversation.phase === "speaking"
+                  ? "Speaking"
+                  : "Listening"}
+            </Text>
+          ) : conversation.status === "error" && conversation.error ? (
+            <Text style={styles.errorText}>{conversation.error}</Text>
+          ) : null}
+
+          <Text style={styles.privacyNote}>
+            Voice conversations send your speech and relevant document passages
+            to Deepgram.
+          </Text>
         </View>
-
-        {transcriptBusy ? (
-          <Text style={styles.noteText}>
-            Transcribing the audiobook with Deepgram
-          </Text>
-        ) : transcriptError ? (
-          <Text style={styles.errorText}>{transcriptError}</Text>
-        ) : null}
-
-        {companionError ? (
-          <Text style={styles.errorText}>{companionError}</Text>
-        ) : null}
-
-        {conversation.status === "connecting" ? (
-          <Text style={styles.noteText}>Connecting to the voice agent</Text>
-        ) : conversation.status === "listening" ? (
-          <Text style={styles.noteText}>
-            {conversation.phase === "thinking"
-              ? "Thinking"
-              : conversation.phase === "speaking"
-                ? "Speaking"
-                : "Listening"}
-          </Text>
-        ) : conversation.status === "error" && conversation.error ? (
-          <Text style={styles.errorText}>{conversation.error}</Text>
-        ) : null}
-
-        <Text style={styles.privacyNote}>
-          Voice conversations send your speech and relevant document passages to
-          Deepgram.
-        </Text>
 
         {showSections ? (
           <View style={styles.sectionList}>
@@ -1105,7 +1105,7 @@ function NarrationPlayer({
             )}
           </View>
         ) : null}
-      </ScrollView>
+      </View>
 
       {transcriptOpen ? (
         <LinearGradient
@@ -1605,10 +1605,19 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.danger,
     },
     sectionList: {
-      width: "100%",
-      maxWidth: 350,
-      marginTop: spacing.sm,
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 12,
+      maxHeight: "62%",
       gap: 6,
+      paddingHorizontal: spacing.md2,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.lg,
+      borderTopColor: colors.line,
+      borderTopWidth: 1,
+      backgroundColor: colors.surface,
     },
     sectionRow: {
       flexDirection: "row",
@@ -1684,9 +1693,10 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.muted,
     },
     playerContent: {
+      flex: 1,
       paddingHorizontal: spacing.md2,
       paddingTop: spacing.sm,
-      paddingBottom: spacing.lg,
+      paddingBottom: spacing.sm,
     },
     bookTitle: {
       fontFamily: fonts.uiSemibold,
@@ -1718,9 +1728,14 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.muted,
     },
     linesBlock: {
-      marginTop: spacing.lg,
-      minHeight: 340,
-      gap: 16,
+      flex: 1,
+      justifyContent: "center",
+      overflow: "hidden",
+      marginTop: spacing.sm,
+      gap: 12,
+    },
+    fixedControls: {
+      flex: 0,
     },
     lineText: {
       fontFamily: fonts.ui,
