@@ -1,0 +1,15 @@
+[Unit]
+Description=Pocket TTS server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu
+ExecStart=/home/ubuntu/.local/bin/pocket-tts serve --host 0.0.0.0 --port 8000 --default-voice my-voice.safetensors
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
