@@ -1790,7 +1790,6 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       overflow: "hidden",
       marginTop: spacing.sm,
-      gap: 12,
     },
     fixedControls: {
       flex: 0,
@@ -1798,7 +1797,7 @@ const createStyles = (colors: ThemeColors) =>
     lineText: {
       fontFamily: fonts.ui,
       fontSize: 30,
-      lineHeight: 39,
+      lineHeight: 44,
       letterSpacing: -0.6,
       color: colors.ink,
     },
