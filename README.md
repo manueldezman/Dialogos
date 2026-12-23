@@ -140,33 +140,6 @@ Document metadata stays in AsyncStorage under `@dialogos/documents`. Document fi
 
 The Library shows the storage used by each document and the total storage used by the app. Deleting a document removes its folder and its metadata.
 
-## MVP batch plan (complete)
-
-All seven batches are complete:
-
-1. Foundation: Repository, Expo app shell, four screens, local preferences, and first-launch introduction. Complete.
-2. PDF to Markdown and Library: PDF import, text and OCR extraction, Markdown storage, document search, storage use, deletion, and PDF reading. Complete.
-3. Audio preparation with Pocket TTS: Server connection, paragraph audio generation, local WAV storage, and resume recovery. Complete.
-4. Word timestamps and synchronized narration: Deepgram pre-recorded transcription, word matching, and highlighting in the Player. Complete.
-5. Reader and playback controls: Table of contents, section navigation, progress restore, background playback, and lock-screen controls. Complete.
-6. Voice conversation: Deepgram Voice Agent, microphone toggle, local passage retrieval, context function calling, and spoken continuation. Complete.
-7. Hardening: Error states, storage checks, privacy notices, and a full regression pass. Complete.
-
-## Shipped after the MVP
-
-These are implemented in the current app and design package, not a roadmap:
-
-- **Light and dark themes.** Full light and dark palettes, a System/Light/Dark theme setting, and self-hosted Inter + Newsreader type. Every screen was rebuilt from the two-theme design export and handoff in `design/` (see `design/README.md`).
-- **Voice orb and Ask sheet.** A movable mic orb on the Reader and Player opens the shared voice Ask sheet for live conversation about the current passage or page.
-- **Notes.** A Notes tab with named collections, cross-document quotes, source links, and personal comments.
-- **HTML and plain text import.** Imported with heading detection; plain text exposes paragraph groups for five-paragraph playback batches.
-- **Audiobook transcript alignment.** Audiobook transcripts align with companion ebook text, alongside M4B chapter markers and playback.
-- **Reader selection and narration.** Select text on the book page and start narration from the Reader.
-
 ## Privacy
 
 Dialogos does not require an account or a sign-in. Preferences and document metadata stay in local AsyncStorage on the phone. PDF content and Markdown stay in the private storage of the app. Audio preparation sends paragraph text to the laptop TTS server. Word matching sends paragraph audio to Deepgram. Voice conversations send the current context and relevant document passages to Deepgram.
-
-## MVP boundary
-
-The laptop-hosted Pocket TTS server is an MVP arrangement only. The production TTS hosting architecture is not selected yet.
