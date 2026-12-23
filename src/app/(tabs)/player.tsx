@@ -788,27 +788,35 @@ function NarrationPlayer({
     words?: { text: string; start: number; end: number }[];
   };
 
-  function groupWords(
+  function splitWordsIntoSentences(
     words: { text: string; start: number; end: number }[],
-    size: number,
   ): NarrationLine[] {
     const lines: NarrationLine[] = [];
+    let current: { text: string; start: number; end: number }[] = [];
 
-    for (let position = 0; position < words.length; position += size) {
-      const group = words.slice(position, position + size);
-
-      if (group.length === 0) {
-        continue;
+    const flush = () => {
+      if (current.length === 0) {
+        return;
       }
 
       lines.push({
-        text: group.map((word) => word.text).join(" "),
-        start: group[0].start,
-        end: group[group.length - 1].end,
-        words: group,
+        text: current.map((word) => word.text).join(" "),
+        start: current[0].start,
+        end: current[current.length - 1].end,
+        words: current,
       });
+      current = [];
+    };
+
+    for (const word of words) {
+      current.push(word);
+
+      if (/[.!?]["'”’\])]?$/.test(word.text)) {
+        flush();
+      }
     }
 
+    flush();
     return lines;
   }
 
@@ -821,7 +829,7 @@ function NarrationPlayer({
           end: word.end,
         }));
   const narrationLines: NarrationLine[] = isAudiobook
-    ? groupWords(transcriptWordLines, 12)
+    ? splitWordsIntoSentences(transcriptWordLines)
     : paragraphs.map((paragraph) => ({
         text: paragraph.text,
         start: paragraph.index,
