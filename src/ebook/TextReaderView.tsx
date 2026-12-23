@@ -18,10 +18,12 @@ import type { PdfSelection } from "@/pdf/PdfViewer";
 export type TextReaderHandle = {
   clearSelection: () => void;
   goToParagraph: (index: number) => void;
+  selectParagraph: (index: number) => void;
 };
 
 type TextReaderViewProps = {
   html: string;
+  transparent?: boolean;
   onSelection?: (selection: PdfSelection) => void;
 };
 
@@ -36,7 +38,7 @@ type TypedWebViewProps = WebViewProps & {
 const WebView = RawWebView as unknown as ComponentType<TypedWebViewProps>;
 
 export const TextReaderView = forwardRef<TextReaderHandle, TextReaderViewProps>(
-  function TextReaderView({ html, onSelection }, ref) {
+  function TextReaderView({ html, transparent = false, onSelection }, ref) {
     const webViewRef = useRef<WebViewInstance>(null);
     const readyRef = useRef(false);
     const queueRef = useRef<string[]>([]);
@@ -58,6 +60,9 @@ export const TextReaderView = forwardRef<TextReaderHandle, TextReaderViewProps>(
         },
         goToParagraph(index) {
           post(JSON.stringify({ type: "go-to-paragraph", index }));
+        },
+        selectParagraph(index) {
+          post(JSON.stringify({ type: "select-paragraph", index }));
         },
       }),
       [post],
@@ -109,11 +114,12 @@ export const TextReaderView = forwardRef<TextReaderHandle, TextReaderViewProps>(
     return (
       <WebView
         ref={webViewRef}
+        androidLayerType={transparent ? "software" : "none"}
         onMessage={handleMessage}
         originWhitelist={["*"]}
         setSupportMultipleWindows={false}
         source={{ html }}
-        style={styles.webView}
+        style={[styles.webView, transparent ? styles.transparent : null]}
       />
     );
   },
@@ -122,5 +128,8 @@ export const TextReaderView = forwardRef<TextReaderHandle, TextReaderViewProps>(
 const styles = StyleSheet.create({
   webView: {
     flex: 1,
+  },
+  transparent: {
+    backgroundColor: "transparent",
   },
 });

@@ -16,6 +16,32 @@ const STORAGE_KEY = "@dialogos/voice-button-position";
 const TOUCH_SIZE = 64;
 const ORB_SIZE = 54;
 const MARGIN = 12;
+const DECELERATION_RATE = 0.998;
+
+function rubberband(overshoot: number) {
+  const dimension = 200;
+  const constant = 0.55;
+
+  return (overshoot * dimension * constant) / (dimension + constant * overshoot);
+}
+
+function rubberbandCoordinate(value: number, min: number, max: number) {
+  if (value < min) {
+    return min - rubberband(min - value);
+  }
+
+  if (value > max) {
+    return max + rubberband(value - max);
+  }
+
+  return value;
+}
+
+function projectVelocity(velocity: number) {
+  return (
+    ((velocity / 1000) * DECELERATION_RATE) / (1 - DECELERATION_RATE)
+  );
+}
 
 type StoredPosition = {
   xRatio: number;
@@ -76,6 +102,8 @@ export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         movedRef.current = false;
+        // Interrupt from the live on-screen value, not the spring target.
+        position.stopAnimation();
         startRef.current = { ...positionRef.current };
         position.setOffset(startRef.current);
         position.setValue({ x: 0, y: 0 });
@@ -85,7 +113,24 @@ export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
           movedRef.current = true;
         }
 
-        position.setValue({ x: gesture.dx, y: gesture.dy });
+        const { width, height } = boundsRef.current;
+        const maxX = Math.max(MARGIN, width - TOUCH_SIZE - MARGIN);
+        const maxY = Math.max(MARGIN, height - TOUCH_SIZE - MARGIN);
+        const x = rubberbandCoordinate(
+          startRef.current.x + gesture.dx,
+          MARGIN,
+          maxX,
+        );
+        const y = rubberbandCoordinate(
+          startRef.current.y + gesture.dy,
+          MARGIN,
+          maxY,
+        );
+
+        position.setValue({
+          x: x - startRef.current.x,
+          y: y - startRef.current.y,
+        });
       },
       onPanResponderRelease: (_event, gesture) => {
         position.flattenOffset();
@@ -99,15 +144,22 @@ export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
         const { width, height } = boundsRef.current;
         const maxX = Math.max(MARGIN, width - TOUCH_SIZE - MARGIN);
         const maxY = Math.max(MARGIN, height - TOUCH_SIZE - MARGIN);
+        const velocityX = gesture.vx * 1000;
+        const velocityY = gesture.vy * 1000;
         const nextY = Math.min(
           Math.max(MARGIN, startRef.current.y + gesture.dy),
           maxY,
         );
-        const rawX = startRef.current.x + gesture.dx;
-        const nextX = rawX + TOUCH_SIZE / 2 < width / 2 ? MARGIN : maxX;
+        const projectedX =
+          startRef.current.x + gesture.dx + projectVelocity(velocityX);
+        const nextX = projectedX + TOUCH_SIZE / 2 < width / 2 ? MARGIN : maxX;
 
         Animated.spring(position, {
           toValue: { x: nextX, y: nextY },
+          velocity: { x: velocityX, y: velocityY },
+          stiffness: 246,
+          damping: 31,
+          mass: 1,
           useNativeDriver: false,
         }).start(() => {
           positionRef.current = { x: nextX, y: nextY };
@@ -126,6 +178,14 @@ export function VoiceOrb({ active, onPress }: VoiceOrbProps) {
   useEffect(() => {
     onPressRef.current = onPress;
   }, [onPress]);
+
+  useEffect(() => {
+    const listener = position.addListener((value) => {
+      positionRef.current = value;
+    });
+
+    return () => position.removeListener(listener);
+  }, [position]);
 
   useEffect(() => {
     if (active) {

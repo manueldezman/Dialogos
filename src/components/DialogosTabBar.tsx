@@ -74,7 +74,7 @@ export function DialogosTabBar({
                 navigateToTab(route.key);
               }
             }}
-            style={styles.item}
+            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             {focused ? <View style={styles.activeRule} /> : null}
             <Icon color={focused ? colors.ink : colors.faint} size={16} />
@@ -95,33 +95,35 @@ export function DialogosTabBar({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  bar: {
-    flexDirection: "row",
-    borderTopColor: colors.line,
-    borderTopWidth: 1,
-    backgroundColor: colors.ground,
-  },
-  item: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 11,
-    paddingBottom: 4,
-  },
-  activeRule: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: colors.accent,
-  },
-  label: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 9,
-  },
-});
+    bar: {
+      flexDirection: "row",
+      borderTopColor: colors.line,
+      borderTopWidth: 1,
+      backgroundColor: colors.ground,
+    },
+    item: {
+      flex: 1,
+      alignItems: "center",
+      gap: 6,
+      paddingTop: 11,
+      paddingBottom: 4,
+    },
+    activeRule: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      backgroundColor: colors.accent,
+    },
+    pressed: {
+      opacity: 0.6,
+    },
+    label: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 9,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-
