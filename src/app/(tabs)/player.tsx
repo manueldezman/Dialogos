@@ -24,6 +24,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { loadAlignment, type SavedAlignment } from "@/audiobook/alignmentStore";
 import { loadTranscript } from "@/audiobook/transcriptStore";
@@ -891,26 +892,21 @@ function NarrationPlayer({
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <LinearGradient
-          colors={
-            scheme === "dark"
-              ? ["#2E3C18", "#15211A", "#3A2410"]
-              : ["#F3F0DF", "#E9EFDD", "#F6E7D8"]
-          }
-          end={{ x: 1, y: 1 }}
-          start={{ x: 0, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          colors={
-            scheme === "dark"
-              ? ["rgba(11, 20, 16, 0)", "rgba(11, 20, 16, 0.72)"]
-              : ["rgba(237, 232, 216, 0)", "rgba(237, 232, 216, 0.85)"]
-          }
-          end={{ x: 0.5, y: 1 }}
-          start={{ x: 0.5, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
+        <Svg height={520} style={styles.ambientGlow} width="100%">
+          <Defs>
+            <RadialGradient
+              cx="50%"
+              cy="260"
+              gradientUnits="userSpaceOnUse"
+              id="playerGlow"
+              r="260"
+            >
+              <Stop offset="0" stopColor={colors.accent} stopOpacity={0.16} />
+              <Stop offset="0.72" stopColor={colors.accent} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="520" fill="url(#playerGlow)" />
+        </Svg>
       </View>
       <View style={styles.appBar}>
         <RoundButton label="Minimize player" onPress={onClose}>
@@ -1443,6 +1439,11 @@ const createStyles = (colors: ThemeColors) =>
     safeArea: {
       flex: 1,
       backgroundColor: colors.ground,
+    },
+    ambientGlow: {
+      position: "absolute",
+      top: 0,
+      left: 0,
     },
     appBar: {
       flexDirection: "row",
