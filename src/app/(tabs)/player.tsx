@@ -1723,7 +1723,6 @@ const createStyles = (colors: ThemeColors) =>
     narrating: {
       marginTop: 18,
       width: "100%",
-      maxWidth: 350,
     },
     narratingEyebrow: {
       marginBottom: 8,
@@ -1748,7 +1747,6 @@ const createStyles = (colors: ThemeColors) =>
     waveBlock: {
       marginTop: 16,
       width: "100%",
-      maxWidth: 350,
     },
     waveTimes: {
       flexDirection: "row",
