@@ -1,14 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Asset } from "expo-asset";
+import { File } from "expo-file-system";
 import * as Clipboard from "expo-clipboard";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentRef,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -45,7 +41,10 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
+import { BOOK_FONT } from "@/ebook/bookFont";
 import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
+import { TextReaderView, type TextReaderHandle } from "@/ebook/TextReaderView";
+import { buildTextReaderHtml } from "@/ebook/textReaderHtml";
 import { epubReaderFile } from "@/ebook/epub";
 import { explainPassage, type ExplainLevel } from "@/explain/explainClient";
 import {
@@ -160,13 +159,31 @@ export default function ReaderScreen() {
   const [listenError, setListenError] = useState<string | null>(null);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
   const [epubStyledView, setEpubStyledView] = useState(false);
-  const [paragraphLimit, setParagraphLimit] = useState(200);
+  const [fontBase64, setFontBase64] = useState<string | null>(null);
   const pdfRef = useRef<PdfViewerHandle>(null);
-  const bookScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const headingOffsets = useRef<Record<number, number>>({});
+  const textRef = useRef<TextReaderHandle>(null);
   const epubRef = useRef<EpubViewerHandle>(null);
   const explainAbortRef = useRef<AbortController | null>(null);
   const audioEngineRef = useRef<AgentAudioEngineHandle>(null);
+
+  useEffect(() => {
+    let active = true;
+    const asset = Asset.fromModule(BOOK_FONT);
+
+    asset
+      .downloadAsync()
+      .then(() => (asset.localUri ? new File(asset.localUri).base64() : null))
+      .then((value) => {
+        if (active) {
+          setFontBase64(value ?? null);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -362,6 +379,7 @@ export default function ReaderScreen() {
   }
 
   function closeSelection() {
+    textRef.current?.clearSelection();
     setSelection(null);
     setExplain(CLOSED_EXPLAIN);
     pdfRef.current?.clearFocus();
@@ -446,7 +464,16 @@ export default function ReaderScreen() {
     readyToRead &&
     (isText || isHtml || (isEpub && !epubStyledView)) &&
     !isAudiobook;
-  const visibleParagraphs = paragraphs.slice(0, paragraphLimit);
+  const textReaderHtml = useMemo(
+    () =>
+      buildTextReaderHtml({
+        title,
+        paragraphs,
+        colors,
+        fontBase64,
+      }),
+    [colors, fontBase64, paragraphs, title],
+  );
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
@@ -504,82 +531,11 @@ export default function ReaderScreen() {
 
       <View style={[styles.pageArea, showBookPage && styles.pageAreaPaper]}>
         {showBookPage ? (
-          <ScrollView
-            ref={bookScrollRef}
-            contentContainerStyle={styles.bookPage}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.ribbon}>
-              <View style={styles.ribbonNotch} />
-            </View>
-            <Text style={styles.runningHead}>{title}</Text>
-            {paragraphs.length === 0 ? (
-              <Text style={styles.bookBody}>Loading the text</Text>
-            ) : (
-              visibleParagraphs.map((paragraph) =>
-                paragraph.headingLevel ? (
-                  <Text
-                    key={paragraph.index}
-                    onLayout={(event) => {
-                      headingOffsets.current[paragraph.index] =
-                        event.nativeEvent.layout.y;
-                    }}
-                    onLongPress={() =>
-                      handleSelection({
-                        text: paragraph.text,
-                        page: 0,
-                        rects: [],
-                      })
-                    }
-                    style={[
-                      styles.bookChapter,
-                      selection
-                        ? selection.text === paragraph.text
-                          ? styles.bookSelected
-                          : styles.bookDimmed
-                        : null,
-                    ]}
-                  >
-                    {paragraph.text}
-                  </Text>
-                ) : (
-                  <Text
-                    key={paragraph.index}
-                    onLongPress={() =>
-                      handleSelection({
-                        text: paragraph.text,
-                        page: 0,
-                        rects: [],
-                      })
-                    }
-                    style={[
-                      styles.bookBody,
-                      selection
-                        ? selection.text === paragraph.text
-                          ? styles.bookSelected
-                          : styles.bookDimmed
-                        : null,
-                    ]}
-                  >
-                    {paragraph.text}
-                  </Text>
-                ),
-              )
-            )}
-            {paragraphs.length > paragraphLimit ? (
-              <View style={styles.bookMore}>
-                <ActionButton
-                  label="Show more"
-                  onPress={() => setParagraphLimit((current) => current + 200)}
-                />
-              </View>
-            ) : null}
-            <View style={styles.pageMarker}>
-              <Text style={styles.pageMarkerText}>
-                {isEpub ? "e" : isHtml ? "h" : "t"}
-              </Text>
-            </View>
-          </ScrollView>
+          <TextReaderView
+            ref={textRef}
+            html={textReaderHtml}
+            onSelection={handleSelection}
+          />
         ) : isEpub && documentId ? (
           <EpubViewer ref={epubRef} uri={epubReaderFile(documentId).uri} />
         ) : isAudiobook ? (
@@ -985,13 +941,7 @@ export default function ReaderScreen() {
                       } else if (isPdfSurface) {
                         pdfRef.current?.goToPage(item.page);
                       } else {
-                        bookScrollRef.current?.scrollTo({
-                          y: Math.max(
-                            0,
-                            (headingOffsets.current[item.page] ?? 0) - 12,
-                          ),
-                          animated: true,
-                        });
+                        textRef.current?.goToParagraph(item.page);
                       }
                       setOutlineOpen(false);
                     }}
