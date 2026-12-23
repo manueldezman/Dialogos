@@ -60,7 +60,7 @@ export const darkColors: ThemeColors = {
   soft: "#CFCBBD",
   accent: "#C9F24A",
   accentInk: "#0B1410",
-  highlight: "#2A3A1A",
+  highlight: "rgba(201, 242, 74, 0.30)",
   page: "#111E18",
   body: "#D6D2C4",
   title: "#C9F24A",

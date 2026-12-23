@@ -710,7 +710,9 @@ export default function ReaderScreen() {
             <View style={styles.selMetaLeft}>
               <View style={styles.selDot} />
               <Text style={styles.selMetaText}>
-                {selection.text.split(/\s+/).length} words selected
+                {selection.text.split(/\s+/).length}{" "}
+                {selection.text.split(/\s+/).length === 1 ? "word" : "words"}{" "}
+                selected
               </Text>
             </View>
             <Pressable

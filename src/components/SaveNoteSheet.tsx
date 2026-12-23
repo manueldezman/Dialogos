@@ -225,7 +225,7 @@ const createStyles = (colors: ThemeColors) =>
     right: 0,
     bottom: 0,
     backgroundColor: colors.background,
-    zIndex: 20,
+    zIndex: 40,
   },
   topArea: {
     paddingHorizontal: spacing.md2,
