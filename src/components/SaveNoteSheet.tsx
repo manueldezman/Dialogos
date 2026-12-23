@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CheckIcon } from "@/components/icons";
 import { useNotes } from "@/notes/NotesContext";
@@ -34,6 +35,7 @@ export function SaveNoteSheet({
 }: SaveNoteSheetProps) {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { notes, createNote, addPoint } = useNotes();
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
     notes[0]?.id ?? null,
@@ -79,7 +81,7 @@ export function SaveNoteSheet({
 
   return (
     <View style={styles.overlay}>
-      <View style={styles.topArea}>
+      <View style={[styles.topArea, { paddingTop: insets.top + spacing.md2 }]}>
         <View style={styles.topRow}>
           <Text style={styles.topMeta}>
             {documentTitle.toUpperCase()}
@@ -229,7 +231,6 @@ const createStyles = (colors: ThemeColors) =>
   },
   topArea: {
     paddingHorizontal: spacing.md2,
-    paddingTop: spacing.md2,
     gap: spacing.md,
     flex: 1,
   },

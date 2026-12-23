@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseIcon, KeyboardIcon } from "@/components/icons";
 import type { VoiceConversation } from "@/conversation/useVoiceConversation";
@@ -114,6 +115,7 @@ export function AskSheet({
 }: AskSheetProps) {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [typeOpen, setTypeOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const now = useNow(Boolean(conversation.startedAt));
@@ -144,7 +146,7 @@ export function AskSheet({
   }
 
   return (
-    <View style={styles.overlay}>
+    <View style={[styles.overlay, { paddingTop: insets.top + spacing.md2 }]}>
       <View style={styles.topRow}>
         <Text style={styles.topLabel}>
           Ask{documentTitle ? ` · ${documentTitle}` : ""}
@@ -260,7 +262,6 @@ const createStyles = (colors: ThemeColors) =>
     bottom: 0,
     zIndex: 30,
     backgroundColor: colors.background,
-    paddingTop: spacing.md2,
     paddingHorizontal: spacing.md2,
     paddingBottom: spacing.md,
   },
