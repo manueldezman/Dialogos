@@ -890,6 +890,28 @@ function NarrationPlayer({
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <LinearGradient
+          colors={
+            scheme === "dark"
+              ? ["#22301A", "#101A12", "#2A1A0F"]
+              : ["#F3F0DF", "#F0EADC", "#F6E7D8"]
+          }
+          end={{ x: 1, y: 1 }}
+          start={{ x: 0, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          colors={
+            scheme === "dark"
+              ? ["rgba(11, 20, 16, 0)", "rgba(11, 20, 16, 0.85)"]
+              : ["rgba(237, 232, 216, 0)", "rgba(237, 232, 216, 0.9)"]
+          }
+          end={{ x: 0.5, y: 1 }}
+          start={{ x: 0.5, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
       <View style={styles.appBar}>
         <RoundButton label="Minimize player" onPress={onClose}>
           <ChevronDownIcon color={colors.ink} />
