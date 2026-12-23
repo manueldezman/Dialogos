@@ -228,6 +228,9 @@ function NarrationPlayer({
   const knownTracksRef = useRef(initialPlayable);
   const waitingRef = useRef(false);
   const paragraphScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const transcriptScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const transcriptOffsetsRef = useRef<Record<number, number>>({});
+  const transcriptJumpPendingRef = useRef(false);
   const contentHeightRef = useRef(0);
   const viewportHeightRef = useRef(0);
 
@@ -969,6 +972,27 @@ function NarrationPlayer({
   const selectedWordCount = selectedTranscriptText()
     .split(/\s+/)
     .filter(Boolean).length;
+  useEffect(() => {
+    if (!transcriptOpen) {
+      return;
+    }
+
+    transcriptJumpPendingRef.current = true;
+    const timer = setTimeout(() => {
+      const offset = transcriptOffsetsRef.current[currentLineIndex];
+
+      if (transcriptJumpPendingRef.current && offset !== undefined) {
+        transcriptScrollRef.current?.scrollTo({
+          y: Math.max(0, offset - 80),
+          animated: false,
+        });
+        transcriptJumpPendingRef.current = false;
+      }
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [currentLineIndex, transcriptOpen]);
+
   const firstVisibleLine = Math.max(0, currentLineIndex - 2);
   const visibleLines = narrationLines.slice(
     firstVisibleLine,
@@ -1042,7 +1066,17 @@ function NarrationPlayer({
         <Pressable
           accessibilityLabel="Open the transcript"
           accessibilityRole="button"
-          onPress={() => setTranscriptOpen(true)}
+          onPress={() => {
+            const line = narrationLines[currentLineIndex];
+            const count = line ? transcriptLineWords(line).length : 0;
+
+            if (count > 0) {
+              setSelectionAnchor({ line: currentLineIndex, word: 0 });
+              setSelectionFocus({ line: currentLineIndex, word: count - 1 });
+            }
+
+            setTranscriptOpen(true);
+          }}
           style={styles.linesBlock}
         >
           {visibleLines.length === 0 ? (
@@ -1297,6 +1331,7 @@ function NarrationPlayer({
           <ProgressBar percent={progress} />
 
           <ScrollView
+            ref={transcriptScrollRef}
             contentContainerStyle={styles.transcriptBody}
             showsVerticalScrollIndicator={false}
           >
@@ -1311,6 +1346,21 @@ function NarrationPlayer({
                 return (
                   <Text
                     key={`${position}-${line.start}`}
+                    onLayout={(event) => {
+                      transcriptOffsetsRef.current[position] =
+                        event.nativeEvent.layout.y;
+
+                      if (
+                        transcriptJumpPendingRef.current &&
+                        position === currentLineIndex
+                      ) {
+                        transcriptJumpPendingRef.current = false;
+                        transcriptScrollRef.current?.scrollTo({
+                          y: Math.max(0, event.nativeEvent.layout.y - 80),
+                          animated: false,
+                        });
+                      }
+                    }}
                     style={styles.transcriptLine}
                   >
                     {lineWords.map((word, wordIndex) => {
