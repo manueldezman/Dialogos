@@ -1052,7 +1052,6 @@ function NarrationPlayer({
               return (
                 <Text
                   key={`${absolute}-${line.start}`}
-                  numberOfLines={3}
                   style={[
                     styles.lineText,
                     isCurrent ? styles.lineCurrent : null,
@@ -1905,6 +1904,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       overflow: "hidden",
       marginTop: spacing.sm,
+      gap: 30,
     },
     fixedControls: {
       flex: 0,
@@ -2019,7 +2019,7 @@ const createStyles = (colors: ThemeColors) =>
     transcriptBody: {
       paddingTop: spacing.md,
       paddingBottom: spacing.lg,
-      gap: 12,
+      gap: 30,
     },
     transcriptLine: {
       fontFamily: fonts.uiMedium,
