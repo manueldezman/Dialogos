@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Modal,
   Pressable,
@@ -132,8 +133,22 @@ export function ImportSheet({
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
   const textLabel = documentTypeLabel("text", picked.name);
+  const [textFormat, setTextFormat] = useState<"TXT" | "MD">(
+    textLabel === "MD" ? "MD" : "TXT",
+  );
   const labelFor = (option: DocumentKind) =>
     option === "text" ? textLabel : TAB_LABELS[option];
+  const tabs: { key: string; label: string; kind: DocumentKind }[] = [];
+
+  for (const option of allowedKinds) {
+    if (option === "text") {
+      tabs.push({ key: "text-txt", label: "TXT", kind: option });
+      tabs.push({ key: "text-md", label: "MD", kind: option });
+    } else {
+      tabs.push({ key: option, label: TAB_LABELS[option], kind: option });
+    }
+  }
+
   return (
     <Modal animationType="fade" onRequestClose={onCancel} transparent>
       <View style={styles.root}>
@@ -179,15 +194,24 @@ export function ImportSheet({
             </View>
 
             <View style={styles.tabs}>
-              {allowedKinds.map((option) => {
-                const active = option === kind;
+              {tabs.map((tab) => {
+                const active =
+                  tab.kind === kind &&
+                  (tab.kind !== "text" ||
+                    tab.key === (textFormat === "MD" ? "text-md" : "text-txt"));
 
                 return (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    key={option}
-                    onPress={() => onChangeKind(option)}
+                    key={tab.key}
+                    onPress={() => {
+                      if (tab.kind === "text") {
+                        setTextFormat(tab.key === "text-md" ? "MD" : "TXT");
+                      }
+
+                      onChangeKind(tab.kind);
+                    }}
                     style={[styles.tab, active ? styles.tabActive : null]}
                   >
                     <Text
@@ -196,7 +220,7 @@ export function ImportSheet({
                         active ? styles.tabTextActive : null,
                       ]}
                     >
-                      {TAB_LABELS[option]}
+                      {tab.label}
                     </Text>
                   </Pressable>
                 );
