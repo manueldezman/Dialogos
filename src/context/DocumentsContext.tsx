@@ -45,10 +45,7 @@ import { importEpub } from "@/ebook/epub";
 import { htmlToMarkdown } from "@/ebook/htmlToMarkdown";
 import { markPlainTextHeadings } from "@/ebook/textHeadings";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
-import type {
-  DocumentKind,
-  StoredDocument,
-} from "@/documents/types";
+import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { ExtractionWebView } from "@/extraction/ExtractionWebView";
 import type { ExtractionWebViewHandle } from "@/extraction/ExtractionWebView";
@@ -530,7 +527,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       if (!isSupportedDocument(fileName, mimeType)) {
         throw new Error(
-          "Select a PDF, EPUB, HTML, TXT, M4A, or M4B file.",
+          "Select a PDF, EPUB, HTML, TXT, Markdown, M4A, or M4B file.",
         );
       }
 
@@ -623,9 +620,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           );
           const raw = await source.text();
           const markdown =
-            kind === "html"
-              ? htmlToMarkdown(raw)
-              : markPlainTextHeadings(raw);
+            kind === "html" ? htmlToMarkdown(raw) : markPlainTextHeadings(raw);
 
           if (!markdown.trim()) {
             throw new Error("Dialogos found no readable text in this file.");
@@ -1545,14 +1540,13 @@ export function useDocuments(): DocumentsContextValue {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.background,
-  },
-});
+    loading: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-

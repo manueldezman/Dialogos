@@ -20,7 +20,7 @@ import { useDocuments, type PickedDocument } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { availableStorageBytes } from "@/documents/files";
 import { formatBytes, formatDuration } from "@/documents/format";
-import { detectDocumentKind } from "@/documents/kinds";
+import { detectDocumentKind, documentTypeLabel } from "@/documents/kinds";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
@@ -41,28 +41,12 @@ const introPoints = [
   "Save passages to notes and ask about any part of a document.",
 ];
 
-function kindLabel(kind: DocumentKind) {
-  if (kind === "epub") {
-    return "EPUB";
-  }
-
-  if (kind === "html") {
-    return "HTML";
-  }
-
-  if (kind === "text") {
-    return "TXT";
-  }
-
-  if (kind === "audiobook") {
-    return "M4B";
-  }
-
-  return "PDF";
+function kindLabel(document: StoredDocument) {
+  return documentTypeLabel(document.kind, document.fileName);
 }
 
 function documentMeta(document: StoredDocument) {
-  const parts: string[] = [kindLabel(document.kind)];
+  const parts: string[] = [kindLabel(document)];
 
   if (document.pageCount !== null) {
     parts.push(`${document.pageCount} PP`);
@@ -412,7 +396,7 @@ export default function LibraryScreen() {
                 {continueDocument.title}
               </Text>
               <Text numberOfLines={1} style={styles.continueMeta}>
-                {kindLabel(continueDocument.kind)} ·{" "}
+                {kindLabel(continueDocument)} ·{" "}
                 {Math.max(
                   0,
                   (continueDocument.audioParagraphCount ?? 0) -

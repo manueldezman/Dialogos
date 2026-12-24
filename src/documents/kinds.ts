@@ -48,3 +48,29 @@ export function isSupportedDocument(fileName: string, mimeType: string) {
     mimeType.startsWith("audio/")
   );
 }
+
+export function documentTypeLabel(kind: DocumentKind, fileName: string) {
+  if (kind === "epub") {
+    return "EPUB";
+  }
+
+  if (kind === "html") {
+    return "HTML";
+  }
+
+  if (kind === "text") {
+    const lower = fileName.toLowerCase();
+
+    if (lower.endsWith(".md") || lower.endsWith(".markdown")) {
+      return "MD";
+    }
+
+    return "TXT";
+  }
+
+  if (kind === "audiobook") {
+    return "M4B";
+  }
+
+  return "PDF";
+}

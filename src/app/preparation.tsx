@@ -29,26 +29,11 @@ import {
   lightColors,
   type ThemeColors,
 } from "@/theme";
+import { documentTypeLabel } from "@/documents/kinds";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 function kindLabel(document: StoredDocument) {
-  if (document.kind === "epub") {
-    return "EPUB";
-  }
-
-  if (document.kind === "html") {
-    return "HTML";
-  }
-
-  if (document.kind === "text") {
-    return "TXT";
-  }
-
-  if (document.kind === "audiobook") {
-    return "M4B";
-  }
-
-  return "PDF";
+  return documentTypeLabel(document.kind, document.fileName);
 }
 
 function activeMeta(document: StoredDocument | undefined) {

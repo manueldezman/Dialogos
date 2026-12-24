@@ -9,9 +9,16 @@ import {
 
 import { CloseIcon } from "@/components/icons";
 import type { PickedDocument } from "@/context/DocumentsContext";
+import { documentTypeLabel } from "@/documents/kinds";
 import type { DocumentKind } from "@/documents/types";
 import { formatBytes } from "@/documents/format";
-import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import {
+  fonts,
+  spacing,
+  darkColors,
+  lightColors,
+  type ThemeColors,
+} from "@/theme";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 type ImportSheetProps = {
@@ -40,10 +47,7 @@ const KIND_LETTERS: Record<DocumentKind, string> = {
   audiobook: "A",
 };
 
-const IMPORT_POINTS: Record<
-  DocumentKind,
-  { title: string; sub: string }[]
-> = {
+const IMPORT_POINTS: Record<DocumentKind, { title: string; sub: string }[]> = {
   epub: [
     {
       title: "Chapters from the book's contents",
@@ -127,6 +131,9 @@ export function ImportSheet({
 }: ImportSheetProps) {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
+  const textLabel = documentTypeLabel("text", picked.name);
+  const labelFor = (option: DocumentKind) =>
+    option === "text" ? textLabel : TAB_LABELS[option];
   return (
     <Modal animationType="fade" onRequestClose={onCancel} transparent>
       <View style={styles.root}>
@@ -155,7 +162,9 @@ export function ImportSheet({
             <View style={styles.fileRow}>
               <View style={styles.fileCover}>
                 <Text style={styles.fileCoverText}>
-                  {KIND_LETTERS[kind]}
+                  {kind === "text" && textLabel === "MD"
+                    ? "M"
+                    : KIND_LETTERS[kind]}
                 </Text>
               </View>
               <View style={styles.fileInfo}>
@@ -164,7 +173,7 @@ export function ImportSheet({
                 </Text>
                 <Text style={styles.fileMeta}>
                   {picked.size ? `${formatBytes(picked.size)} · ` : ""}
-                  {TAB_LABELS[kind]} detected
+                  {labelFor(kind)} detected
                 </Text>
               </View>
             </View>
@@ -187,7 +196,7 @@ export function ImportSheet({
                         active ? styles.tabTextActive : null,
                       ]}
                     >
-                      {TAB_LABELS[option]}
+                      {labelFor(option)}
                     </Text>
                   </Pressable>
                 );
@@ -231,169 +240,168 @@ export function ImportSheet({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
-  },
-  sheet: {
-    maxHeight: "78%",
-    borderTopColor: colors.line,
-    borderTopWidth: 1,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md2,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  headerText: {
-    gap: 2,
-  },
-  eyebrow: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 30,
-    lineHeight: 33,
-    color: colors.ink,
-  },
-  fileRow: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm2,
-    paddingBottom: spacing.md,
-    borderBottomColor: colors.line,
-    borderBottomWidth: 1,
-  },
-  fileCover: {
-    width: 64,
-    height: 64,
-    alignItems: "center",
-    justifyContent: "center",
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
-  fileCoverText: {
-    fontFamily: fonts.display,
-    fontSize: 30,
-    color: colors.ink,
-  },
-  fileInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  fileName: {
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 27,
-    color: colors.ink,
-  },
-  fileMeta: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  tabs: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
-  tab: {
-    flex: 1,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRightColor: colors.line,
-    borderRightWidth: 1,
-  },
-  tabActive: {
-    backgroundColor: colors.accent,
-  },
-  tabText: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  tabTextActive: {
-    color: colors.accentInk,
-  },
-  points: {
-    marginTop: spacing.sm,
-  },
-  pointRow: {
-    flexDirection: "row",
-    gap: spacing.sm2,
-    paddingVertical: spacing.sm2,
-    borderBottomColor: colors.line,
-    borderBottomWidth: 1,
-  },
-  pointNumber: {
-    width: 22,
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    color: colors.faint,
-  },
-  pointText: {
-    flex: 1,
-    gap: 3,
-  },
-  pointTitle: {
-    fontFamily: fonts.display,
-    fontSize: 21,
-    lineHeight: 24,
-    color: colors.ink,
-  },
-  pointSub: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-  addButton: {
-    marginTop: spacing.md,
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: colors.ink,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  addText: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 15,
-    color: colors.ground,
-  },
-});
+    root: {
+      flex: 1,
+      justifyContent: "flex-end",
+    },
+    backdrop: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0, 0, 0, 0.55)",
+    },
+    sheet: {
+      maxHeight: "78%",
+      borderTopColor: colors.line,
+      borderTopWidth: 1,
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md2,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xl,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    headerText: {
+      gap: 2,
+    },
+    eyebrow: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 1.4,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    title: {
+      fontFamily: fonts.display,
+      fontSize: 30,
+      lineHeight: 33,
+      color: colors.ink,
+    },
+    fileRow: {
+      marginTop: spacing.md,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm2,
+      paddingBottom: spacing.md,
+      borderBottomColor: colors.line,
+      borderBottomWidth: 1,
+    },
+    fileCover: {
+      width: 64,
+      height: 64,
+      alignItems: "center",
+      justifyContent: "center",
+      borderColor: colors.line,
+      borderWidth: 1,
+    },
+    fileCoverText: {
+      fontFamily: fonts.display,
+      fontSize: 30,
+      color: colors.ink,
+    },
+    fileInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    fileName: {
+      fontFamily: fonts.display,
+      fontSize: 24,
+      lineHeight: 27,
+      color: colors.ink,
+    },
+    fileMeta: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    tabs: {
+      marginTop: spacing.md,
+      flexDirection: "row",
+      borderColor: colors.line,
+      borderWidth: 1,
+    },
+    tab: {
+      flex: 1,
+      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRightColor: colors.line,
+      borderRightWidth: 1,
+    },
+    tabActive: {
+      backgroundColor: colors.accent,
+    },
+    tabText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      letterSpacing: 1,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    tabTextActive: {
+      color: colors.accentInk,
+    },
+    points: {
+      marginTop: spacing.sm,
+    },
+    pointRow: {
+      flexDirection: "row",
+      gap: spacing.sm2,
+      paddingVertical: spacing.sm2,
+      borderBottomColor: colors.line,
+      borderBottomWidth: 1,
+    },
+    pointNumber: {
+      width: 22,
+      fontFamily: fonts.uiMedium,
+      fontSize: 10,
+      color: colors.faint,
+    },
+    pointText: {
+      flex: 1,
+      gap: 3,
+    },
+    pointTitle: {
+      fontFamily: fonts.display,
+      fontSize: 21,
+      lineHeight: 24,
+      color: colors.ink,
+    },
+    pointSub: {
+      fontFamily: fonts.ui,
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.muted,
+    },
+    addButton: {
+      marginTop: spacing.md,
+      height: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 10,
+      backgroundColor: colors.ink,
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    addText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 15,
+      color: colors.ground,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-
