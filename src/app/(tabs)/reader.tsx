@@ -14,7 +14,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { ActionButton } from "@/components/ActionButton";
 import { AskSheet } from "@/components/AskSheet";
@@ -122,6 +125,7 @@ function selectionParagraphIndex(
 export default function ReaderScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     documentId?: string | string[];
     page?: string | string[];
@@ -856,7 +860,12 @@ export default function ReaderScreen() {
       ) : null}
 
       {outlineOpen ? (
-        <View style={styles.contentsScreen}>
+        <View
+          style={[
+            styles.contentsScreen,
+            { paddingTop: insets.top + spacing.sm },
+          ]}
+        >
           <View style={styles.contentsTopBar}>
             <Pressable
               accessibilityLabel="Close contents"
