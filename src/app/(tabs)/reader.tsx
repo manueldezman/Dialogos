@@ -21,6 +21,7 @@ import {
 
 import { ActionButton } from "@/components/ActionButton";
 import { AskSheet } from "@/components/AskSheet";
+import { BottomSheet } from "@/components/BottomSheet";
 import { SaveNoteSheet } from "@/components/SaveNoteSheet";
 import { VoiceOrb } from "@/components/VoiceOrb";
 import { Card } from "@/components/Card";
@@ -708,136 +709,140 @@ export default function ReaderScreen() {
         }}
       />
 
-      {selection ? (
-        <View style={styles.selectionCard}>
-          <View style={styles.selMetaRow}>
-            <View style={styles.selMetaLeft}>
-              <View style={styles.selDot} />
-              <Text style={styles.selMetaText}>
-                {selection.text.split(/\s+/).length}{" "}
-                {selection.text.split(/\s+/).length === 1 ? "word" : "words"}{" "}
-                selected
-              </Text>
+      {selection && !explain.open && !askOpen && !saveNoteOpen ? (
+        <BottomSheet visible onClose={closeSelection}>
+          <View style={styles.selectionCard}>
+            <View style={styles.selMetaRow}>
+              <View style={styles.selMetaLeft}>
+                <View style={styles.selDot} />
+                <Text style={styles.selMetaText}>
+                  {selection.text.split(/\s+/).length}{" "}
+                  {selection.text.split(/\s+/).length === 1 ? "word" : "words"}{" "}
+                  selected
+                </Text>
+              </View>
+              <Pressable
+                accessibilityLabel="Clear selection"
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={closeSelection}
+              >
+                <Ionicons color={colors.muted} name="close" size={18} />
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityLabel="Clear selection"
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={closeSelection}
-            >
-              <Ionicons color={colors.muted} name="close" size={18} />
-            </Pressable>
+            <View style={styles.selActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleExplain("normal")}
+                style={[styles.selTextAction, styles.selExplain]}
+              >
+                <SparkleIcon color={colors.accent} size={16} />
+                <Text style={[styles.selActionLabel, styles.selAccent]}>
+                  Explain
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleAsk()}
+                style={styles.selTextAction}
+              >
+                <WaveformIcon color={colors.ink} size={16} />
+                <Text style={styles.selActionLabel}>Ask</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSaveNoteOpen(true)}
+                style={styles.selTextAction}
+              >
+                <BookmarkIcon color={colors.ink} size={16} />
+                <Text style={styles.selActionLabel}>Save</Text>
+              </Pressable>
+            </View>
+            <View style={styles.selSecondaryRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void Clipboard.setStringAsync(selection.text)}
+                style={styles.selSmallAction}
+              >
+                <CopyIcon color={colors.muted} size={13} />
+                <Text style={styles.selSmallLabel}>Copy quote</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void Share.share({ message: selection.text })}
+                style={styles.selSmallAction}
+              >
+                <ShareIcon color={colors.muted} size={13} />
+                <Text style={styles.selSmallLabel}>Share quote</Text>
+              </Pressable>
+            </View>
           </View>
-          <View style={styles.selActions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handleExplain("normal")}
-              style={[styles.selTextAction, styles.selExplain]}
-            >
-              <SparkleIcon color={colors.accent} size={16} />
-              <Text style={[styles.selActionLabel, styles.selAccent]}>
-                Explain
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handleAsk()}
-              style={styles.selTextAction}
-            >
-              <WaveformIcon color={colors.ink} size={16} />
-              <Text style={styles.selActionLabel}>Ask</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSaveNoteOpen(true)}
-              style={styles.selTextAction}
-            >
-              <BookmarkIcon color={colors.ink} size={16} />
-              <Text style={styles.selActionLabel}>Save</Text>
-            </Pressable>
-          </View>
-          <View style={styles.selSecondaryRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void Clipboard.setStringAsync(selection.text)}
-              style={styles.selSmallAction}
-            >
-              <CopyIcon color={colors.muted} size={13} />
-              <Text style={styles.selSmallLabel}>Copy quote</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void Share.share({ message: selection.text })}
-              style={styles.selSmallAction}
-            >
-              <ShareIcon color={colors.muted} size={13} />
-              <Text style={styles.selSmallLabel}>Share quote</Text>
-            </Pressable>
-          </View>
-        </View>
+        </BottomSheet>
       ) : null}
 
-      {explain.open ? (
-        <View style={styles.explainSheet}>
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetHeading}>
-              <Text style={styles.sheetEyebrow}>Explain · silent</Text>
-              <Text style={styles.explainTitle}>In context</Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Close explanation"
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={() => setExplain(CLOSED_EXPLAIN)}
-            >
-              <CloseIcon color={colors.ink} size={18} />
-            </Pressable>
-          </View>
-
-          <View style={styles.explainQuote}>
-            <Text style={styles.explainQuoteText}>“{selection?.text}”</Text>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            style={styles.explainScroll}
-          >
-            {explain.loading ? (
-              <View style={styles.explainLoading}>
-                <ActivityIndicator color={colors.accent} />
-                <Text style={styles.loadingText}>Thinking</Text>
+      {explain.open && selection ? (
+        <BottomSheet visible onClose={() => setExplain(CLOSED_EXPLAIN)}>
+          <View style={styles.explainSheet}>
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeading}>
+                <Text style={styles.sheetEyebrow}>Explain · silent</Text>
+                <Text style={styles.explainTitle}>In context</Text>
               </View>
-            ) : explain.error ? (
-              <Text style={styles.errorText}>{explain.error}</Text>
-            ) : (
-              <Text style={styles.explainAnswer}>{explainText}</Text>
-            )}
-          </ScrollView>
-
-          <View style={styles.explainFooter}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handleAsk()}
-              style={[styles.explainAction, styles.explainActionActive]}
-            >
-              <WaveformIcon color={colors.accent} size={16} />
-              <Text
-                style={[styles.explainActionText, styles.explainActionAccent]}
+              <Pressable
+                accessibilityLabel="Close explanation"
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={() => setExplain(CLOSED_EXPLAIN)}
               >
-                Ask
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!explainText}
-              onPress={() => void Clipboard.setStringAsync(explainText)}
-              style={styles.explainAction}
+                <CloseIcon color={colors.ink} size={18} />
+              </Pressable>
+            </View>
+
+            <View style={styles.explainQuote}>
+              <Text style={styles.explainQuoteText}>“{selection?.text}”</Text>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.explainScroll}
             >
-              <CopyIcon color={colors.ink} size={16} />
-              <Text style={styles.explainActionText}>Copy</Text>
-            </Pressable>
+              {explain.loading ? (
+                <View style={styles.explainLoading}>
+                  <ActivityIndicator color={colors.accent} />
+                  <Text style={styles.loadingText}>Thinking</Text>
+                </View>
+              ) : explain.error ? (
+                <Text style={styles.errorText}>{explain.error}</Text>
+              ) : (
+                <Text style={styles.explainAnswer}>{explainText}</Text>
+              )}
+            </ScrollView>
+
+            <View style={styles.explainFooter}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleAsk()}
+                style={[styles.explainAction, styles.explainActionActive]}
+              >
+                <WaveformIcon color={colors.accent} size={16} />
+                <Text
+                  style={[styles.explainActionText, styles.explainActionAccent]}
+                >
+                  Ask
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!explainText}
+                onPress={() => void Clipboard.setStringAsync(explainText)}
+                style={styles.explainAction}
+              >
+                <CopyIcon color={colors.ink} size={16} />
+                <Text style={styles.explainActionText}>Copy</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </BottomSheet>
       ) : null}
 
       {askOpen ? (
@@ -1443,23 +1448,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accent,
     },
     selectionCard: {
-      position: "absolute",
-      left: spacing.md2,
-      right: spacing.md2,
-      bottom: 12,
       gap: 10,
-      borderRadius: 20,
-      borderColor: colors.line,
-      borderWidth: 1,
-      backgroundColor: colors.surface,
-      paddingTop: 11,
-      paddingHorizontal: 14,
-      paddingBottom: 12,
-      shadowColor: "#000000",
-      shadowOpacity: 0.55,
-      shadowRadius: 28,
-      shadowOffset: { width: 0, height: 14 },
-      elevation: 16,
+      paddingTop: 2,
     },
     listenBar: {
       position: "absolute",
@@ -1720,7 +1710,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.ink,
     },
     explainScroll: {
-      maxHeight: 220,
+      maxHeight: 300,
     },
     explainLoading: {
       flexDirection: "row",
@@ -1787,18 +1777,8 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     explainSheet: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
-      maxHeight: "72%",
       gap: 10,
-      borderTopColor: colors.line,
-      borderTopWidth: 1,
-      backgroundColor: colors.surface,
-      paddingHorizontal: spacing.md2,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.lg,
+      paddingTop: 2,
     },
     explainTitle: {
       fontFamily: fonts.display,
