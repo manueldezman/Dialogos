@@ -196,7 +196,7 @@ export function ImportSheet({
                         active ? styles.tabTextActive : null,
                       ]}
                     >
-                      {labelFor(option)}
+                      {TAB_LABELS[option]}
                     </Text>
                   </Pressable>
                 );
