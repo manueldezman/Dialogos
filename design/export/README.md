@@ -3,10 +3,10 @@
 Two themes of one interface: **Light mode** and **Dark mode**. Same layout, same
 typography, same components; only the palette changes.
 
-- 14 screens per theme, 390×844, exported at 2× (780×1688)
-- `dialogos-light-mode.pdf` — 14 pages
-- `dialogos-dark-mode.pdf` — 14 pages
-- `dialogos-light-and-dark.pdf` — 28 pages, light then dark
+- 15 screens per theme, 390×844, exported at 2× (780×1688)
+- `dialogos-light-mode.pdf` — 15 pages
+- `dialogos-dark-mode.pdf` — 15 pages
+- `dialogos-light-and-dark.pdf` — 30 pages, light then dark
 - `tokens.css` / `tokens.json` — the two palettes
 - `dialogos-ui-export.zip` — this folder without the zip
 
@@ -21,6 +21,7 @@ Canvas: https://doop.design/c/Tui4bwIhIG
 | 03 | Selection | https://doop.design/c/Tui4bwIhIG?frame=gESQFHAcCs | https://doop.design/c/Tui4bwIhIG?frame=VPtpSY4826 |
 | 04 | Explain | https://doop.design/c/Tui4bwIhIG?frame=6emX0bDCHj | https://doop.design/c/Tui4bwIhIG?frame=5UM2Gpg-xb |
 | 05 | Ask | https://doop.design/c/Tui4bwIhIG?frame=hWlsfOopIG | https://doop.design/c/Tui4bwIhIG?frame=1jNWG_6uoE |
+| 06 | Player selection | https://doop.design/c/Tui4bwIhIG?frame=SJ5tKQ-qOP | https://doop.design/c/Tui4bwIhIG?frame=kzWAU12FGr |
 | 07 | Preparation | https://doop.design/c/Tui4bwIhIG?frame=u_PB29wbD3 | https://doop.design/c/Tui4bwIhIG?frame=iz0c1R6UfB |
 | 08 | Settings | https://doop.design/c/Tui4bwIhIG?frame=jaX6dLjIKa | https://doop.design/c/Tui4bwIhIG?frame=-SK0LRwM7F |
 | 09 | Import | https://doop.design/c/Tui4bwIhIG?frame=uKA6V5P4X3 | https://doop.design/c/Tui4bwIhIG?frame=jKrVAHxTcB |
@@ -38,8 +39,11 @@ Canvas: https://doop.design/c/Tui4bwIhIG
 - Light and dark are the same layout and type; only the tokens swap.
 - There is one Reader for PDF, EPUB, HTML and TXT, with Contents and Listen keys.
 - Notes are named containers of quotes from different books; the list shows names only.
-- Player is the audiobook shell: lyrics, waveform, chapter selector, speed, play, and a
-  bookmark icon. The movable mic orb is the only Ask affordance on Reader and Player.
+- The Player tab opens on the audio-ready list (06): only books with audio available,
+  hairline rows with the same-size Listen / Continue action.
+- Player playback (12) is the audiobook shell: lyrics, waveform, chapter selector, speed,
+  play, and a bookmark icon. The movable mic orb is the only Ask affordance on Reader
+  and Player.
 - Transcript uses the Player background and Inter type. Every line is 22px/600; the
   only difference is an inline highlight on the current line.
 - Fonts are self-hosted woff2: Inter (UI, lyrics) and Newsreader (book page).

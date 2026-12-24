@@ -51,7 +51,7 @@ number for fixed layouts, chapter progress for reflowable ones.
 
 - Swipe left/right turns the page (page-turn transition).
 - Tap `Contents` → Contents (11).
-- Tap `Listen` → starts narration at the current page/chapter and opens Player (06).
+- Tap `Listen` → starts narration at the current page/chapter and opens Player (12).
 - Tap the orb → Ask (05).
 - Tap bookmark → toggles the bookmark.
 - Back → Library (01).

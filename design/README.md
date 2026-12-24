@@ -3,7 +3,7 @@
 Current design package for the Dialogos app. Canvas:
 https://doop.design/c/Tui4bwIhIG
 
-Two themes of one interface — **Light mode** and **Dark mode**, 14 screens each.
+Two themes of one interface — **Light mode** and **Dark mode**, 15 screens each.
 Same layout and type; only the palette tokens swap.
 
 ## What is here
@@ -16,13 +16,13 @@ Same layout and type; only the palette tokens swap.
 | `RULES.md` | Binding design rules (copy discipline, parity, type, approvals). |
 | `design/export/README.md` | Screen list with light and dark frame links and export notes. |
 
-## Screens (14 per theme)
+## Screens (15 per theme)
 
-01 Library · 02 Reader · 03 Selection · 04 Explain · 05 Ask · 07 Preparation ·
-08 Settings · 09 Import · 11 Contents · 12 Player · 13 Notes · 14 Note detail ·
-15 Save note · 16 Transcript
+01 Library · 02 Reader · 03 Selection · 04 Explain · 05 Ask · 06 Player selection ·
+07 Preparation · 08 Settings · 09 Import · 11 Contents · 12 Player ·
+13 Notes · 14 Note detail · 15 Save note · 16 Transcript
 
-The numbering keeps the existing holes at 06 and 10.
+The numbering keeps the existing hole at 10.
 
 ## Reading order for a coding agent
 
