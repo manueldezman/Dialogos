@@ -7,7 +7,7 @@ import { Asset } from "expo-asset";
 import Constants from "expo-constants";
 import { File } from "expo-file-system";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   useCallback,
   useEffect,
@@ -38,15 +38,13 @@ import { BOOK_FONT, BOOK_FONT_ITALIC, UI_FONT } from "@/ebook/bookFont";
 import type { ReaderFonts } from "@/ebook/readerDocument";
 import { TextReaderView, type TextReaderHandle } from "@/ebook/TextReaderView";
 import { buildTranscriptHtml } from "@/ebook/transcriptHtml";
-import { ActionButton } from "@/components/ActionButton";
 import { AppMenu, type AppMenuItem } from "@/components/AppMenu";
 import { AskSheet } from "@/components/AskSheet";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SaveNoteSheet } from "@/components/SaveNoteSheet";
 import { VoiceOrb } from "@/components/VoiceOrb";
-import { Card } from "@/components/Card";
 import { PlayButton } from "@/components/PlayButton";
-import { Screen } from "@/components/Screen";
+import { DocumentSelectionList } from "@/components/DocumentSelectionList";
 import { Waveform } from "@/components/Waveform";
 import {
   BookmarkIcon,
@@ -66,6 +64,7 @@ import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatBytes } from "@/documents/format";
+import { documentTypeLabel } from "@/documents/kinds";
 import type { PdfSelection } from "@/pdf/PdfViewer";
 import {
   readMarkdown,
@@ -85,8 +84,10 @@ import {
 import {
   loadReadingProgress,
   saveReadingProgress,
+  type ReadingProgress,
 } from "@/preparation/progress";
 import { documentSections } from "@/preparation/sections";
+import { readAudiobookDurationSeconds } from "@/audiobook/mp4Chapters";
 import {
   fonts,
   radii,
@@ -1421,8 +1422,64 @@ function NarrationPlayer({
   );
 }
 
+function isPlayerEligible(document: StoredDocument) {
+  return (
+    document.kind === "audiobook" ||
+    document.status === "narration_ready" ||
+    (document.readyParagraphs ?? 0) > 0
+  );
+}
+
+function playerMeta(document: StoredDocument, storageBytes: number) {
+  const type = documentTypeLabel(document.kind, document.fileName);
+  const size = formatBytes(storageBytes);
+  if (document.kind === "audiobook") {
+    const chapters = document.chapters?.length ?? 0;
+    return `${type} · ${chapters} ${chapters === 1 ? "CHAPTER" : "CHAPTERS"} · ${size}`;
+  }
+  if (document.pageCount && document.pageCount > 0) {
+    return `${type} · ${document.pageCount} ${document.pageCount === 1 ? "PAGE" : "PAGES"} · ${size}`;
+  }
+  const paragraphs = document.audioParagraphCount ?? 0;
+  if (paragraphs > 0) {
+    return `${type} · ${paragraphs} ${paragraphs === 1 ? "PARAGRAPH" : "PARAGRAPHS"} · ${size}`;
+  }
+  return `${type} · ${size}`;
+}
+
+function audiobookProgressLabel(
+  document: StoredDocument,
+  progress: ReadingProgress,
+  durationSeconds: number | null,
+) {
+  const chapterNumber = Math.max(1, Math.round(progress.paragraphIndex || 1));
+  const chapterTitle =
+    document.chapters?.[chapterNumber - 1]?.title ?? `Chapter ${chapterNumber}`;
+  const percent =
+    durationSeconds && durationSeconds > 0
+      ? Math.max(
+          0,
+          Math.min(100, Math.round((progress.time / durationSeconds) * 100)),
+        )
+      : 0;
+  return { label: `${chapterTitle.toUpperCase()} · ${percent}%`, percent };
+}
+
+function narrationProgressLabel(
+  document: StoredDocument,
+  progress: ReadingProgress,
+) {
+  const total = document.audioParagraphCount ?? document.readyParagraphs ?? 0;
+  const current = Math.max(1, Math.round(progress.paragraphIndex || 1));
+  const percent =
+    total > 0 ? Math.max(0, Math.min(100, Math.round((current / total) * 100))) : 0;
+  if (total > 0) {
+    return { label: `PARAGRAPH ${current} OF ${total} · ${percent}%`, percent };
+  }
+  return { label: `${percent}%`, percent };
+}
+
 export default function PlayerScreen() {
-  const styles = useThemedStyles(lightStyles, darkStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ documentId?: string | string[] }>();
   const paramDocumentId = Array.isArray(params.documentId)
@@ -1430,21 +1487,71 @@ export default function PlayerScreen() {
     : params.documentId;
   const { documents, storageSizes } = useDocuments();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const readyDocuments = documents.filter(
-    (document) =>
-      document.kind === "audiobook" ||
-      document.status === "narration_ready" ||
-      (document.readyParagraphs ?? 0) > 0,
-  );
+  const [progressMap, setProgressMap] = useState<
+    Record<string, ReadingProgress | null>
+  >({});
+  const [durations, setDurations] = useState<Record<string, number | null>>({});
+
+  const readyDocuments = useMemo(() => documents.filter(isPlayerEligible), [documents]);
   const activeDocumentId = paramDocumentId || selectedId;
   const selected = readyDocuments.find(
     (document) => document.id === activeDocumentId,
   );
+
   const clearRequestedDocument = () => {
     if (paramDocumentId) {
       router.setParams({ documentId: "" });
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      async function load() {
+        const entries = await Promise.all(
+          readyDocuments.map(async (document) => {
+            const progress = await loadReadingProgress(document.id);
+            return [document.id, progress] as const;
+          }),
+        );
+
+        if (!active) return;
+        setProgressMap(Object.fromEntries(entries));
+
+        const missingDurations = readyDocuments.filter(
+          (document) =>
+            document.kind === "audiobook" && durations[document.id] === undefined,
+        );
+
+        if (missingDurations.length > 0) {
+          const durationEntries = await Promise.all(
+            missingDurations.map(async (document) => {
+              try {
+                const file = sourceFile(document.id, SOURCE_AUDIOBOOK_NAME);
+                const value = await readAudiobookDurationSeconds(file);
+                return [document.id, value] as const;
+              } catch {
+                return [document.id, null] as const;
+              }
+            }),
+          );
+
+          if (active) {
+            setDurations((current) => ({
+              ...current,
+              ...Object.fromEntries(durationEntries),
+            }));
+          }
+        }
+      }
+
+      void load();
+      return () => {
+        active = false;
+      };
+    }, [readyDocuments, durations]),
+  );
 
   if (selected) {
     return (
@@ -1459,53 +1566,39 @@ export default function PlayerScreen() {
     );
   }
 
-  return (
-    <Screen
-      title="Player"
-      subtitle="Listen to prepared narration with word highlighting."
-    >
-      <Card>
-        <Text style={styles.cardTitle}>Prepared narration</Text>
-        <Text style={styles.cardText}>
-          Choose a document below. Playback continues to the next paragraph
-          automatically, and reading progress is restored when you return.
-        </Text>
-      </Card>
+  const rows = readyDocuments.map((document) => {
+    const progress = progressMap[document.id] ?? null;
+    const progressInfo =
+      progress && document.kind === "audiobook"
+        ? audiobookProgressLabel(
+            document,
+            progress,
+            durations[document.id] ?? null,
+          )
+        : progress
+          ? narrationProgressLabel(document, progress)
+          : null;
 
-      {readyDocuments.length === 0 ? (
-        <Card>
-          <Text style={styles.cardTitle}>No narration yet</Text>
-          <Text style={styles.cardText}>
-            Prepare a document from the Library and match its words to audio. It
-            appears here when it is ready.
-          </Text>
-        </Card>
-      ) : (
-        readyDocuments.map((document) => (
-          <Card key={document.id} style={styles.documentCard}>
-            <Text style={styles.documentTitle}>{document.title}</Text>
-            <Text style={styles.documentMeta}>
-              {document.kind === "audiobook"
-                ? `${document.chapters?.length ?? 0} chapters`
-                : `${document.readyParagraphs ?? 0} of ${
-                    document.audioParagraphCount ?? 0
-                  } paragraphs ready`}
-              , {formatBytes(storageSizes[document.id] ?? 0)} on this phone
-            </Text>
-            <View style={styles.controls}>
-              <ActionButton
-                label="Listen"
-                variant="primary"
-                onPress={() => {
-                  setSelectedId(document.id);
-                  clearRequestedDocument();
-                }}
-              />
-            </View>
-          </Card>
-        ))
-      )}
-    </Screen>
+    return {
+      id: document.id,
+      title: document.title,
+      meta: playerMeta(document, storageSizes[document.id] ?? 0),
+      action: progress ? "Continue" : "Listen",
+      onPress: () => {
+        setSelectedId(document.id);
+        clearRequestedDocument();
+      },
+      progressPercent: progressInfo?.percent,
+      progressLabel: progressInfo?.label,
+    };
+  });
+
+  return (
+    <DocumentSelectionList
+      emptyText="No audio ready yet."
+      rows={rows}
+      title="Player"
+    />
   );
 }
 

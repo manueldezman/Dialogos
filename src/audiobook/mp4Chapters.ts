@@ -376,6 +376,75 @@ export type RandomAccessReader = {
   read: (offset: number, length: number) => Promise<Uint8Array>;
 };
 
+function parseMvhdDurationSeconds(bytes: Uint8Array, moov: Box) {
+  const children = readBoxes(bytes, moov.dataStart, moov.dataEnd);
+  const mvhd = findBox(children, "mvhd");
+  if (!mvhd) return null;
+  const view = viewOf(bytes);
+  const version = bytes[mvhd.dataStart];
+  if (version === 1) {
+    if (mvhd.dataStart + 32 > mvhd.dataEnd) return null;
+    const timescale = view.getUint32(mvhd.dataStart + 20);
+    const duration = Number(view.getBigUint64(mvhd.dataStart + 24));
+    if (!timescale || !Number.isFinite(duration)) return null;
+    return duration / timescale;
+  }
+  if (mvhd.dataStart + 20 > mvhd.dataEnd) return null;
+  const timescale = view.getUint32(mvhd.dataStart + 12);
+  const duration = view.getUint32(mvhd.dataStart + 16);
+  if (!timescale || !duration) return null;
+  return duration / timescale;
+}
+
+export async function durationSecondsFromReader(
+  reader: RandomAccessReader,
+): Promise<number | null> {
+  const fileSize = reader.size;
+  let offset = 0;
+  let moov: Uint8Array | null = null;
+
+  while (offset + 8 <= fileSize) {
+    const header = await reader.read(offset, 16);
+    const view = viewOf(header);
+    let size = view.getUint32(0);
+    const type = String.fromCharCode(
+      header[4],
+      header[5],
+      header[6],
+      header[7],
+    );
+    let headerSize = 8;
+
+    if (size === 1) {
+      size = Number(view.getBigUint64(8));
+      headerSize = 16;
+    } else if (size === 0) {
+      size = fileSize - offset;
+    }
+
+    if (size < headerSize) {
+      break;
+    }
+
+    if (type === "moov") {
+      moov = await reader.read(offset, size);
+      break;
+    }
+
+    offset += size;
+  }
+
+  if (!moov) {
+    return null;
+  }
+
+  return parseMvhdDurationSeconds(moov, {
+    type: "moov",
+    dataStart: 8,
+    dataEnd: moov.length,
+  });
+}
+
 export async function chaptersFromReader(
   reader: RandomAccessReader,
 ): Promise<AudiobookChapter[]> {
@@ -442,6 +511,24 @@ export async function chaptersFromReader(
           other.title === chapter.title && other.start === chapter.start,
       ) === index,
   );
+}
+
+export async function readAudiobookDurationSeconds(
+  file: File,
+): Promise<number | null> {
+  const handle = file.open(FileMode.ReadOnly);
+
+  try {
+    return await durationSecondsFromReader({
+      size: handle.size ?? 0,
+      read: async (offset, length) => {
+        handle.offset = offset;
+        return handle.readBytes(length);
+      },
+    });
+  } finally {
+    handle.close();
+  }
 }
 
 export async function readAudiobookChapters(

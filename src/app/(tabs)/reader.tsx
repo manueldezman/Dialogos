@@ -4,7 +4,7 @@ import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import * as Clipboard from "expo-clipboard";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -43,8 +43,11 @@ import {
 } from "@/conversation/AgentAudioWebView";
 import { useVoiceConversation } from "@/conversation/useVoiceConversation";
 import { useDocuments } from "@/context/DocumentsContext";
+import { DocumentSelectionList } from "@/components/DocumentSelectionList";
 import { usePreferences } from "@/context/PreferencesContext";
 import { readMarkdown, readSourcePdfBase64 } from "@/documents/files";
+import { formatBytes } from "@/documents/format";
+import { documentTypeLabel } from "@/documents/kinds";
 import { BOOK_FONT, BOOK_FONT_ITALIC, UI_FONT } from "@/ebook/bookFont";
 import { EpubViewer, type EpubViewerHandle } from "@/ebook/EpubViewer";
 import { TextReaderView, type TextReaderHandle } from "@/ebook/TextReaderView";
@@ -136,7 +139,7 @@ export default function ReaderScreen() {
     ? rawDocumentId[0]
     : rawDocumentId;
   const router = useRouter();
-  const { documents, prepareDocumentAudio, activeAudioJob } = useDocuments();
+  const { documents, prepareDocumentAudio, activeAudioJob, storageSizes } = useDocuments();
   const { preferences } = usePreferences();
   const document = documentId
     ? documents.find((item) => item.id === documentId)
@@ -163,6 +166,26 @@ export default function ReaderScreen() {
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null);
   const [listenError, setListenError] = useState<string | null>(null);
   const [saveNoteOpen, setSaveNoteOpen] = useState(false);
+
+  const readerDocuments = documents.filter(
+    (item) =>
+      item.kind !== "audiobook" &&
+      item.status !== "extracting" &&
+      item.status !== "extraction_failed" &&
+      !(item.status === "narration_ready" || (item.readyParagraphs ?? 0) > 0),
+  );
+
+  function readerMeta(item: typeof documents[number]) {
+    const type = documentTypeLabel(item.kind, item.fileName);
+    const size = formatBytes(storageSizes[item.id] ?? 0);
+    if (item.pageCount && item.pageCount > 0) {
+      return `${type} · ${item.pageCount} ${item.pageCount === 1 ? "PAGE" : "PAGES"} · ${size}`;
+    }
+    if (item.wordCount && item.wordCount > 0) {
+      return `${type} · ${item.wordCount} ${item.wordCount === 1 ? "WORD" : "WORDS"} · ${size}`;
+    }
+    return `${type} · ${size}`;
+  }
   const [epubStyledView, setEpubStyledView] = useState(false);
   const [bookFonts, setBookFonts] = useState<{
     book: string | null;
@@ -484,16 +507,32 @@ export default function ReaderScreen() {
     readyToRead &&
     (isText || isHtml || (isEpub && !epubStyledView)) &&
     !isAudiobook;
-  const textReaderHtml = useMemo(
-    () =>
-      buildTextReaderHtml({
-        title,
-        paragraphs,
-        colors,
-        fonts: bookFonts,
-      }),
-    [bookFonts, colors, paragraphs, title],
-  );
+  const textReaderHtml = buildTextReaderHtml({
+    title,
+    paragraphs,
+    colors,
+    fonts: bookFonts,
+  });
+
+  if (!documentId) {
+    return (
+      <DocumentSelectionList
+        emptyText="Nothing to read yet."
+        rows={readerDocuments.map((item) => ({
+          id: item.id,
+          title: item.title,
+          meta: readerMeta(item),
+          action: "Read",
+          onPress: () =>
+            router.push({
+              pathname: "/reader",
+              params: { documentId: item.id },
+            }),
+        }))}
+        title="Reader"
+      />
+    );
+  }
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
