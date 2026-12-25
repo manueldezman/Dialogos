@@ -128,20 +128,14 @@ export default function SettingsScreen() {
       totalBytes: DEFAULT_MODEL_BYTES,
     });
 
-    // No public URL is configured in code. This keeps the UI honest.
-    const url = process.env.EXPO_PUBLIC_POCKET_TTS_MODEL_URL ?? "";
-    const next = await downloadModel(
-      url,
-      (value) => {
-        setModelState({
-          kind: "downloading",
-          progress: Math.round(value.progress * 100),
-          downloadedBytes: value.downloadedBytes,
-          totalBytes: value.totalBytes,
-        });
-      },
-      controller.signal,
-    );
+    const next = await downloadModel((value) => {
+      setModelState({
+        kind: "downloading",
+        progress: Math.round(value.progress * 100),
+        downloadedBytes: value.downloadedBytes,
+        totalBytes: value.totalBytes,
+      });
+    }, controller.signal);
     setModelState(next);
   }
 

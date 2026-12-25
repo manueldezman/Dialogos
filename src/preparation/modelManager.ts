@@ -1,10 +1,14 @@
 import { Directory, File, Paths } from "expo-file-system";
 
 const MODEL_DIRECTORY = "pocket-tts-model";
-const MODEL_FILE_NAME = "model.bin";
+const MODEL_ARCHIVE_NAME = "pocket-tts-model.tar.bz2";
 const MODEL_META_NAME = "model.json";
+const MODEL_EXTRACTED_NAME = "extracted";
 
-export const DEFAULT_MODEL_BYTES = 184 * 1024 * 1024;
+export const POCKET_TTS_MODEL_URL =
+  "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2";
+
+export const DEFAULT_MODEL_BYTES = 92 * 1024 * 1024;
 
 export type ModelState =
   | { kind: "not_downloaded" }
@@ -31,8 +35,12 @@ export function getModelDirectory() {
   return new Directory(Paths.document, MODEL_DIRECTORY);
 }
 
-export function getModelFile() {
-  return new File(getModelDirectory(), MODEL_FILE_NAME);
+export function getModelExtractedDirectory() {
+  return new Directory(getModelDirectory(), MODEL_EXTRACTED_NAME);
+}
+
+export function getModelArchiveFile() {
+  return new File(getModelDirectory(), MODEL_ARCHIVE_NAME);
 }
 
 function getModelMetaFile() {
@@ -71,12 +79,44 @@ function writeMeta(meta: ModelMeta) {
   getModelMetaFile().write(JSON.stringify(meta));
 }
 
+function findModelDir(root: Directory): Directory | null {
+  const required = [
+    "lm_flow.int8.onnx",
+    "lm_main.int8.onnx",
+    "encoder.onnx",
+    "decoder.int8.onnx",
+    "text_conditioner.onnx",
+    "vocab.json",
+    "token_scores.json",
+  ];
+  try {
+    if (!root.exists) return null;
+    const hasAll = (dir: Directory) =>
+      required.every((name) => new File(dir, name).exists);
+    if (hasAll(root)) return root;
+    const items = root.list();
+    for (const item of items) {
+      if (item instanceof Directory && hasAll(item)) {
+        return item;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function getReadyModelDirectory(): Promise<string | null> {
+  const dir = findModelDir(getModelExtractedDirectory());
+  return dir ? dir.uri : null;
+}
+
 export async function readModelState(): Promise<ModelState> {
   try {
-    const file = getModelFile();
-    if (file.exists) {
+    const modelDir = await getReadyModelDirectory();
+    if (modelDir) {
       const meta = await readMeta();
-      return { kind: "ready", bytes: meta?.bytes ?? file.size ?? 0 };
+      return { kind: "ready", bytes: meta?.bytes ?? 0 };
     }
   } catch {
     // fall through
@@ -125,86 +165,109 @@ export type DownloadProgress = {
 };
 
 export async function downloadModel(
-  url: string,
   onProgress: (value: DownloadProgress) => void,
   signal?: AbortSignal,
 ): Promise<ModelState> {
-  if (!url) {
-    return {
-      kind: "failed",
-      message: "The model download address is missing.",
-      downloadedBytes: 0,
-      totalBytes: DEFAULT_MODEL_BYTES,
-    };
-  }
-
+  const url = POCKET_TTS_MODEL_URL;
   ensureModelDirectory();
-  const target = getModelFile();
-  const temp = new File(getModelDirectory(), `${MODEL_FILE_NAME}.download`);
+  const archive = getModelArchiveFile();
+  const extracted = getModelExtractedDirectory();
 
   try {
-    if (temp.exists) {
-      temp.delete();
-    }
-  } catch {
-    // ignore
-  }
+    if (archive.exists) archive.delete();
+  } catch {}
+  try {
+    if (extracted.exists) extracted.delete();
+  } catch {}
 
   try {
-    const response = await fetch(url, { signal });
-    if (!response.ok || !response.body) {
-      throw new Error(`The download failed with status ${response.status}.`);
-    }
-
-    const total = Number(response.headers.get("content-length") || 0) || DEFAULT_MODEL_BYTES;
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let downloaded = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      if (value) {
-        chunks.push(value);
-        downloaded += value.byteLength;
+    const legacy = await import("expo-file-system/legacy");
+    const total = DEFAULT_MODEL_BYTES;
+    const resumable = legacy.createDownloadResumable(
+      url,
+      archive.uri,
+      {},
+      (progress) => {
+        const downloadedBytes = progress.totalBytesWritten ?? 0;
+        const totalBytes =
+          progress.totalBytesExpectedToWrite > 0
+            ? progress.totalBytesExpectedToWrite
+            : total;
         onProgress({
-          downloadedBytes: downloaded,
-          totalBytes: total,
-          progress: total > 0 ? Math.min(1, downloaded / total) : 0,
+          downloadedBytes,
+          totalBytes,
+          progress:
+            totalBytes > 0 ? Math.min(1, downloadedBytes / totalBytes) : 0,
         });
-      }
+      },
+    );
+
+    if (signal) {
+      signal.addEventListener(
+        "abort",
+        () => {
+          void resumable.pauseAsync().catch(() => undefined);
+        },
+        { once: true },
+      );
     }
 
-    const merged = new Uint8Array(downloaded);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
+    const result = await resumable.downloadAsync();
+    if (signal?.aborted) {
+      try {
+        if (archive.exists) archive.delete();
+      } catch {}
+      return { kind: "not_downloaded" };
+    }
+    if (!result?.uri) {
+      throw new Error("The download could not finish.");
     }
 
-    temp.write(merged);
+    const downloaded = archive.exists ? archive.size ?? 0 : 0;
+
+    extracted.create({ intermediates: true, idempotent: true });
+
+    const { extractArchive } = await import(
+      "react-native-sherpa-onnx/extraction"
+    );
+
+    const extractResult = await extractArchive(
+      {
+        modelId: "pocket-tts",
+        archivePath: archive.uri.replace("file://", ""),
+        format: "tar.bz2",
+        fileSize: downloaded,
+      },
+      extracted.uri.replace("file://", ""),
+      { force: true },
+    );
+
+    if (!extractResult.success) {
+      const reason =
+        "reason" in extractResult && extractResult.reason
+          ? extractResult.reason
+          : "The model archive could not be extracted.";
+      throw new Error(reason);
+    }
 
     try {
-      if (target.exists) {
-        target.delete();
-      }
-    } catch {
-      // ignore
-    }
-    temp.move(target);
-    await markModelReady(downloaded);
+      if (archive.exists) archive.delete();
+    } catch {}
 
+    const modelDir = await getReadyModelDirectory();
+    if (!modelDir) {
+      throw new Error("The model files were not found after extraction.");
+    }
+
+    await markModelReady(downloaded);
     return { kind: "ready", bytes: downloaded };
   } catch (error) {
     try {
-      if (temp.exists) {
-        temp.delete();
-      }
-    } catch {
-      // ignore
-    }
+      if (archive.exists) archive.delete();
+    } catch {}
+    try {
+      if (extracted.exists) extracted.delete();
+    } catch {}
 
     if (signal?.aborted) {
       return { kind: "not_downloaded" };

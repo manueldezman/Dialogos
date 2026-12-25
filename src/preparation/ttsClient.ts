@@ -1,4 +1,5 @@
 import { readModelState } from "./modelManager";
+import { synthesizeWithPocketTts } from "./pocketTts";
 
 export type TtsRequest = {
   serverUrl: string;
@@ -111,6 +112,36 @@ async function synthesizeWithLocalModule(
 }
 
 export async function synthesizeParagraph(request: TtsRequest): Promise<Uint8Array> {
+  const model = await readModelState();
+  if (model.kind === "ready") {
+    if (!request.voiceSampleUri) {
+      throw new LocalNarrationError(
+        "voice_missing",
+        "The voice sample is missing.",
+      );
+    }
+    try {
+      const wav = await synthesizeWithPocketTts({
+        text: request.text,
+        voiceSampleUri: request.voiceSampleUri,
+      });
+      if (wav) {
+        return wav;
+      }
+    } catch (error) {
+      // Fall through to dev fallback when local engine fails.
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "The local narration engine failed.";
+      const serverUrl =
+        request.serverUrl || process.env.EXPO_PUBLIC_POCKET_TTS_URL || "";
+      if (!normalizeTtsServerUrl(serverUrl)) {
+        throw new LocalNarrationError("engine_unavailable", message);
+      }
+    }
+  }
+
   const local = await synthesizeWithLocalModule(request);
   if (local) {
     return local;
@@ -123,7 +154,6 @@ export async function synthesizeParagraph(request: TtsRequest): Promise<Uint8Arr
     return synthesizeWithServer({ ...request, serverUrl });
   }
 
-  const model = await readModelState();
   if (model.kind !== "ready") {
     throw new LocalNarrationError(
       "model_missing",
