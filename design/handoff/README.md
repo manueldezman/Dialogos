@@ -24,6 +24,6 @@ spec is the intent. Report the conflict rather than choosing silently.
 Samples only, for format review:
 
 - Component: `VoiceOrb`
-- Feature: `02-reader`
+- Features: `02-reader`, `local-narration` (screens 07, 08, 17–26)
 
 The rest of the screens are not written yet.

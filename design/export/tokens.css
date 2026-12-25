@@ -1,5 +1,7 @@
 /* Dialogos UI tokens — light is :root, dark is [data-theme="dark"] */
 :root {
+  --danger: #A33B2B;
+  --danger-soft: rgba(163,59,43,.12);
   --lyr-1: #C9D48F;
   --lyr-2: #E3B79E;
   --lyr-3: #AEC4CF;
@@ -30,6 +32,8 @@
 }
 
 [data-theme="dark"] {
+  --danger: #FF7A6B;
+  --danger-soft: rgba(255,122,107,.14);
   --lyr-1: #6E7A2E;
   --lyr-2: #8A4B2A;
   --lyr-3: #3E5A6B;
