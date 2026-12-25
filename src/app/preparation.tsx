@@ -81,24 +81,22 @@ function StageRow({
   percent,
   done,
   active,
+  failed = false,
 }: {
   number: string;
   name: string;
   percent: number;
   done: boolean;
   active: boolean;
+  failed?: boolean;
 }) {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
-  const label = done
-    ? "Done"
-    : percent > 0
-      ? `${Math.round(percent)}%`
-      : "Waiting";
+  const label = failed ? "Failed" : done ? "Done" : percent > 0 ? `${Math.round(percent)}%` : "Waiting";
 
   return (
     <View style={styles.stageRow}>
-      <Text style={styles.stageNumber}>{number}</Text>
+      <Text style={[styles.stageNumber, failed ? styles.stageDanger : null]}>{number}</Text>
       <Text style={[styles.stageName, active ? styles.stageNameActive : null]}>
         {name}
       </Text>
@@ -106,17 +104,15 @@ function StageRow({
         <Text
           style={[
             styles.stageState,
-            done
-              ? styles.stageStateDone
-              : active
-                ? styles.stageStateActive
-                : null,
+            failed ? styles.stageDanger : done ? styles.stageStateDone : active ? styles.stageStateActive : null,
           ]}
         >
           {label}
         </Text>
-        {done ? (
+        {done && !failed ? (
           <CheckIcon color={colors.accent} size={14} />
+        ) : failed ? (
+          <View style={styles.stageDotDanger} />
         ) : active && percent > 0 ? (
           <View style={styles.stageDot} />
         ) : null}
@@ -318,6 +314,16 @@ export default function PreparationScreen() {
 
   const paragraphsTotal =
     activeAudioJob?.totalParagraphs ?? activeDocument?.audioParagraphCount ?? 0;
+  const blockingErrorDoc = documents.find(
+    (document) =>
+      document.errorMessage === "The narration model is not downloaded." ||
+      document.errorMessage === "The voice sample is missing.",
+  );
+  const blockingMessage =
+    error === "The narration model is not downloaded." ||
+    error === "The voice sample is missing."
+      ? error
+      : blockingErrorDoc?.errorMessage ?? null;
   const stageOnePercent = activeJob
     ? activeJob.percent
     : activeDocument
@@ -384,8 +390,14 @@ export default function PreparationScreen() {
           </View>
         ) : null}
 
-        {error ? (
+        {error && !blockingMessage ? (
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        ) : null}
+
+        {blockingMessage ? (
+          <View style={styles.blockingBox}>
+            <Text style={styles.blockingText}>{blockingMessage}</Text>
+          </View>
         ) : null}
 
         <View style={styles.stageRows}>
@@ -402,6 +414,7 @@ export default function PreparationScreen() {
               stageTwoPercent >= 100 &&
               (activeAudioJob?.totalParagraphs ?? 0) > 0
             }
+            failed={Boolean(blockingMessage)}
             name="Audio generation"
             number="02"
             percent={stageTwoPercent}
@@ -562,6 +575,28 @@ export default function PreparationScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      {blockingMessage ? (
+        <View style={styles.bottomAction}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push(
+                blockingMessage === "The voice sample is missing."
+                  ? "/voice-sample"
+                  : "/settings",
+              )
+            }
+            style={({ pressed }) => [styles.mainAction, pressed && styles.pressed]}
+          >
+            <Text style={styles.mainActionLabel}>
+              {blockingMessage === "The voice sample is missing."
+                ? "Open Voice sample"
+                : "Open Settings"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <AppMenu
         items={[
@@ -1057,6 +1092,15 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 4,
       backgroundColor: colors.accent,
     },
+    stageDotDanger: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.danger,
+    },
+    stageDanger: {
+      color: colors.danger,
+    },
     serverState: {
       flexDirection: "row",
       alignItems: "center",
@@ -1095,6 +1139,43 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: fonts.uiMedium,
       fontSize: 15,
       color: colors.ground,
+    },
+    blockingBox: {
+      marginTop: 18,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: 6,
+      paddingVertical: 13,
+      paddingHorizontal: 14,
+    },
+    blockingText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.danger,
+    },
+    bottomAction: {
+      paddingHorizontal: 22,
+      paddingBottom: 18,
+      paddingTop: 10,
+      backgroundColor: colors.ground,
+    },
+    mainAction: {
+      height: 46,
+      borderRadius: 6,
+      backgroundColor: colors.ink,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mainActionLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 11,
+      letterSpacing: 0.2,
+      color: colors.ground,
+    },
+    pressed: {
+      opacity: 0.82,
     },
   });
 

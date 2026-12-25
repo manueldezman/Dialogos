@@ -70,6 +70,7 @@ import {
 import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
 import { clearReadingProgress } from "@/preparation/progress";
 import {
+  LocalNarrationError,
   normalizeTtsServerUrl,
   synthesizeParagraph,
 } from "@/preparation/ttsClient";
@@ -904,13 +905,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       const canMatch = Boolean(preferences.deepgramApiKey.trim());
 
-      if (audioReady < total) {
-        if (!serverUrl) {
-          throw new Error(
-            "Set the laptop TTS server address in Settings before you prepare audio.",
-          );
-        }
-      } else if (!canMatch) {
+      if (audioReady >= total && !canMatch) {
         throw new Error(
           "Add your Deepgram API key in Settings to match words.",
         );
@@ -1021,6 +1016,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             serverUrl,
             text: paragraph.text,
             voiceId: preferences.narrationVoiceId,
+            voiceSampleUri: preferences.narrationVoiceSampleUri,
             signal: controller.signal,
           });
           await saveParagraphAudio(documentId, paragraph, bytes);
@@ -1038,13 +1034,19 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
               stopped = true;
             } else {
               failureMessage =
-                "The TTS server did not answer in time. Check the server and resume.";
+                "The narration engine did not answer in time. Try again.";
             }
+          } else if (error instanceof LocalNarrationError && error.code === "model_missing") {
+            failureMessage = "The narration model is not downloaded.";
+          } else if (error instanceof LocalNarrationError && error.code === "voice_missing") {
+            failureMessage = "The voice sample is missing.";
+          } else if (error instanceof LocalNarrationError) {
+            failureMessage = error.message;
           } else if (
             error instanceof TypeError ||
             /network request failed/i.test(errorMessage(error, ""))
           ) {
-            failureMessage = `Dialogos cannot reach the TTS server at ${serverUrl}. Start the server on the laptop and check the address in Settings.`;
+            failureMessage = "Dialogos cannot reach the narration engine. Check Settings and try again.";
           } else {
             failureMessage = errorMessage(
               error,
@@ -1263,6 +1265,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       commitDocuments,
       preferences.deepgramApiKey,
       preferences.narrationVoiceId,
+      preferences.narrationVoiceSampleUri,
       preferences.ttsServerUrl,
       refreshStorage,
     ],

@@ -305,6 +305,20 @@ export function KeyboardIcon({ color, size = 18 }: IconProps) {
   );
 }
 
+export function TrashIcon({ color, size = 17 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4.5 7h15M9.5 7V5.2a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8V7M6.8 7l.8 11.6a1.4 1.4 0 0 0 1.4 1.3h6a1.4 1.4 0 0 0 1.4-1.3L17.2 7M10.2 10.8v5.4M13.8 10.8v5.4"
+        stroke={color}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.8}
+      />
+    </Svg>
+  );
+}
+
 export function CloseIcon({ color, size = 18 }: IconProps) {
   return (
     <StrokeIcon color={color} size={size} strokeWidth={1.8}>

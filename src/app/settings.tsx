@@ -1,57 +1,46 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { ActionButton } from "@/components/ActionButton";
 import { AppMenu } from "@/components/AppMenu";
-import { ChevronLeftIcon } from "@/components/icons";
-import { SettingRow } from "@/components/SettingRow";
+import { BottomSheet } from "@/components/BottomSheet";
+import { ChevronLeftIcon, CloseIcon } from "@/components/icons";
+import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
+import { SettingRow } from "@/components/SettingRow";
 import { Toggle } from "@/components/Toggle";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
-import { normalizeTtsServerUrl } from "@/preparation/ttsClient";
-import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
+import {
+  DEFAULT_MODEL_BYTES,
+  downloadModel,
+  formatModelBytes,
+  readModelState,
+  removeModel,
+  type ModelState,
+} from "@/preparation/modelManager";
+import {
+  fonts,
+  darkColors,
+  lightColors,
+  type ThemeColors,
+} from "@/theme";
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
-type EditableKey =
-  | "speed"
-  | "narrationVoice"
-  | "conversationVoice"
-  | "deepgramKey"
-  | "ttsServer"
-  | "explainServer"
-  | "explainModel"
-  | "explainKey";
+type EditableKey = "speed" | "conversationVoice" | "deepgramKey";
 
 const EDITOR_TITLES: Record<EditableKey, string> = {
   speed: "Narration speed",
-  narrationVoice: "Narration voice",
   conversationVoice: "Conversation voice",
   deepgramKey: "Deepgram API key",
-  ttsServer: "Pocket TTS server",
-  explainServer: "Explain server",
-  explainModel: "Explain model",
-  explainKey: "Explain API key",
 };
-
-const SECRET_KEYS: EditableKey[] = ["deepgramKey", "explainKey"];
 
 function maskKey(value: string) {
   const trimmed = value.trim();
-
   if (!trimmed) {
     return "Not set";
   }
-
   return `••••${trimmed.slice(-4)}`;
 }
 
@@ -70,6 +59,19 @@ function TrailValue({
   );
 }
 
+function modelStatusLabel(state: ModelState) {
+  switch (state.kind) {
+    case "downloading":
+      return "Downloading";
+    case "ready":
+      return "Ready";
+    case "failed":
+      return "Not downloaded";
+    default:
+      return "Not downloaded";
+  }
+}
+
 export default function SettingsScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
@@ -77,119 +79,82 @@ export default function SettingsScreen() {
   const { preferences, updatePreferences } = usePreferences();
   const { preference: themePreference, setPreference } = useTheme();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
   const [editing, setEditing] = useState<EditableKey | null>(null);
   const [draft, setDraft] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [serverResult, setServerResult] = useState<string | null>(null);
-  const [serverState, setServerState] = useState<
-    "unknown" | "connected" | "offline"
-  >("unknown");
+  const [modelSheetOpen, setModelSheetOpen] = useState(false);
+  const [modelState, setModelState] = useState<ModelState>({
+    kind: "not_downloaded",
+  });
 
-  function currentValue(key: EditableKey) {
-    switch (key) {
-      case "speed":
-        return String(preferences.narrationSpeed);
-      case "narrationVoice":
-        return preferences.narrationVoiceId;
-      case "conversationVoice":
-        return preferences.conversationVoiceId;
-      case "deepgramKey":
-        return preferences.deepgramApiKey;
-      case "ttsServer":
-        return preferences.ttsServerUrl;
-      case "explainServer":
-        return preferences.explainServerUrl;
-      case "explainModel":
-        return preferences.explainModel;
-      case "explainKey":
-        return preferences.explainApiKey;
-    }
-  }
+
+  useEffect(() => {
+    void readModelState().then(setModelState);
+  }, []);
 
   function openEditor(key: EditableKey) {
-    setDraft(currentValue(key));
-    setServerResult(null);
+    const value =
+      key === "speed"
+        ? String(preferences.narrationSpeed)
+        : key === "conversationVoice"
+          ? preferences.conversationVoiceId
+          : preferences.deepgramApiKey;
+    setDraft(value);
     setEditing(key);
   }
 
   function closeEditor() {
     setEditing(null);
-    setTesting(false);
-    setServerResult(null);
   }
 
   function saveEditor() {
-    if (!editing) {
-      return;
+    if (!editing) return;
+    if (editing === "speed") {
+      updatePreferences({ narrationSpeed: Number(draft) });
+    } else if (editing === "conversationVoice") {
+      updatePreferences({ conversationVoiceId: draft.trim() });
+    } else {
+      updatePreferences({ deepgramApiKey: draft.trim() });
     }
-
-    switch (editing) {
-      case "speed":
-        updatePreferences({ narrationSpeed: Number(draft) });
-        break;
-      case "narrationVoice":
-        updatePreferences({ narrationVoiceId: draft });
-        break;
-      case "conversationVoice":
-        updatePreferences({ conversationVoiceId: draft });
-        break;
-      case "deepgramKey":
-        updatePreferences({ deepgramApiKey: draft.trim() });
-        break;
-      case "ttsServer":
-        updatePreferences({ ttsServerUrl: draft.trim() });
-        break;
-      case "explainServer":
-        updatePreferences({ explainServerUrl: draft.trim() });
-        break;
-      case "explainModel":
-        updatePreferences({ explainModel: draft.trim() });
-        break;
-      case "explainKey":
-        updatePreferences({ explainApiKey: draft.trim() });
-        break;
-    }
-
     closeEditor();
   }
 
-  async function testServerConnection() {
-    const baseUrl = normalizeTtsServerUrl(draft);
-
-    if (!baseUrl) {
-      setServerResult("Enter the server address first.");
-      setServerState("offline");
-      return;
-    }
-
-    setTesting(true);
-    setServerResult(null);
+  async function startDownload() {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    setModelState({
+      kind: "downloading",
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: DEFAULT_MODEL_BYTES,
+    });
 
-    try {
-      const response = await fetch(`${baseUrl}/health`, {
-        signal: controller.signal,
-      });
-      const ok = response.ok;
-      setServerState(ok ? "connected" : "offline");
-      setServerResult(
-        ok
-          ? "Server reachable."
-          : `Server answered with status ${response.status}.`,
-      );
-    } catch {
-      setServerState("offline");
-      setServerResult(
-        "Cannot reach the server. Check the address and that the server is running.",
-      );
-    } finally {
-      clearTimeout(timeout);
-      setTesting(false);
-    }
+    // No public URL is configured in code. This keeps the UI honest.
+    const url = process.env.EXPO_PUBLIC_POCKET_TTS_MODEL_URL ?? "";
+    const next = await downloadModel(
+      url,
+      (value) => {
+        setModelState({
+          kind: "downloading",
+          progress: Math.round(value.progress * 100),
+          downloadedBytes: value.downloadedBytes,
+          totalBytes: value.totalBytes,
+        });
+      },
+      controller.signal,
+    );
+    setModelState(next);
   }
 
-  const isSecret = editing ? SECRET_KEYS.includes(editing) : false;
+  function closeModelSheet() {
+    setModelSheetOpen(false);
+  }
+
+  function handleRemoveModel() {
+    removeModel();
+    setModelState({ kind: "not_downloaded" });
+  }
+
+  const modelStatus = modelStatusLabel(modelState);
 
   return (
     <Screen title="Settings" hideHeader>
@@ -213,23 +178,22 @@ export default function SettingsScreen() {
         <Text style={styles.sectionLabel}>Narration</Text>
         <View style={styles.sectionLine} />
         <SettingRow
-          onPress={() => openEditor("speed")}
+          onPress={() => setSpeedOpen(true)}
           sub="How fast the cloned voice reads"
           title="Narration speed"
-          trail={
-            <TrailValue
-              accent
-              value={`${preferences.narrationSpeed.toFixed(1)}×`}
-            />
-          }
+          trail={<TrailValue accent value={`${preferences.narrationSpeed.toFixed(1)}×`} />}
         />
         <SettingRow
-          onPress={() => openEditor("narrationVoice")}
-          sub="Cloned from you by Pocket TTS"
-          title="Narration voice"
-          trail={
-            <TrailValue value={preferences.narrationVoiceId || "Default"} />
-          }
+          onPress={() => router.push("/voice-sample")}
+          sub="Record or import a voice for narration"
+          title="Voice sample"
+          trail={<TrailValue value={preferences.narrationVoiceSampleName || "Default voice"} />}
+        />
+        <SettingRow
+          onPress={() => setModelSheetOpen(true)}
+          sub="Narration runs on this phone"
+          title="Model"
+          trail={<TrailValue value={modelStatus} />}
         />
       </View>
 
@@ -240,37 +204,13 @@ export default function SettingsScreen() {
           onPress={() => openEditor("conversationVoice")}
           sub="Used when you ask the book by voice"
           title="Conversation voice"
-          trail={
-            <TrailValue value={preferences.conversationVoiceId || "Default"} />
-          }
+          trail={<TrailValue value={preferences.conversationVoiceId || "Default"} />}
         />
         <SettingRow
           onPress={() => openEditor("deepgramKey")}
           sub="Timestamps and spoken answers"
           title="Deepgram API key"
           trail={<TrailValue value={maskKey(preferences.deepgramApiKey)} />}
-        />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Laptop TTS server</Text>
-        <View style={styles.sectionLine} />
-        <SettingRow
-          onPress={() => openEditor("ttsServer")}
-          sub={preferences.ttsServerUrl || "Not set"}
-          title="Pocket TTS server"
-          trail={
-            <TrailValue
-              accent={serverState === "connected"}
-              value={
-                serverState === "connected"
-                  ? "Connected"
-                  : serverState === "offline"
-                    ? "Offline"
-                    : "Check"
-              }
-            />
-          }
         />
       </View>
 
@@ -315,112 +255,15 @@ export default function SettingsScreen() {
         />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Explain</Text>
-        <View style={styles.sectionLine} />
-        <SettingRow
-          onPress={() => openEditor("explainServer")}
-          sub="OpenAI-compatible endpoint"
-          title="Explain server"
-          trail={
-            <TrailValue
-              value={
-                preferences.explainServerUrl.replace(/^https?:\/\//, "") ||
-                "Not set"
-              }
-            />
-          }
-        />
-        <SettingRow
-          onPress={() => openEditor("explainModel")}
-          sub="A free model from openrouter.ai"
-          title="Explain model"
-          trail={<TrailValue value={preferences.explainModel || "Not set"} />}
-        />
-        <SettingRow
-          onPress={() => openEditor("explainKey")}
-          sub="Used only when you tap Explain"
-          title="Explain API key"
-          trail={<TrailValue value={maskKey(preferences.explainApiKey)} />}
-        />
-      </View>
-
-      <Modal
-        animationType="slide"
-        onRequestClose={closeEditor}
-        transparent
-        visible={editing !== null}
-      >
-        <Pressable style={styles.backdrop} onPress={closeEditor} />
-        <View style={styles.sheet}>
-          <Text style={styles.sheetEyebrow}>Edit</Text>
-          <Text style={styles.sheetTitle}>
-            {editing ? EDITOR_TITLES[editing] : ""}
-          </Text>
-
-          {editing === "speed" ? (
-            <View style={styles.chipRow}>
-              {speedOptions.map((speed) => {
-                const selected = Number(draft) === speed;
-
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    key={speed}
-                    onPress={() => setDraft(String(speed))}
-                    style={[styles.chip, selected ? styles.chipSelected : null]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        selected ? styles.chipTextSelected : null,
-                      ]}
-                    >
-                      {speed}×
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : (
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType={
-                editing === "ttsServer" || editing === "explainServer"
-                  ? "url"
-                  : "default"
-              }
-              onChangeText={setDraft}
-              placeholder={EDITOR_TITLES[editing ?? "speed"]}
-              placeholderTextColor={colors.faint}
-              secureTextEntry={isSecret}
-              selectionColor={colors.accent}
-              style={styles.input}
-              value={draft}
-            />
-          )}
-
-          {editing === "ttsServer" ? (
-            <View style={styles.testBlock}>
-              <ActionButton
-                disabled={testing}
-                label={testing ? "Checking..." : "Test connection"}
-                onPress={() => void testServerConnection()}
-              />
-              {serverResult ? (
-                <Text style={styles.resultText}>{serverResult}</Text>
-              ) : null}
-            </View>
-          ) : null}
-
-          <View style={styles.sheetActions}>
-            <ActionButton label="Save" variant="primary" onPress={saveEditor} />
-            <ActionButton label="Cancel" onPress={closeEditor} />
-          </View>
-        </View>
-      </Modal>
+      <AppMenu
+        items={speedOptions.map((speed) => ({
+          label: `${speed.toFixed(2)}×`,
+          onPress: () => updatePreferences({ narrationSpeed: speed }),
+        }))}
+        onClose={() => setSpeedOpen(false)}
+        title="Narration speed"
+        visible={speedOpen}
+      />
 
       <AppMenu
         items={[
@@ -432,158 +275,362 @@ export default function SettingsScreen() {
         title="Theme"
         visible={appearanceOpen}
       />
+
+      {editing ? (
+        <BottomSheet visible onClose={closeEditor}>
+          <View style={styles.sheetHeader}>
+            <View>
+              <Text style={styles.sheetKicker}>Settings</Text>
+              <Text style={styles.sheetTitle}>{EDITOR_TITLES[editing]}</Text>
+            </View>
+            <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={closeEditor} style={styles.closeButton}>
+              <CloseIcon color={colors.muted} size={15} />
+            </Pressable>
+          </View>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={setDraft}
+            placeholder={editing === "deepgramKey" ? "Deepgram API key" : "Voice name"}
+            placeholderTextColor={colors.faint}
+            secureTextEntry={editing === "deepgramKey"}
+            style={styles.input}
+            value={draft}
+          />
+          <Pressable accessibilityRole="button" onPress={saveEditor} style={({ pressed }) => [styles.mainButton, { marginTop: 12 }, pressed && styles.pressed]}>
+            <Text style={styles.mainButtonLabel}>Save</Text>
+          </Pressable>
+        </BottomSheet>
+      ) : null}
+
+      {modelSheetOpen ? (
+        <BottomSheet visible onClose={closeModelSheet}>
+          <View style={styles.sheetHeader}>
+            <View>
+              <Text style={styles.sheetKicker}>Model</Text>
+              <Text style={styles.sheetTitle}>
+                {modelState.kind === "downloading"
+                  ? "Downloading the model"
+                  : modelState.kind === "ready"
+                    ? "Model ready"
+                    : modelState.kind === "failed"
+                      ? "Download failed"
+                      : "Download the model"}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              onPress={closeModelSheet}
+              style={styles.closeButton}
+            >
+              <CloseIcon color={colors.muted} size={15} />
+            </Pressable>
+          </View>
+
+          {modelState.kind === "downloading" ? (
+            <View style={styles.sheetBody}>
+              <View style={styles.downloadNumbers}>
+                <Text style={styles.downloadPercent}>{modelState.progress}%</Text>
+                <Text style={styles.sheetMeta}>
+                  {formatModelBytes(modelState.downloadedBytes)} of {formatModelBytes(modelState.totalBytes || DEFAULT_MODEL_BYTES)}
+                </Text>
+              </View>
+              <ProgressBar percent={modelState.progress} />
+            </View>
+          ) : null}
+
+          {modelState.kind === "ready" ? (
+            <View style={styles.sheetBody}>
+              <View style={styles.modelRow}>
+                <View style={styles.modelRowText}>
+                  <Text style={styles.modelRowTitle}>Narration model</Text>
+                  <Text style={styles.modelRowSub}>On this phone</Text>
+                </View>
+                <Text style={styles.modelRowValue}>{formatModelBytes(modelState.bytes)}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleRemoveModel}
+                style={({ pressed }) => [styles.dangerButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.dangerButtonLabel}>Remove</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {modelState.kind === "failed" ? (
+            <View style={styles.sheetBody}>
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{modelState.message}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void startDownload()}
+                style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.mainButtonLabel}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {modelState.kind === "not_downloaded" ? (
+            <View style={styles.sheetBody}>
+              <Text style={styles.sheetSentence}>
+                The narration model downloads once to this phone.
+              </Text>
+              <Text style={styles.sheetMeta}>
+                Not downloaded · {formatModelBytes(DEFAULT_MODEL_BYTES)}
+              </Text>
+              <View style={styles.sheetActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void startDownload()}
+                  style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.mainButtonLabel}>Download</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={closeModelSheet}
+                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.secondaryButtonLabel}>Not now</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+        </BottomSheet>
+      ) : null}
     </Screen>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    height: 48,
-    paddingTop: 4,
-  },
-  topBarSide: {
-    width: 60,
-  },
-  topBarTitle: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  topBarMeta: {
-    width: 60,
-    textAlign: "right",
-    fontFamily: fonts.uiMedium,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  title: {
-    marginTop: spacing.md,
-    fontFamily: fonts.uiSemibold,
-    fontSize: 44,
-    lineHeight: 48,
-    letterSpacing: -1.6,
-    color: colors.ink,
-  },
-  section: {
-    marginTop: spacing.lg,
-  },
-  sectionLabel: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: colors.muted,
-  },
-  sectionLine: {
-    marginTop: 8,
-    height: 1,
-    backgroundColor: colors.line,
-  },
-  backdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-  },
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: spacing.sm2,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    backgroundColor: colors.surface,
-    padding: 22,
-    paddingBottom: 40,
-  },
-  sheetEyebrow: {
-    fontFamily: fonts.uiSemibold,
-    fontSize: 9,
-    letterSpacing: 1.2,
-    textTransform: "uppercase",
-    color: colors.accent,
-  },
-  sheetTitle: {
-    fontFamily: fonts.display,
-    fontSize: 23,
-    lineHeight: 27,
-    color: colors.ink,
-  },
-  input: {
-    marginTop: spacing.xs,
-    height: 48,
-    borderRadius: radii.sm,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.raised,
-    paddingHorizontal: 14,
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  chip: {
-    borderRadius: 999,
-    borderColor: colors.line,
-    borderWidth: 1,
-    backgroundColor: colors.raised,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  chipSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  chipText: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 12,
-    color: colors.muted,
-  },
-  chipTextSelected: {
-    color: colors.accent,
-  },
-  testBlock: {
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  resultText: {
-    fontFamily: fonts.ui,
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-  sheetActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  trailValue: {
-    fontFamily: fonts.uiMedium,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  trailAccent: {
-    color: colors.accent,
-  },
-});
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      height: 56,
+      paddingTop: 8,
+    },
+    topBarSide: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: -8,
+    },
+    topBarTitle: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 8.6,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    topBarMeta: {
+      minWidth: 72,
+      textAlign: "right",
+      fontFamily: fonts.uiSemibold,
+      fontSize: 8.6,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    title: {
+      marginTop: 2,
+      fontFamily: fonts.uiSemibold,
+      fontSize: 27,
+      lineHeight: 30,
+      letterSpacing: -0.8,
+      color: colors.ink,
+    },
+    section: {
+      marginTop: 18,
+    },
+    sectionLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 8.6,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+      marginBottom: 8,
+    },
+    sectionLine: {
+      height: 1,
+      backgroundColor: colors.line,
+    },
+    trailValue: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 9,
+      color: colors.muted,
+    },
+    trailAccent: {
+      color: colors.ink,
+    },
+    sheetHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 10,
+      marginBottom: 10,
+    },
+    sheetKicker: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 8,
+      letterSpacing: 1.3,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    sheetTitle: {
+      marginTop: 4,
+      fontFamily: fonts.displayMedium,
+      fontSize: 21,
+      lineHeight: 25,
+      letterSpacing: -0.2,
+      color: colors.ink,
+    },
+    closeButton: {
+      width: 30,
+      height: 30,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sheetBody: {
+      gap: 10,
+    },
+    sheetSentence: {
+      fontFamily: fonts.display,
+      fontSize: 14.5,
+      lineHeight: 22,
+      color: colors.soft,
+    },
+    sheetMeta: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 8.6,
+      letterSpacing: 1.2,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    sheetActions: {
+      marginTop: 6,
+      flexDirection: "row",
+      gap: 10,
+    },
+    mainButton: {
+      flex: 1,
+      height: 46,
+      borderRadius: 6,
+      backgroundColor: colors.ink,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mainButtonLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 11,
+      letterSpacing: 0.2,
+      color: colors.ground,
+    },
+    secondaryButton: {
+      flex: 1,
+      height: 46,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    secondaryButtonLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 11,
+      letterSpacing: 0.2,
+      color: colors.ink,
+    },
+    downloadNumbers: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+    },
+    downloadPercent: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 23,
+      lineHeight: 23,
+      letterSpacing: -0.7,
+      color: colors.ink,
+    },
+    modelRow: {
+      minHeight: 56,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.line,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    modelRowText: {
+      flex: 1,
+    },
+    modelRowTitle: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 13,
+      color: colors.ink,
+    },
+    modelRowSub: {
+      marginTop: 2,
+      fontFamily: fonts.ui,
+      fontSize: 10,
+      color: colors.muted,
+    },
+    modelRowValue: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 9,
+      color: colors.ink,
+    },
+    dangerButton: {
+      height: 46,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerSoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dangerButtonLabel: {
+      fontFamily: fonts.uiSemibold,
+      fontSize: 11,
+      letterSpacing: 0.2,
+      color: colors.danger,
+    },
+    errorBox: {
+      borderWidth: 1,
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: 6,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+    },
+    errorText: {
+      fontFamily: fonts.uiMedium,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.danger,
+    },
+    pressed: {
+      opacity: 0.82,
+    },
+    input: {
+      minHeight: 46,
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      borderRadius: 6,
+      paddingHorizontal: 14,
+      fontFamily: fonts.ui,
+      fontSize: 14,
+      color: colors.ink,
+      backgroundColor: colors.surface,
+    },
+  });
 
 const lightStyles = createStyles(lightColors);
 const darkStyles = createStyles(darkColors);
-

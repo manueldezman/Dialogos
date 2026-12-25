@@ -16,6 +16,8 @@ import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 export type Preferences = {
   narrationSpeed: number;
   narrationVoiceId: string;
+  narrationVoiceSampleUri: string | null;
+  narrationVoiceSampleName: string;
   conversationVoiceId: string;
   ttsServerUrl: string;
   deepgramApiKey: string;
@@ -29,6 +31,8 @@ export type Preferences = {
 export const defaultPreferences: Preferences = {
   narrationSpeed: 1,
   narrationVoiceId: "default",
+  narrationVoiceSampleUri: null,
+  narrationVoiceSampleName: "Default voice",
   conversationVoiceId: "",
   ttsServerUrl: "",
   deepgramApiKey: "",
@@ -72,6 +76,16 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.narrationVoiceId === "string"
         ? value.narrationVoiceId
         : defaultPreferences.narrationVoiceId,
+    narrationVoiceSampleUri:
+      typeof value.narrationVoiceSampleUri === "string" &&
+      value.narrationVoiceSampleUri
+        ? value.narrationVoiceSampleUri
+        : defaultPreferences.narrationVoiceSampleUri,
+    narrationVoiceSampleName:
+      typeof value.narrationVoiceSampleName === "string" &&
+      value.narrationVoiceSampleName
+        ? value.narrationVoiceSampleName
+        : defaultPreferences.narrationVoiceSampleName,
     conversationVoiceId:
       typeof value.conversationVoiceId === "string"
         ? value.conversationVoiceId
