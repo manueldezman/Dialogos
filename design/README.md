@@ -10,7 +10,7 @@ Same layout and type; only the palette tokens swap.
 
 | Path | What it is |
 | --- | --- |
-| `export/` | Final export: `light/` and `dark/` 2× PNGs (780×1688), three PDFs, `tokens.css`, `tokens.json`, zip, and `export/README.md` with all frame links. |
+| `export/` | Final export: `light/` and `dark/` 2× PNGs (780×1688), `tokens.css`, `tokens.json`, zip, and `export/README.md` with all frame links. |
 | `handoff/` | Design-contract package for a coding agent: manifest, tokens, component and feature specs, reference markup and images. Samples only so far (`VoiceOrb`, `02-reader`, `local-narration`). |
 | `fonts/` | Self-hosted typefaces: `Inter-Variable.woff2`, `Newsreader-Variable.woff2`, `Newsreader-Variable-Italic.woff2`, and `fonts.css` with the `@font-face` rules. SIL OFL. |
 | `RULES.md` | Binding design rules (copy discipline, parity, type, approvals). |

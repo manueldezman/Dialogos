@@ -4,9 +4,6 @@ Two themes of one interface: **Light mode** and **Dark mode**. Same layout, same
 typography, same components; only the palette changes.
 
 - 25 screens per theme, 390×844, exported at 2× (780×1688)
-- `dialogos-light-mode.pdf` — 25 pages
-- `dialogos-dark-mode.pdf` — 25 pages
-- `dialogos-light-and-dark.pdf` — 50 pages, light then dark
 - `tokens.css` / `tokens.json` — the two palettes
 - `dialogos-ui-export.zip` — this folder without the zip
 
