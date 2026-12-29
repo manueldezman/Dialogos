@@ -51,6 +51,8 @@ function ThemedRoot() {
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="preparation" />
                 <Stack.Screen name="settings" />
+                <Stack.Screen name="setup" />
+                <Stack.Screen name="voice-sample" />
                 <Stack.Screen name="notes" />
                 <Stack.Screen name="note/[id]" />
               </Stack>
