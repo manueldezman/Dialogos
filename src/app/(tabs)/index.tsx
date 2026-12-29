@@ -166,8 +166,22 @@ export default function LibraryScreen() {
         </View>
         <PrimaryButton
           label="Open Library"
-          onPress={() => updatePreferences({ hasSeenIntro: true })}
+          onPress={() => {
+            updatePreferences({ hasSeenIntro: true });
+            router.push("/setup");
+          }}
         />
+      </Screen>
+    );
+  }
+
+  if (!preferences.hasCompletedSetup) {
+    return (
+      <Screen
+        title="Set up narration"
+        subtitle="Download the model and choose a voice before you prepare a document."
+      >
+        <PrimaryButton label="Continue setup" onPress={() => router.push("/setup")} />
       </Screen>
     );
   }

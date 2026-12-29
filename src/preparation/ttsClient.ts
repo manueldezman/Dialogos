@@ -114,12 +114,6 @@ async function synthesizeWithLocalModule(
 export async function synthesizeParagraph(request: TtsRequest): Promise<Uint8Array> {
   const model = await readModelState();
   if (model.kind === "ready") {
-    if (!request.voiceSampleUri) {
-      throw new LocalNarrationError(
-        "voice_missing",
-        "The voice sample is missing.",
-      );
-    }
     try {
       const wav = await synthesizeWithPocketTts({
         text: request.text,

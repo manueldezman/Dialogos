@@ -26,6 +26,7 @@ export type Preferences = {
   explainApiKey: string;
   resumeWhereLeftOff: boolean;
   hasSeenIntro: boolean;
+  hasCompletedSetup: boolean;
 };
 
 export const defaultPreferences: Preferences = {
@@ -41,6 +42,7 @@ export const defaultPreferences: Preferences = {
   explainApiKey: "",
   resumeWhereLeftOff: true,
   hasSeenIntro: false,
+  hasCompletedSetup: false,
 };
 
 const STORAGE_KEY = "@dialogos/preferences";
@@ -118,6 +120,10 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.hasSeenIntro === "boolean"
         ? value.hasSeenIntro
         : defaultPreferences.hasSeenIntro,
+    hasCompletedSetup:
+      typeof value.hasCompletedSetup === "boolean"
+        ? value.hasCompletedSetup
+        : defaultPreferences.hasCompletedSetup,
   };
 }
 

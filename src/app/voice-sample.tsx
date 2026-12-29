@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeftIcon, PauseIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
+import { ensureDefaultVoiceUri } from "@/preparation/defaultVoice";
 import { fonts, darkColors, lightColors, type ThemeColors } from "@/theme";
 
 type Mode = "idle" | "recording" | "review";
@@ -55,13 +56,22 @@ export default function VoiceSampleScreen() {
   const [draftDuration, setDraftDuration] = useState(0);
   const [tick, setTick] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [defaultUri, setDefaultUri] = useState<string | null>(null);
 
   const savedUri = preferences.narrationVoiceSampleUri;
-  const savedName = preferences.narrationVoiceSampleName || "Default voice";
-  const hasSaved = Boolean(savedUri);
+  const hasCustom = Boolean(savedUri);
+  const savedName = hasCustom
+    ? preferences.narrationVoiceSampleName || "My voice"
+    : "Default voice";
 
-  const previewUri = draftUri ?? savedUri ?? null;
+  const previewUri = draftUri ?? savedUri ?? defaultUri ?? null;
   const player = useAudioPlayer(previewUri ?? undefined);
+
+  useEffect(() => {
+    void ensureDefaultVoiceUri()
+      .then(setDefaultUri)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (mode !== "recording") return;
@@ -178,18 +188,16 @@ export default function VoiceSampleScreen() {
         <View style={styles.currentRow}>
           <View style={styles.currentText}>
             <Text numberOfLines={1} style={styles.currentName}>{savedName}</Text>
-            {hasSaved ? <Text style={styles.currentDur}>Saved</Text> : null}
+            {hasCustom ? <Text style={styles.currentDur}>Saved</Text> : null}
           </View>
-          {hasSaved ? (
-            <>
-              <Pressable accessibilityLabel="Remove sample" accessibilityRole="button" onPress={removeSample} style={styles.removeButton}>
-                <TrashIcon color={colors.danger} size={17} />
-              </Pressable>
-              <Pressable accessibilityLabel="Play sample" accessibilityRole="button" onPress={playPreview} style={styles.playCircle}>
-                {isPlaying ? <PauseIcon color={colors.accentInk} size={15} /> : <PlayIcon color={colors.accentInk} size={15} />}
-              </Pressable>
-            </>
+          {hasCustom ? (
+            <Pressable accessibilityLabel="Remove sample" accessibilityRole="button" onPress={removeSample} style={styles.removeButton}>
+              <TrashIcon color={colors.danger} size={17} />
+            </Pressable>
           ) : null}
+          <Pressable accessibilityLabel="Play sample" accessibilityRole="button" onPress={playPreview} style={styles.playCircle}>
+            {isPlaying ? <PauseIcon color={colors.accentInk} size={15} /> : <PlayIcon color={colors.accentInk} size={15} />}
+          </Pressable>
         </View>
       </View>
 
@@ -230,7 +238,7 @@ export default function VoiceSampleScreen() {
         ) : null}
         {mode === "review" ? (
           <Pressable accessibilityRole="button" onPress={() => void saveSample()} style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}>
-            <Text style={styles.mainButtonLabel}>{hasSaved ? "Replace sample" : "Save sample"}</Text>
+            <Text style={styles.mainButtonLabel}>{hasCustom ? "Replace sample" : "Save sample"}</Text>
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" disabled={mode === "recording"} onPress={() => void importWav()} style={({ pressed }) => [styles.importButton, mode === "recording" && styles.disabled, pressed && mode !== "recording" && styles.pressed]}>

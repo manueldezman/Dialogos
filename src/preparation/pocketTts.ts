@@ -1,6 +1,7 @@
 import { File } from "expo-file-system";
 
 import { decodeWavPcm16 } from "@/documents/decodeWavPcm16";
+import { ensureDefaultVoiceUri } from "./defaultVoice";
 import { getReadyModelDirectory } from "./modelManager";
 
 type TtsEngine = {
@@ -124,10 +125,8 @@ export async function synthesizeWithPocketTts(options: {
     return null;
   }
 
-  let referenceAudio: { samples: number[]; sampleRate: number } | undefined;
-  if (options.voiceSampleUri) {
-    referenceAudio = await readReferenceAudio(options.voiceSampleUri);
-  }
+  const voiceUri = options.voiceSampleUri || (await ensureDefaultVoiceUri());
+  const referenceAudio = await readReferenceAudio(voiceUri);
 
   const engine = await getEngine(modelDir);
   const result = await engine.generateSpeech(options.text, {
