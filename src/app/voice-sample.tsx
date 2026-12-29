@@ -1,14 +1,15 @@
-import { useAudioPlayer, useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from "expo-audio";
+import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioStream } from "expo-audio";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChevronLeftIcon, PauseIcon, PlayIcon, TrashIcon } from "@/components/icons";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
+import { decodeWavPcm16 } from "@/documents/decodeWavPcm16";
 import { ensureDefaultVoiceUri } from "@/preparation/defaultVoice";
 import { fonts, darkColors, lightColors, type ThemeColors } from "@/theme";
 
@@ -43,6 +44,15 @@ function copyToAppStorage(uri: string, name: string) {
   return target;
 }
 
+async function readWavDuration(uri: string) {
+  const file = new File(uri);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const decoded = decodeWavPcm16(bytes);
+  const channels = decoded.channels || 1;
+  const frames = decoded.samples.length / channels;
+  return decoded.sampleRate > 0 ? frames / decoded.sampleRate : 0;
+}
+
 
 export default function VoiceSampleScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
@@ -50,7 +60,12 @@ export default function VoiceSampleScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { preferences, updatePreferences } = usePreferences();
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const { stream } = useAudioStream({
+    sampleRate: 24000,
+    channels: 1,
+    encoding: "int16",
+  });
+  const recordingStartRef = useRef(0);
   const [mode, setMode] = useState<Mode>("idle");
   const [draftUri, setDraftUri] = useState<string | null>(null);
   const [draftDuration, setDraftDuration] = useState(0);
@@ -74,13 +89,26 @@ export default function VoiceSampleScreen() {
   }, []);
 
   useEffect(() => {
+    if (!savedUri) return;
+    void readWavDuration(savedUri).catch(() => {
+      updatePreferences({
+        narrationVoiceSampleUri: null,
+        narrationVoiceSampleName: "Default voice",
+        narrationVoiceId: "default",
+      });
+    });
+  }, [savedUri, updatePreferences]);
+
+  useEffect(() => {
     if (mode !== "recording") return;
     const id = setInterval(() => {
       setTick((value) => value + 1);
-      setDraftDuration((recorder.currentTime ?? 0) as number);
+      if (recordingStartRef.current > 0) {
+        setDraftDuration((Date.now() - recordingStartRef.current) / 1000);
+      }
     }, 250);
     return () => clearInterval(id);
-  }, [mode, recorder]);
+  }, [mode]);
 
   const shownTime = useMemo(() => {
     if (mode === "recording") {
@@ -98,36 +126,64 @@ export default function VoiceSampleScreen() {
       Alert.alert("Microphone access", "Allow microphone access to record a voice sample.");
       return;
     }
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
-    setDraftDuration(0);
-    setTick(0);
-    setDraftUri(null);
-    setMode("recording");
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await stream.start();
+      await stream.startFileRecordingAsync({ format: "wav", directory: "cache" });
+      recordingStartRef.current = Date.now();
+      setDraftDuration(0);
+      setTick(0);
+      setDraftUri(null);
+      setMode("recording");
+    } catch {
+      try {
+        stream.stop();
+      } catch {
+        // ignore
+      }
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+      Alert.alert("Recording", "The recording could not start.");
+    }
   }
 
   async function stopRecording() {
-    await recorder.stop();
-    const uri = recorder.uri;
-    const status = recorder.getStatus();
-    setDraftUri(uri ?? null);
-    setDraftDuration((status.durationMillis ?? 0) / 1000);
-    setMode(uri ? "review" : "idle");
-    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    try {
+      const result = await stream.stopFileRecordingAsync();
+      stream.stop();
+      recordingStartRef.current = 0;
+      setDraftUri(result.uri);
+      setDraftDuration(result.duration);
+      setMode(result.uri ? "review" : "idle");
+    } catch {
+      try {
+        stream.stop();
+      } catch {
+        // ignore
+      }
+      recordingStartRef.current = 0;
+      setMode("idle");
+      Alert.alert("Recording", "The recording could not finish.");
+    } finally {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    }
   }
 
   async function importWav() {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ["audio/wav", "audio/*"],
+      type: ["audio/wav", "audio/x-wav", "audio/*"],
       copyToCacheDirectory: true,
       multiple: false,
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setDraftUri(asset.uri);
-    setDraftDuration(0);
-    setMode("review");
+    try {
+      const duration = await readWavDuration(asset.uri);
+      setDraftUri(asset.uri);
+      setDraftDuration(duration);
+      setMode("review");
+    } catch {
+      Alert.alert("Import WAV", "Choose a 16-bit PCM WAV file.");
+    }
   }
 
   function playPreview() {
@@ -148,6 +204,12 @@ export default function VoiceSampleScreen() {
 
   async function saveSample() {
     if (!draftUri) return;
+    try {
+      await readWavDuration(draftUri);
+    } catch {
+      Alert.alert("Voice sample", "Choose a 16-bit PCM WAV file.");
+      return;
+    }
     const saved = copyToAppStorage(draftUri, "my-voice.wav");
     updatePreferences({
       narrationVoiceSampleUri: saved.uri,

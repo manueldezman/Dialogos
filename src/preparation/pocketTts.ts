@@ -125,8 +125,14 @@ export async function synthesizeWithPocketTts(options: {
     return null;
   }
 
-  const voiceUri = options.voiceSampleUri || (await ensureDefaultVoiceUri());
-  const referenceAudio = await readReferenceAudio(voiceUri);
+  let referenceAudio: { samples: number[]; sampleRate: number };
+  try {
+    const voiceUri = options.voiceSampleUri || (await ensureDefaultVoiceUri());
+    referenceAudio = await readReferenceAudio(voiceUri);
+  } catch {
+    const voiceUri = await ensureDefaultVoiceUri();
+    referenceAudio = await readReferenceAudio(voiceUri);
+  }
 
   const engine = await getEngine(modelDir);
   const result = await engine.generateSpeech(options.text, {
