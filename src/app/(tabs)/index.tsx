@@ -168,9 +168,6 @@ export default function LibraryScreen() {
           label="Open Library"
           onPress={() => updatePreferences({ hasSeenIntro: true })}
         />
-        <Text style={styles.note}>
-          Dialogos does not require an account or a sign-in.
-        </Text>
       </Screen>
     );
   }
@@ -922,13 +919,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       lineHeight: 23,
       color: colors.ink,
-    },
-    note: {
-      textAlign: "center",
-      fontFamily: fonts.ui,
-      fontSize: 12.5,
-      lineHeight: 19,
-      color: colors.muted,
     },
   });
 
