@@ -1,8 +1,6 @@
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 
-const defaultVoiceAsset = require("../../assets/voices/default.wav") as number;
-
 export async function ensureDefaultVoiceUri(): Promise<string> {
   const dir = new Directory(Paths.document, "voice-sample");
   if (!dir.exists) {
@@ -14,6 +12,7 @@ export async function ensureDefaultVoiceUri(): Promise<string> {
     return target.uri;
   }
 
+  const defaultVoiceAsset = require("../../assets/voices/default.wav") as number;
   const asset = Asset.fromModule(defaultVoiceAsset);
   await asset.downloadAsync();
   const sourceUri = asset.localUri ?? asset.uri;
