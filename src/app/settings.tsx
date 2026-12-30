@@ -294,7 +294,7 @@ export default function SettingsScreen() {
             style={styles.input}
             value={draft}
           />
-          <Pressable accessibilityRole="button" onPress={saveEditor} style={({ pressed }) => [styles.mainButton, { marginTop: 12 }, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" onPress={saveEditor} style={({ pressed }) => [styles.editorSaveButton, pressed && styles.pressed]}>
             <Text style={styles.mainButtonLabel}>Save</Text>
           </Pressable>
         </BottomSheet>
@@ -517,6 +517,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     mainButton: {
       flex: 1,
+      height: 46,
+      borderRadius: 6,
+      backgroundColor: colors.ink,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    editorSaveButton: {
+      marginTop: 12,
       height: 46,
       borderRadius: 6,
       backgroundColor: colors.ink,
