@@ -18,8 +18,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
 import { useDocuments, type PickedDocument } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import { availableStorageBytes } from "@/documents/files";
-import { formatBytes, formatDuration } from "@/documents/format";
+import { formatDuration } from "@/documents/format";
 import { detectDocumentKind, documentTypeLabel } from "@/documents/kinds";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
@@ -130,7 +129,6 @@ export default function LibraryScreen() {
     activeJob,
     activeAudioJob,
     isImporting,
-    totalStorageBytes,
     pickDocument,
     importPickedDocument,
     retryDocument,
@@ -193,7 +191,6 @@ export default function LibraryScreen() {
       )
     : documents;
   const busy = Boolean(activeJob) || Boolean(activeAudioJob) || isImporting;
-  const freeBytes = availableStorageBytes();
   const audioEstimate = activeAudioJob
     ? audioTimeEstimate(activeAudioJob, now)
     : null;
@@ -576,13 +573,6 @@ export default function LibraryScreen() {
         </View>
       ) : null}
 
-      <View style={styles.footer}>
-        <Text style={styles.footerValue}>
-          {formatBytes(totalStorageBytes)} used
-          {freeBytes > 0 ? ` · ${formatBytes(freeBytes)} free` : ""}
-        </Text>
-      </View>
-
       {pendingImport ? (
         <ImportSheet
           allowedKinds={
@@ -898,14 +888,6 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       gap: spacing.sm,
-    },
-    footer: {
-      marginTop: spacing.lg,
-    },
-    footerValue: {
-      fontFamily: fonts.ui,
-      fontSize: 12,
-      color: colors.muted,
     },
     introCard: {
       gap: spacing.md,
