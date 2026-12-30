@@ -214,7 +214,7 @@ export default function VoiceSampleScreen() {
     updatePreferences({
       narrationVoiceSampleUri: saved.uri,
       narrationVoiceSampleName: "My voice",
-      narrationVoiceId: saved.uri,
+      narrationVoiceId: `custom:${Date.now()}`,
     });
     setDraftUri(null);
     setMode("idle");

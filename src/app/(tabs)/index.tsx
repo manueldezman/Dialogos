@@ -16,12 +16,13 @@ import {
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Screen } from "@/components/Screen";
+import { StatusNotice } from "@/components/StatusNotice";
 import { useDocuments, type PickedDocument } from "@/context/DocumentsContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { formatDuration } from "@/documents/format";
 import { detectDocumentKind, documentTypeLabel } from "@/documents/kinds";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
-import { isDocumentReadable } from "@/documents/types";
+import { isDocumentReadable, isNarrationStale } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
 import {
@@ -308,6 +309,13 @@ export default function LibraryScreen() {
       });
     }
 
+    if (isNarrationStale(menuDocument, preferences.narrationVoiceId)) {
+      documentMenuItems.push({
+        label: "Update audio",
+        onPress: () => void handlePrepareAudio(menuDocument.id),
+      });
+    }
+
     if (menuDocument.status === "extraction_failed") {
       documentMenuItems.push({
         label: "Retry extraction",
@@ -454,7 +462,18 @@ export default function LibraryScreen() {
         </View>
       ) : null}
 
-      {visibleDocuments.map((document) => (
+      {visibleDocuments.map((document) => {
+        const voiceStale = isNarrationStale(
+          document,
+          preferences.narrationVoiceId,
+        );
+        const hasErrorNotice =
+          Boolean(document.errorMessage) &&
+          (document.status === "extraction_failed" ||
+            document.status === "audio_failed" ||
+            document.status === "timestamps_failed");
+
+        return (
         <Pressable
           accessibilityRole="button"
           key={document.id}
@@ -467,13 +486,21 @@ export default function LibraryScreen() {
               {document.title}
             </Text>
             <Text style={styles.docMeta}>{documentMeta(document)}</Text>
-            {document.errorMessage &&
-            (document.status === "extraction_failed" ||
-              document.status === "audio_failed" ||
-              document.status === "timestamps_failed") ? (
-              <Text numberOfLines={3} style={styles.docError}>
-                {document.errorMessage}
-              </Text>
+            {hasErrorNotice && document.errorMessage ? (
+              <View style={styles.docNotice}>
+                <StatusNotice compact message={document.errorMessage} />
+              </View>
+            ) : null}
+            {voiceStale ? (
+              <View style={styles.docNotice}>
+                <StatusNotice
+                  actionLabel="Update"
+                  compact
+                  label="Voice changed"
+                  message="Update this audio to use the new voice."
+                  onAction={() => void handlePrepareAudio(document.id)}
+                />
+              </View>
             ) : null}
           </View>
           {document.kind === "audiobook" ||
@@ -503,7 +530,8 @@ export default function LibraryScreen() {
             <Text style={styles.docTrail}>{trailLabel(document)}</Text>
           )}
         </Pressable>
-      ))}
+        );
+      })}
 
       {documents.length > 0 ? <View style={styles.endRule} /> : null}
 
@@ -801,12 +829,8 @@ const createStyles = (colors: ThemeColors) =>
       textTransform: "uppercase",
       color: colors.accent,
     },
-    docError: {
-      marginTop: 5,
-      fontFamily: fonts.ui,
-      fontSize: 11.5,
-      lineHeight: 17,
-      color: colors.danger,
+    docNotice: {
+      marginTop: 8,
     },
     docTrail: {
       marginTop: 5,

@@ -80,7 +80,7 @@ const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.accent,
   },
   failedDot: {
-    backgroundColor: colors.danger,
+    backgroundColor: colors.muted,
   },
   readyBadge: {
     backgroundColor: colors.accentSoft,
@@ -89,7 +89,7 @@ const createStyles = (colors: ThemeColors) =>
     backgroundColor: colors.accentSoft,
   },
   failedBadge: {
-    backgroundColor: colors.dangerSoft,
+    backgroundColor: colors.raised,
   },
   label: {
     fontFamily: fonts.monoMedium,
@@ -105,7 +105,7 @@ const createStyles = (colors: ThemeColors) =>
     color: colors.accent,
   },
   failedLabel: {
-    color: colors.danger,
+    color: colors.muted,
   },
 });
 

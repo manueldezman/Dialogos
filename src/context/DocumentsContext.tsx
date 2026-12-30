@@ -47,6 +47,7 @@ import { markPlainTextHeadings } from "@/ebook/textHeadings";
 import { loadDocuments, saveDocuments, sortDocuments } from "@/documents/store";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
+import { wavDurationSeconds } from "@/documents/decodeWavPcm16";
 import { ExtractionWebView } from "@/extraction/ExtractionWebView";
 import type { ExtractionWebViewHandle } from "@/extraction/ExtractionWebView";
 import {
@@ -600,6 +601,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
               start: 0,
             })),
             companionDocumentId: null,
+            narrationVoiceId: null,
             errorMessage: null,
           };
 
@@ -645,6 +647,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             readyParagraphs: null,
             chapters: null,
             companionDocumentId: null,
+            narrationVoiceId: null,
             errorMessage: null,
           };
 
@@ -687,6 +690,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             readyParagraphs: null,
             chapters,
             companionDocumentId: null,
+            narrationVoiceId: null,
             errorMessage: null,
           };
 
@@ -722,6 +726,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           readyParagraphs: null,
           chapters: null,
           companionDocumentId: null,
+          narrationVoiceId: null,
           errorMessage: null,
         };
 
@@ -850,7 +855,10 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         throw new Error("This document is no longer in the library.");
       }
 
-      if (target.status === "narration_ready") {
+      const narrationVoiceId = preferences.narrationVoiceId;
+      const voiceChanged = target.narrationVoiceId !== narrationVoiceId;
+
+      if (target.status === "narration_ready" && !voiceChanged) {
         return;
       }
 
@@ -878,8 +886,14 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
       const total = paragraphs.length;
       const canMatch = Boolean(preferences.deepgramApiKey.trim());
-      let audioReady = countSavedParagraphs(documentId, total);
-      let timestampsReady = await countSavedTimestamps(documentId, total);
+      let audioReady = await countSavedParagraphs(
+        documentId,
+        total,
+        narrationVoiceId,
+      );
+      let timestampsReady = canMatch
+        ? await countSavedTimestamps(documentId, total, narrationVoiceId)
+        : 0;
       let playable = 0;
 
       for (let position = 1; position <= total; position += 1) {
@@ -891,7 +905,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
         const meta = await readParagraphMeta(documentId, position);
 
-        if (!meta) {
+        if (!meta || meta.voiceId !== narrationVoiceId) {
           break;
         }
 
@@ -915,9 +929,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         audioReady,
         timestampsReady,
         totalParagraphs: total,
-        generated: 0,
+        withTimestamps: canMatch,
+        audioWorkMs: 0,
+        audioWorkCount: 0,
+        timestampWorkMs: 0,
+        timestampWorkCount: 0,
         percent: Math.round(
-          ((audioReady + timestampsReady) / (2 * total)) * 100,
+          ((audioReady + timestampsReady) /
+            (canMatch ? 2 * total : total)) *
+            100,
         ),
         startedAt: Date.now(),
       };
@@ -934,13 +954,56 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         }
 
         const updated = { ...current, ...patch };
+        const totalUnits = updated.withTimestamps
+          ? 2 * updated.totalParagraphs
+          : updated.totalParagraphs;
         updated.percent = Math.round(
-          ((updated.audioReady + updated.timestampsReady) /
-            (2 * updated.totalParagraphs)) *
-            100,
+          ((updated.audioReady + updated.timestampsReady) / totalUnits) * 100,
         );
         audioJobRef.current = updated;
         setActiveAudioJob(updated);
+      };
+
+      let audioWarmupSkipped = false;
+
+      const recordAudioGenerated = (
+        workMs: number,
+        patch: Partial<ActiveAudioPreparation>,
+      ) => {
+        const current = audioJobRef.current;
+
+        if (!current || current.documentId !== documentId) {
+          return;
+        }
+
+        if (!audioWarmupSkipped) {
+          audioWarmupSkipped = true;
+          updateJob(patch);
+          return;
+        }
+
+        updateJob({
+          ...patch,
+          audioWorkMs: current.audioWorkMs + workMs,
+          audioWorkCount: current.audioWorkCount + 1,
+        });
+      };
+
+      const recordTimestampGenerated = (
+        workMs: number,
+        patch: Partial<ActiveAudioPreparation>,
+      ) => {
+        const current = audioJobRef.current;
+
+        if (!current || current.documentId !== documentId) {
+          return;
+        }
+
+        updateJob({
+          ...patch,
+          timestampWorkMs: current.timestampWorkMs + workMs,
+          timestampWorkCount: current.timestampWorkCount + 1,
+        });
       };
 
       const setStatus = async (
@@ -958,6 +1021,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
                     audioParagraphCount: total,
                     audioParagraphsReady: audioReady,
                     readyParagraphs: readyForPlayback,
+                    narrationVoiceId:
+                      audioReady > 0 ? narrationVoiceId : null,
                     errorMessage: message,
                     updatedAt: Date.now(),
                   }
@@ -986,7 +1051,11 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         const savedFile = paragraphAudioFile(documentId, paragraph.index);
 
         if (savedFile.exists && savedFile.size > 0) {
-          return;
+          const savedMeta = await readParagraphMeta(documentId, paragraph.index);
+
+          if (savedMeta?.voiceId === narrationVoiceId) {
+            return;
+          }
         }
 
         const controller = new AbortController();
@@ -1002,6 +1071,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         });
 
         try {
+          const workStartedAt = Date.now();
           assertEnoughStorage(10 * 1024 * 1024);
           const bytes = await synthesizeParagraph({
             text: paragraph.text,
@@ -1009,11 +1079,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             voiceSampleUri: preferences.narrationVoiceSampleUri,
             signal: controller.signal,
           });
-          await saveParagraphAudio(documentId, paragraph, bytes);
+          await saveParagraphAudio(
+            documentId,
+            paragraph,
+            bytes,
+            narrationVoiceId,
+          );
           audioReady += 1;
-          updateJob({
+          recordAudioGenerated(Date.now() - workStartedAt, {
             audioReady,
-            generated: (audioJobRef.current?.generated ?? 0) + 1,
             message: `Saved audio for paragraph ${audioReady} of ${total}`,
           });
         } catch (error) {
@@ -1055,7 +1129,11 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       }) => {
         const meta = await readParagraphMeta(documentId, paragraph.index);
 
-        if (meta?.words && meta.words.length > 0) {
+        if (
+          meta?.words &&
+          meta.words.length > 0 &&
+          meta.voiceId === narrationVoiceId
+        ) {
           return;
         }
 
@@ -1072,25 +1150,33 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         });
 
         try {
+          const workStartedAt = Date.now();
           const bytes = await paragraphAudioFile(
             documentId,
             paragraph.index,
           ).bytes();
+          const durationSeconds = wavDurationSeconds(bytes);
           const recognized = await transcribeParagraph({
             apiKey: preferences.deepgramApiKey,
             bytes,
             signal: controller.signal,
           });
-          const words = matchWordsToTimestamps(paragraph.text, recognized);
+          const words = matchWordsToTimestamps(
+            paragraph.text,
+            recognized,
+            durationSeconds,
+          );
           await saveParagraphTimestamps(documentId, paragraph.index, {
             words,
             transcript: deepgramTranscript(recognized),
           });
           timestampsReady += 1;
-          updateJob({
+          recordTimestampGenerated(Date.now() - workStartedAt, {
             timestampsReady,
-            generated: (audioJobRef.current?.generated ?? 0) + 1,
-            message: `Matched words for paragraph ${timestampsReady} of ${total}`,
+            message:
+              recognized.length > 0
+                ? `Matched words for paragraph ${timestampsReady} of ${total}`
+                : `Used approximate timings for paragraph ${timestampsReady} of ${total}`,
           });
         } catch (error) {
           failedStage.current = "timestamps";
@@ -1163,7 +1249,12 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             const audioFile = paragraphAudioFile(documentId, paragraph.index);
             const meta = await readParagraphMeta(documentId, paragraph.index);
 
-            if (!audioFile.exists || audioFile.size <= 0 || !meta) {
+            if (
+              !audioFile.exists ||
+              audioFile.size <= 0 ||
+              !meta ||
+              meta.voiceId !== narrationVoiceId
+            ) {
               batchReady = false;
               break;
             }
@@ -1256,7 +1347,9 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
           if (
             !audioFile.exists ||
             audioFile.size <= 0 ||
-            !meta?.words ||
+            !meta ||
+            meta.voiceId !== narrationVoiceId ||
+            !meta.words ||
             meta.words.length === 0
           ) {
             batchReady = false;
@@ -1303,6 +1396,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       refreshStorage,
     ],
   );
+
 
   const alignCompanionText = useCallback(async (audiobookId: string) => {
     const audiobook = documentsRef.current.find(

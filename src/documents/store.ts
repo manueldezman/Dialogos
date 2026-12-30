@@ -117,6 +117,11 @@ function normalizeDocument(raw: unknown): StoredDocument | null {
       value.companionDocumentId.trim()
         ? value.companionDocumentId
         : null,
+    narrationVoiceId:
+      typeof value.narrationVoiceId === "string" &&
+      value.narrationVoiceId.trim()
+        ? value.narrationVoiceId
+        : null,
     errorMessage:
       typeof value.errorMessage === "string" && value.errorMessage.trim()
         ? value.errorMessage

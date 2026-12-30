@@ -34,9 +34,29 @@ export type StoredDocument = {
   readyParagraphs: number | null;
   chapters: StoredChapter[] | null;
   companionDocumentId: string | null;
+  narrationVoiceId: string | null;
   errorMessage: string | null;
 };
 
 export function isDocumentReadable(status: DocumentStatus) {
   return status !== "extracting";
+}
+
+export function hasNarrationAudio(document: StoredDocument) {
+  if (document.kind === "audiobook") {
+    return false;
+  }
+
+  return (
+    document.status === "narration_ready" ||
+    document.status === "audio_ready" ||
+    document.status === "audio_failed" ||
+    document.status === "timestamps_failed" ||
+    (document.readyParagraphs ?? 0) > 0 ||
+    (document.audioParagraphsReady ?? 0) > 0
+  );
+}
+
+export function isNarrationStale(document: StoredDocument, voiceId: string) {
+  return hasNarrationAudio(document) && document.narrationVoiceId !== voiceId;
 }

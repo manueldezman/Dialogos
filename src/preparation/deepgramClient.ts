@@ -94,17 +94,10 @@ export async function transcribeParagraph({
   }
 
   const body = (await response.json()) as DeepgramResponse;
-  const words =
+  return (
     body.results?.channels?.[0]?.alternatives?.[0]?.words?.filter(isDeepgramWord) ??
-    [];
-
-  if (words.length === 0) {
-    throw new Error(
-      "Deepgram did not recognize any words in this paragraph. Resume to try again.",
-    );
-  }
-
-  return words;
+    []
+  );
 }
 
 export function deepgramTranscript(responseWords: DeepgramWord[]): string {

@@ -8,9 +8,40 @@ function normalizeWord(value: string) {
     .replace(/[^a-z0-9]+$/, "");
 }
 
+export function approximateWordTimings(
+  paragraphText: string,
+  durationSeconds: number,
+): TimedWord[] {
+  const tokens = paragraphText.match(/\S+/g) ?? [];
+
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  const weights = tokens.map((token) => Math.max(1, normalizeWord(token).length));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const duration =
+    Number.isFinite(durationSeconds) && durationSeconds > 0
+      ? durationSeconds
+      : tokens.length * 0.3;
+  const words: TimedWord[] = [];
+  let cursor = 0;
+
+  tokens.forEach((text, index) => {
+    const span = (weights[index] / totalWeight) * duration;
+    const start = cursor;
+    const end = index === tokens.length - 1 ? duration : start + span;
+    words.push({ text, start, end });
+    cursor = end;
+  });
+
+  return words;
+}
+
 export function matchWordsToTimestamps(
   paragraphText: string,
   recognized: DeepgramWord[],
+  durationSeconds = 0,
 ): TimedWord[] {
   const tokens = paragraphText.match(/\S+/g) ?? [];
 
@@ -19,9 +50,7 @@ export function matchWordsToTimestamps(
   }
 
   if (recognized.length === 0) {
-    throw new Error(
-      "Deepgram did not recognize any words in this paragraph. Resume to try again.",
-    );
+    return approximateWordTimings(paragraphText, durationSeconds);
   }
 
   const source = tokens.map(normalizeWord);

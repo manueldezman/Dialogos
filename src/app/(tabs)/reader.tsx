@@ -329,6 +329,7 @@ export default function ReaderScreen() {
       readyParagraphs: null,
       chapters: null,
       companionDocumentId: null,
+      narrationVoiceId: null,
       errorMessage: null,
     },
     paragraphs,

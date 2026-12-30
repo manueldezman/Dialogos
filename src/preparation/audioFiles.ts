@@ -11,6 +11,7 @@ export type ParagraphMeta = {
   text: string;
   bytes: number;
   createdAt: number;
+  voiceId?: string;
   words?: TimedWord[];
   transcript?: string;
   timestampsAt?: number;
@@ -53,15 +54,28 @@ function paragraphMetaFile(documentId: string, index: number) {
   );
 }
 
-export function countSavedParagraphs(documentId: string, total: number) {
+export async function countSavedParagraphs(
+  documentId: string,
+  total: number,
+  voiceId?: string,
+) {
   let saved = 0;
 
   for (let index = 1; index <= total; index += 1) {
     const file = paragraphAudioFile(documentId, index);
 
-    if (file.exists && file.size > 0) {
-      saved += 1;
+    if (!file.exists || file.size <= 0) {
+      continue;
     }
+
+    if (voiceId) {
+      const meta = await readParagraphMeta(documentId, index);
+      if (meta?.voiceId !== voiceId) {
+        continue;
+      }
+    }
+
+    saved += 1;
   }
 
   return saved;
@@ -90,13 +104,21 @@ export async function readParagraphMeta(
   }
 }
 
-export async function countSavedTimestamps(documentId: string, total: number) {
+export async function countSavedTimestamps(
+  documentId: string,
+  total: number,
+  voiceId?: string,
+) {
   let saved = 0;
 
   for (let index = 1; index <= total; index += 1) {
     const meta = await readParagraphMeta(documentId, index);
 
-    if (meta?.words && meta.words.length > 0) {
+    if (
+      meta?.words &&
+      meta.words.length > 0 &&
+      (!voiceId || meta.voiceId === voiceId)
+    ) {
       saved += 1;
     }
   }
@@ -108,6 +130,7 @@ export async function saveParagraphAudio(
   documentId: string,
   paragraph: NarrationParagraph,
   bytes: Uint8Array,
+  voiceId?: string,
 ) {
   audioDirectory(documentId);
 
@@ -125,6 +148,7 @@ export async function saveParagraphAudio(
       text: paragraph.text,
       bytes: audioFile.size,
       createdAt: Date.now(),
+      ...(voiceId ? { voiceId } : {}),
     }),
     { encoding: EncodingType.UTF8 },
   );
@@ -146,6 +170,7 @@ export async function saveParagraphTimestamps(
       text: existing?.text ?? "",
       bytes: existing?.bytes ?? 0,
       createdAt: existing?.createdAt ?? Date.now(),
+      ...(existing?.voiceId ? { voiceId: existing.voiceId } : {}),
       words: timestamps.words,
       transcript: timestamps.transcript,
       timestampsAt: Date.now(),

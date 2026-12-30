@@ -60,3 +60,14 @@ export function decodeWavPcm16(bytes: Uint8Array) {
 
   return { samples, sampleRate, channels };
 }
+
+export function wavDurationSeconds(bytes: Uint8Array) {
+  try {
+    const decoded = decodeWavPcm16(bytes);
+    const channels = decoded.channels || 1;
+    const frames = decoded.samples.length / channels;
+    return decoded.sampleRate > 0 ? frames / decoded.sampleRate : 0;
+  } catch {
+    return 0;
+  }
+}

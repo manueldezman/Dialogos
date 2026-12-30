@@ -8,7 +8,11 @@ export type ActiveAudioPreparation = {
   audioReady: number;
   timestampsReady: number;
   totalParagraphs: number;
-  generated: number;
+  withTimestamps: boolean;
+  audioWorkMs: number;
+  audioWorkCount: number;
+  timestampWorkMs: number;
+  timestampWorkCount: number;
   percent: number;
   startedAt: number;
 };
@@ -29,14 +33,28 @@ export function audioTimeEstimate(
   now: number,
 ): AudioTimeEstimate {
   const elapsedMs = Math.max(0, now - job.startedAt);
-  const remainingItems =
-    job.totalParagraphs -
-    job.audioReady +
-    (job.totalParagraphs - job.timestampsReady);
-  const perItem = job.generated > 0 ? elapsedMs / job.generated : null;
+  const remainingAudio = Math.max(0, job.totalParagraphs - job.audioReady);
+  const remainingTimestamps = job.withTimestamps
+    ? Math.max(0, job.totalParagraphs - job.timestampsReady)
+    : 0;
+  const perAudio =
+    job.audioWorkCount > 0 ? job.audioWorkMs / job.audioWorkCount : null;
+  const perTimestamp =
+    job.timestampWorkCount > 0
+      ? job.timestampWorkMs / job.timestampWorkCount
+      : null;
+  let remainingMs: number | null = 0;
 
-  return {
-    elapsedMs,
-    remainingMs: perItem === null ? null : perItem * remainingItems,
-  };
+  if (remainingAudio > 0) {
+    remainingMs = perAudio === null ? null : remainingAudio * perAudio;
+  }
+
+  if (remainingMs !== null && remainingTimestamps > 0) {
+    remainingMs =
+      perTimestamp === null
+        ? null
+        : remainingMs + remainingTimestamps * perTimestamp;
+  }
+
+  return { elapsedMs, remainingMs };
 }
