@@ -2,7 +2,6 @@ import { readModelState } from "./modelManager";
 import { synthesizeWithPocketTts } from "./pocketTts";
 
 export type TtsRequest = {
-  serverUrl: string;
   text: string;
   voiceId: string;
   voiceSampleUri?: string | null;
@@ -16,74 +15,6 @@ export class LocalNarrationError extends Error {
     super(message);
     this.code = code;
   }
-}
-
-export function normalizeTtsServerUrl(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "";
-  }
-  const withScheme = /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : `http://${trimmed}`;
-  return withScheme.replace(/\/+$/, "");
-}
-
-function readAscii(bytes: Uint8Array, start: number, end: number) {
-  let text = "";
-  for (let index = start; index < end && index < bytes.length; index += 1) {
-    text += String.fromCharCode(bytes[index]);
-  }
-  return text;
-}
-
-async function synthesizeWithServer({
-  serverUrl,
-  text,
-  voiceId,
-  signal,
-}: TtsRequest): Promise<Uint8Array> {
-  const baseUrl = normalizeTtsServerUrl(serverUrl);
-  if (!baseUrl) {
-    throw new LocalNarrationError(
-      "engine_unavailable",
-      "The local narration engine is not available on this phone.",
-    );
-  }
-
-  const form = new FormData();
-  form.append("text", text);
-  if (voiceId && voiceId !== "default") {
-    form.append("voice_url", voiceId);
-  }
-
-  const response = await fetch(`${baseUrl}/tts`, {
-    method: "POST",
-    body: form,
-    signal,
-  });
-
-  if (!response.ok) {
-    let detail = "";
-    try {
-      detail = (await response.text()).slice(0, 300);
-    } catch {
-      // ignore
-    }
-    throw new Error(
-      `The narration engine returned status ${response.status}${detail ? `: ${detail}` : "."}`,
-    );
-  }
-
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (
-    bytes.length < 44 ||
-    readAscii(bytes, 0, 4) !== "RIFF" ||
-    readAscii(bytes, 8, 12) !== "WAVE"
-  ) {
-    throw new Error("The narration engine did not return a WAV audio file.");
-  }
-  return bytes;
 }
 
 async function synthesizeWithLocalModule(
@@ -123,29 +54,17 @@ export async function synthesizeParagraph(request: TtsRequest): Promise<Uint8Arr
         return wav;
       }
     } catch (error) {
-      // Fall through to dev fallback when local engine fails.
       const message =
         error instanceof Error && error.message
           ? error.message
           : "The local narration engine failed.";
-      const serverUrl =
-        request.serverUrl || process.env.EXPO_PUBLIC_POCKET_TTS_URL || "";
-      if (!normalizeTtsServerUrl(serverUrl)) {
-        throw new LocalNarrationError("engine_unavailable", message);
-      }
+      throw new LocalNarrationError("engine_unavailable", message);
     }
   }
 
   const local = await synthesizeWithLocalModule(request);
   if (local) {
     return local;
-  }
-
-  // Dev fallback to a configured local server endpoint when present.
-  const serverUrl =
-    request.serverUrl || process.env.EXPO_PUBLIC_POCKET_TTS_URL || "";
-  if (normalizeTtsServerUrl(serverUrl)) {
-    return synthesizeWithServer({ ...request, serverUrl });
   }
 
   if (model.kind !== "ready") {

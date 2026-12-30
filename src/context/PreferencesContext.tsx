@@ -19,7 +19,6 @@ export type Preferences = {
   narrationVoiceSampleUri: string | null;
   narrationVoiceSampleName: string;
   conversationVoiceId: string;
-  ttsServerUrl: string;
   deepgramApiKey: string;
   explainServerUrl: string;
   explainModel: string;
@@ -35,7 +34,6 @@ export const defaultPreferences: Preferences = {
   narrationVoiceSampleUri: null,
   narrationVoiceSampleName: "Default voice",
   conversationVoiceId: "",
-  ttsServerUrl: "",
   deepgramApiKey: "",
   explainServerUrl: "https://openrouter.ai/api/v1",
   explainModel: "",
@@ -92,10 +90,6 @@ function normalizePreferences(raw: unknown): Preferences {
       typeof value.conversationVoiceId === "string"
         ? value.conversationVoiceId
         : defaultPreferences.conversationVoiceId,
-    ttsServerUrl:
-      typeof value.ttsServerUrl === "string"
-        ? value.ttsServerUrl
-        : defaultPreferences.ttsServerUrl,
     deepgramApiKey:
       typeof value.deepgramApiKey === "string"
         ? value.deepgramApiKey

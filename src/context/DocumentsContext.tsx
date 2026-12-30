@@ -69,11 +69,7 @@ import {
 } from "@/preparation/deepgramClient";
 import { splitMarkdownIntoParagraphs } from "@/preparation/paragraphs";
 import { clearReadingProgress } from "@/preparation/progress";
-import {
-  LocalNarrationError,
-  normalizeTtsServerUrl,
-  synthesizeParagraph,
-} from "@/preparation/ttsClient";
+import { LocalNarrationError, synthesizeParagraph } from "@/preparation/ttsClient";
 import type {
   ActiveAudioPreparation,
   PreparationStage,
@@ -864,8 +860,6 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         );
       }
 
-      const serverUrl = normalizeTtsServerUrl(preferences.ttsServerUrl);
-
       let markdown: string;
 
       try {
@@ -1013,7 +1007,6 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         try {
           assertEnoughStorage(10 * 1024 * 1024);
           const bytes = await synthesizeParagraph({
-            serverUrl,
             text: paragraph.text,
             voiceId: preferences.narrationVoiceId,
             voiceSampleUri: preferences.narrationVoiceSampleUri,
@@ -1266,7 +1259,6 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       preferences.deepgramApiKey,
       preferences.narrationVoiceId,
       preferences.narrationVoiceSampleUri,
-      preferences.ttsServerUrl,
       refreshStorage,
     ],
   );

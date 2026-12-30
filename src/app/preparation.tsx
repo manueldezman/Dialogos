@@ -8,14 +8,8 @@ import { AppMenu } from "@/components/AppMenu";
 import { DocumentStatusBadge } from "@/components/DocumentStatusBadge";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ProgressBar } from "@/components/ProgressBar";
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  MoreIcon,
-  ServerIcon,
-} from "@/components/icons";
+import { CheckIcon, ChevronLeftIcon, MoreIcon } from "@/components/icons";
 import { useDocuments } from "@/context/DocumentsContext";
-import { usePreferences } from "@/context/PreferencesContext";
 import { formatDuration } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
 import { isDocumentReadable } from "@/documents/types";
@@ -193,7 +187,6 @@ export default function PreparationScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
   const router = useRouter();
-  const { preferences } = usePreferences();
   const {
     documents,
     activeJob,
@@ -485,37 +478,6 @@ export default function PreparationScreen() {
             ) : null}
           </View>
         ) : null}
-
-        <View style={styles.server}>
-          <ServerIcon color={colors.ink} size={18} />
-          <View style={styles.serverCopy}>
-            <Text style={styles.serverTitle}>Pocket TTS server</Text>
-            <Text numberOfLines={1} style={styles.serverAddr}>
-              {preferences.ttsServerUrl || "Not set"} ·{" "}
-              {(preferences.narrationVoiceId || "default").toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.serverState}>
-            <View
-              style={[
-                styles.serverStateDot,
-                preferences.ttsServerUrl ? styles.serverStateDotOn : null,
-              ]}
-            />
-            <Text
-              style={[
-                styles.serverStateText,
-                preferences.ttsServerUrl ? styles.serverStateTextOn : null,
-              ]}
-            >
-              {preferences.ttsServerUrl
-                ? activeAudioJob
-                  ? "Connected"
-                  : "Configured"
-                : "Not set"}
-            </Text>
-          </View>
-        </View>
 
         <DocumentGroup
           busy={busy}
@@ -861,76 +823,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.accent,
       textDecorationLine: "underline",
     },
-    server: {
-      marginTop: 16,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 11,
-      paddingVertical: 11,
-      paddingHorizontal: 14,
-      borderRadius: radii.md,
-      borderColor: colors.line,
-      borderWidth: 1,
-      backgroundColor: "rgba(22, 22, 19, 0.62)",
-    },
-    serverIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.raised,
-      borderColor: colors.line,
-      borderWidth: 1,
-    },
-    serverCopy: {
-      flex: 1,
-      minWidth: 0,
-    },
-    serverTitle: {
-      fontFamily: fonts.uiMedium,
-      fontSize: 13,
-      lineHeight: 16,
-      color: colors.ink,
-    },
-    serverAddr: {
-      marginTop: 2,
-      fontFamily: fonts.mono,
-      fontSize: 9.5,
-      letterSpacing: 0.3,
-      color: colors.muted,
-    },
-    serverBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      height: 24,
-      paddingHorizontal: 10,
-      borderRadius: 999,
-      backgroundColor: colors.raised,
-    },
-    serverBadgeOn: {
-      backgroundColor: colors.accentSoft,
-    },
-    serverDot: {
-      width: 5,
-      height: 5,
-      borderRadius: 3,
-      backgroundColor: colors.muted,
-    },
-    serverDotOn: {
-      backgroundColor: colors.accent,
-    },
-    serverBadgeText: {
-      fontFamily: fonts.monoMedium,
-      fontSize: 10,
-      letterSpacing: 0.5,
-      textTransform: "uppercase",
-      color: colors.muted,
-    },
-    serverBadgeTextOn: {
-      color: colors.accent,
-    },
     privacy: {
       marginTop: 12,
       flexDirection: "row",
@@ -1100,30 +992,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     stageDanger: {
       color: colors.danger,
-    },
-    serverState: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    serverStateDot: {
-      width: 5,
-      height: 5,
-      borderRadius: 3,
-      backgroundColor: colors.faint,
-    },
-    serverStateDotOn: {
-      backgroundColor: colors.accent,
-    },
-    serverStateText: {
-      fontFamily: fonts.uiSemibold,
-      fontSize: 10,
-      letterSpacing: 0.8,
-      textTransform: "uppercase",
-      color: colors.faint,
-    },
-    serverStateTextOn: {
-      color: colors.ink,
     },
     footerButton: {
       height: 50,
