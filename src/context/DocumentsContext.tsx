@@ -877,6 +877,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       }
 
       const total = paragraphs.length;
+      const canMatch = Boolean(preferences.deepgramApiKey.trim());
       let audioReady = countSavedParagraphs(documentId, total);
       let timestampsReady = await countSavedTimestamps(documentId, total);
       let playable = 0;
@@ -890,19 +891,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
         const meta = await readParagraphMeta(documentId, position);
 
-        if (!meta?.words || meta.words.length === 0) {
+        if (!meta) {
+          break;
+        }
+
+        if (canMatch && (!meta.words || meta.words.length === 0)) {
           break;
         }
 
         playable += 1;
-      }
-
-      const canMatch = Boolean(preferences.deepgramApiKey.trim());
-
-      if (audioReady >= total && !canMatch) {
-        throw new Error(
-          "Add your Deepgram API key in Settings to match words.",
-        );
       }
 
       assertEnoughStorage(100 * 1024 * 1024);
@@ -1124,16 +1121,60 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       };
 
       if (!canMatch) {
-        for (const paragraph of paragraphs) {
-          if (audioStopRef.current) {
-            stopped = true;
+        for (
+          let batchStart = 0;
+          batchStart < total;
+          batchStart += PREPARATION_BATCH_SIZE
+        ) {
+          if (stopped || failureMessage) {
             break;
           }
 
-          await runAudio(paragraph);
+          const batch = paragraphs.slice(
+            batchStart,
+            batchStart + PREPARATION_BATCH_SIZE,
+          );
+          const batchEnd = batchStart + batch.length;
+
+          if (batchEnd <= playable) {
+            continue;
+          }
+
+          for (const paragraph of batch) {
+            if (audioStopRef.current) {
+              stopped = true;
+              break;
+            }
+
+            await runAudio(paragraph);
+
+            if (stopped || failureMessage) {
+              break;
+            }
+          }
 
           if (stopped || failureMessage) {
             break;
+          }
+
+          let batchReady = true;
+
+          for (const paragraph of batch) {
+            const audioFile = paragraphAudioFile(documentId, paragraph.index);
+            const meta = await readParagraphMeta(documentId, paragraph.index);
+
+            if (!audioFile.exists || audioFile.size <= 0 || !meta) {
+              batchReady = false;
+              break;
+            }
+          }
+
+          if (batchReady) {
+            playable = batchEnd;
+            await setStatus("preparing_audio", null, playable);
+            updateJob({
+              message: `Batch ready. ${playable} of ${total} paragraphs can play.`,
+            });
           }
         }
 
