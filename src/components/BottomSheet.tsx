@@ -3,6 +3,7 @@ import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useThemedStyles } from "@/context/ThemeContext";
+import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { darkColors, lightColors, spacing, type ThemeColors } from "@/theme";
 
 type BottomSheetProps = {
@@ -14,6 +15,7 @@ type BottomSheetProps = {
 export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const insets = useSafeAreaInsets();
+  const keyboardPadding = useKeyboardPadding();
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
       transparent
       visible={visible}
     >
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingBottom: keyboardPadding }]}>
         <Animated.View style={[styles.backdrop, { opacity: progress }]}>
           <Pressable
             accessibilityLabel="Close sheet"

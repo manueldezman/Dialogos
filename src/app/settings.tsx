@@ -41,7 +41,7 @@ function maskKey(value: string) {
   if (!trimmed) {
     return "Not set";
   }
-  return `••••${trimmed.slice(-4)}`;
+  return `Set · ••••${trimmed.slice(-4)}`;
 }
 
 function TrailValue({
@@ -284,9 +284,12 @@ export default function SettingsScreen() {
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
+            autoFocus
             onChangeText={setDraft}
+            onSubmitEditing={saveEditor}
             placeholder={editing === "deepgramKey" ? "Deepgram API key" : "Voice name"}
             placeholderTextColor={colors.faint}
+            returnKeyType="done"
             secureTextEntry={editing === "deepgramKey"}
             style={styles.input}
             value={draft}
