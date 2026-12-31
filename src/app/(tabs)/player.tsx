@@ -823,6 +823,15 @@ function NarrationPlayer({
               onPress: () => setCompanionOpen(true),
             },
       );
+    } else if (sections.length > 0) {
+      items.push({
+        label: "Previous section",
+        onPress: goToPreviousSection,
+      });
+      items.push({
+        label: "Next section",
+        onPress: goToNextSection,
+      });
     } else {
       items.push({
         label: "Previous paragraph",
@@ -968,7 +977,7 @@ function NarrationPlayer({
     transcriptTextRef.current?.goToParagraph(currentLineIndex + 1);
   }, [currentLineIndex, transcriptOpen]);
 
-  const firstVisibleLine = Math.max(0, currentLineIndex - 2);
+  const firstVisibleLine = currentLineIndex;
   const visibleLines = narrationLines.slice(
     firstVisibleLine,
     currentLineIndex + 4,
@@ -977,7 +986,9 @@ function NarrationPlayer({
     ? chapterEntries.length > 0
       ? `Chapter ${currentChapterIndex + 1} of ${chapterEntries.length}`
       : "Audiobook"
-    : `Paragraph ${index} of ${total}`;
+    : sections.length > 0 && sectionPosition >= 0
+      ? `Section ${sectionPosition + 1} of ${sections.length}`
+      : `Paragraph ${index} of ${total}`;
   const chapterTitle = isAudiobook
     ? (chapterEntries[currentChapterIndex]?.title ?? document.title)
     : (sections[sectionPosition]?.title ?? document.title);
@@ -1214,36 +1225,40 @@ function NarrationPlayer({
                 This document has no headings.
               </Text>
             ) : (
-              sections.map((section) => (
-                <Pressable
-                  key={`${section.paragraphIndex}-${section.title}`}
-                  onPress={() => {
-                    jumpToParagraph(section.paragraphIndex);
-                    setShowSections(false);
-                  }}
-                  style={[
-                    styles.sectionRow,
-                    section.paragraphIndex <= index &&
-                    sections[sectionPosition]?.paragraphIndex ===
-                      section.paragraphIndex
-                      ? styles.sectionRowActive
-                      : null,
-                  ]}
-                >
-                  <Text
-                    numberOfLines={2}
+              sections.map((section, position) => {
+                const percent = Math.round(
+                  ((position + 1) / Math.max(1, sections.length)) * 100,
+                );
+
+                return (
+                  <Pressable
+                    key={`${section.paragraphIndex}-${section.title}`}
+                    onPress={() => {
+                      jumpToParagraph(section.paragraphIndex);
+                      setShowSections(false);
+                    }}
                     style={[
-                      styles.sectionTitle,
-                      section.level > 1 ? styles.sectionIndent : null,
+                      styles.sectionRow,
+                      section.paragraphIndex <= index &&
+                      sections[sectionPosition]?.paragraphIndex ===
+                        section.paragraphIndex
+                        ? styles.sectionRowActive
+                        : null,
                     ]}
                   >
-                    {section.title}
-                  </Text>
-                  <Text style={styles.sectionPage}>
-                    Paragraph {section.paragraphIndex}
-                  </Text>
-                </Pressable>
-              ))
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.sectionTitle,
+                        section.level > 1 ? styles.sectionIndent : null,
+                      ]}
+                    >
+                      {section.title}
+                    </Text>
+                    <Text style={styles.sectionPage}>{percent}%</Text>
+                  </Pressable>
+                );
+              })
             )}
           </View>
         ) : null}
@@ -1953,7 +1968,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     linesBlock: {
       flex: 1,
-      justifyContent: "center",
+      justifyContent: "flex-start",
       overflow: "hidden",
       marginTop: spacing.sm,
       gap: 30,

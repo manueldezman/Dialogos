@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
@@ -767,7 +766,7 @@ export default function ReaderScreen() {
                 hitSlop={10}
                 onPress={closeSelection}
               >
-                <Ionicons color={colors.muted} name="close" size={18} />
+                <CloseIcon color={colors.muted} size={18} />
               </Pressable>
             </View>
             <View style={styles.selActions}>
@@ -1068,7 +1067,7 @@ export default function ReaderScreen() {
               hitSlop={10}
               onPress={() => setTextSheetOpen(false)}
             >
-              <Ionicons color={colors.muted} name="close" size={22} />
+              <CloseIcon color={colors.muted} size={22} />
             </Pressable>
           </View>
           {isEpub ? (

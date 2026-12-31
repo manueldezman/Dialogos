@@ -11,10 +11,9 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { StatusNotice } from "@/components/StatusNotice";
 import { CheckIcon, ChevronLeftIcon, MoreIcon } from "@/components/icons";
 import { useDocuments } from "@/context/DocumentsContext";
-import { usePreferences } from "@/context/PreferencesContext";
 import { formatDuration } from "@/documents/format";
 import type { StoredDocument } from "@/documents/types";
-import { isDocumentReadable, isNarrationStale } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
 import {
@@ -121,7 +120,6 @@ function DocumentGroup({
   title,
   documents,
   busy,
-  voiceId,
   onPrepare,
   onRetry,
   onOpen,
@@ -129,7 +127,6 @@ function DocumentGroup({
   title: string;
   documents: StoredDocument[];
   busy: boolean;
-  voiceId: string;
   onPrepare: (documentId: string) => void;
   onRetry: (documentId: string) => void;
   onOpen: (document: StoredDocument) => void;
@@ -149,8 +146,6 @@ function DocumentGroup({
           document.status === "audio_ready" ||
           document.status === "audio_failed" ||
           document.status === "timestamps_failed";
-        const voiceStale = isNarrationStale(document, voiceId);
-
         return (
           <View key={document.id} style={styles.docCard}>
             <View style={styles.docCardHead}>
@@ -162,13 +157,6 @@ function DocumentGroup({
             {document.errorMessage ? (
               <StatusNotice compact message={document.errorMessage} />
             ) : null}
-            {voiceStale ? (
-              <StatusNotice
-                compact
-                label="Voice changed"
-                message="Update this audio to use the new voice."
-              />
-            ) : null}
             <View style={styles.docActions}>
               {needsRetry ? (
                 <ActionButton
@@ -177,12 +165,10 @@ function DocumentGroup({
                   onPress={() => onRetry(document.id)}
                 />
               ) : null}
-              {needsPrepare || voiceStale ? (
+              {needsPrepare ? (
                 <ActionButton
                   disabled={busy}
-                  label={
-                    voiceStale ? "Update audio" : prepareLabel(document.status)
-                  }
+                  label={prepareLabel(document.status)}
                   onPress={() => onPrepare(document.id)}
                 />
               ) : null}
@@ -201,7 +187,6 @@ export default function PreparationScreen() {
   const styles = useThemedStyles(lightStyles, darkStyles);
   const { colors } = useTheme();
   const router = useRouter();
-  const { preferences } = usePreferences();
   const {
     documents,
     activeJob,
@@ -501,7 +486,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Needs retry"
-          voiceId={preferences.narrationVoiceId}
         />
         <DocumentGroup
           busy={busy}
@@ -510,7 +494,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Audio needs resume"
-          voiceId={preferences.narrationVoiceId}
         />
         <DocumentGroup
           busy={busy}
@@ -519,7 +502,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Timestamps need resume"
-          voiceId={preferences.narrationVoiceId}
         />
         <DocumentGroup
           busy={busy}
@@ -528,7 +510,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Text ready"
-          voiceId={preferences.narrationVoiceId}
         />
         <DocumentGroup
           busy={busy}
@@ -537,7 +518,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Audio ready"
-          voiceId={preferences.narrationVoiceId}
         />
         <DocumentGroup
           busy={busy}
@@ -546,7 +526,6 @@ export default function PreparationScreen() {
           onPrepare={(documentId) => void handlePrepareAudio(documentId)}
           onRetry={(documentId) => void handleRetry(documentId)}
           title="Narration ready"
-          voiceId={preferences.narrationVoiceId}
         />
 
         {documents.length === 0 ? (

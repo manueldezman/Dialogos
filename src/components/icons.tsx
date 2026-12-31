@@ -326,3 +326,12 @@ export function CloseIcon({ color, size = 18 }: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function CloseCircleIcon({ color, size = 16 }: IconProps) {
+  return (
+    <StrokeIcon color={color} size={size} strokeWidth={1.7}>
+      <Circle cx="12" cy="12" r="8.5" />
+      <Path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
+    </StrokeIcon>
+  );
+}

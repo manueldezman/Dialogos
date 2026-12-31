@@ -57,6 +57,3 @@ export function hasNarrationAudio(document: StoredDocument) {
   );
 }
 
-export function isNarrationStale(document: StoredDocument, voiceId: string) {
-  return hasNarrationAudio(document) && document.narrationVoiceId !== voiceId;
-}

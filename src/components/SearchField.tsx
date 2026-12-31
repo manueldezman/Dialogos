@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { CloseCircleIcon, FilterIcon, SearchIcon } from "@/components/icons";
 import { fonts, radii, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
@@ -19,7 +19,7 @@ export function SearchField({
   const { colors } = useTheme();
   return (
     <View style={styles.field}>
-      <Ionicons color={colors.faint} name="search" size={16} />
+      <SearchIcon color={colors.faint} size={16} />
       <TextInput
         autoCapitalize="none"
         autoCorrect={false}
@@ -37,10 +37,10 @@ export function SearchField({
           hitSlop={8}
           onPress={() => onChangeText("")}
         >
-          <Ionicons color={colors.faint} name="close-circle" size={16} />
+          <CloseCircleIcon color={colors.faint} size={16} />
         </Pressable>
       ) : (
-        <Ionicons color={colors.faint} name="options-outline" size={17} />
+        <FilterIcon color={colors.faint} size={17} />
       )}
     </View>
   );

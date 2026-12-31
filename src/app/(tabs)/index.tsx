@@ -22,7 +22,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { formatDuration } from "@/documents/format";
 import { detectDocumentKind, documentTypeLabel } from "@/documents/kinds";
 import type { DocumentKind, StoredDocument } from "@/documents/types";
-import { isDocumentReadable, isNarrationStale } from "@/documents/types";
+import { isDocumentReadable } from "@/documents/types";
 import { useNow } from "@/hooks/useNow";
 import { audioTimeEstimate } from "@/preparation/types";
 import {
@@ -309,13 +309,6 @@ export default function LibraryScreen() {
       });
     }
 
-    if (isNarrationStale(menuDocument, preferences.narrationVoiceId)) {
-      documentMenuItems.push({
-        label: "Update audio",
-        onPress: () => void handlePrepareAudio(menuDocument.id),
-      });
-    }
-
     if (menuDocument.status === "extraction_failed") {
       documentMenuItems.push({
         label: "Retry extraction",
@@ -463,10 +456,6 @@ export default function LibraryScreen() {
       ) : null}
 
       {visibleDocuments.map((document) => {
-        const voiceStale = isNarrationStale(
-          document,
-          preferences.narrationVoiceId,
-        );
         const hasErrorNotice =
           Boolean(document.errorMessage) &&
           (document.status === "extraction_failed" ||
@@ -489,17 +478,6 @@ export default function LibraryScreen() {
             {hasErrorNotice && document.errorMessage ? (
               <View style={styles.docNotice}>
                 <StatusNotice compact message={document.errorMessage} />
-              </View>
-            ) : null}
-            {voiceStale ? (
-              <View style={styles.docNotice}>
-                <StatusNotice
-                  actionLabel="Update"
-                  compact
-                  label="Voice changed"
-                  message="Update this audio to use the new voice."
-                  onAction={() => void handlePrepareAudio(document.id)}
-                />
               </View>
             ) : null}
           </View>

@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, type ReactNode } from "react";
 import {
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ChevronLeftIcon } from "@/components/icons";
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { fonts, spacing, darkColors, lightColors, type ThemeColors } from "@/theme";
 import { useTheme, useThemedStyles } from "@/context/ThemeContext";
@@ -61,7 +61,7 @@ export function Screen({
               onPress={onBack}
               style={styles.backButton}
             >
-              <Ionicons color={colors.accent} name="chevron-back" size={18} />
+              <ChevronLeftIcon color={colors.accent} size={18} />
               <Text style={styles.backText}>Back to Library</Text>
             </Pressable>
           ) : null}
